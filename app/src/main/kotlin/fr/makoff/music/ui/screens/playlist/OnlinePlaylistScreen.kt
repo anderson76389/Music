@@ -248,6 +248,7 @@ fun OnlinePlaylistScreen(
                         item(key = "playlist_header") {
                             OnlinePlaylistHeader(
                                 playlist = playlist,
+                                onSelect = { inSelectMode = true },
                                 songs = songs,
                                 dbPlaylist = dbPlaylist,
                                 coroutineScope = coroutineScope,
@@ -482,6 +483,7 @@ fun OnlinePlaylistScreen(
 @Composable
 private fun OnlinePlaylistHeader(
     playlist: PlaylistItem,
+    onSelect: () -> Unit,
     songs: List<SongItem>,
     dbPlaylist: Playlist?,
     coroutineScope: CoroutineScope,
@@ -721,6 +723,8 @@ private fun OnlinePlaylistHeader(
                             playlist = playlist,
                             songs = songs,
                             coroutineScope = coroutineScope,
+                            canSelect = songs.isNotEmpty(),
+                            selectAction = onSelect,
                             onDismiss = menuState::dismiss,
                         )
                     }
@@ -735,7 +739,7 @@ private fun OnlinePlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                         modifier = Modifier.size(24.dp),
                     )
                 }

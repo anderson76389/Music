@@ -114,7 +114,7 @@ fun PlaylistMenu(
 
     val editable: Boolean = playlist.playlist.isEditable == true
 
-    val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsStateWithLifecycle(initialValue = false)
+    val pinItem = playlistPinMenuItem(playlist, coroutineScope, onDismiss)
 
     var showExportDialog by remember { mutableStateOf(false) }
 
@@ -324,52 +324,50 @@ fun PlaylistMenu(
             NewActionGrid(
                 actions =
                     listOfNotNull(
-                        run {
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.play),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.play),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.play),
+                            onClick = {
+                                onDismiss()
+                                if (songs.isNotEmpty()) {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = playlist.playlist.name,
+                                            items = songs.map(Song::toMediaItem),
+                                        ),
                                     )
-                                },
-                                text = stringResource(R.string.play),
-                                onClick = {
-                                    onDismiss()
-                                    if (songs.isNotEmpty()) {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = playlist.playlist.name,
-                                                items = songs.map(Song::toMediaItem),
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.shuffle),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                }
+                            },
+                        ),
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.shuffle),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.shuffle),
+                            onClick = {
+                                onDismiss()
+                                if (songs.isNotEmpty()) {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = playlist.playlist.name,
+                                            items = songs.shuffled().map(Song::toMediaItem),
+                                        ),
                                     )
-                                },
-                                text = stringResource(R.string.shuffle),
-                                onClick = {
-                                    onDismiss()
-                                    if (songs.isNotEmpty()) {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = playlist.playlist.name,
-                                                items = songs.shuffled().map(Song::toMediaItem),
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                        },
+                                }
+                            },
+                        ),
                         NewAction(
                             icon = {
                                 Icon(
@@ -469,40 +467,7 @@ fun PlaylistMenu(
                                 ),
                             )
                         }
-                        add(
-                            Material3MenuItemData(
-                                title = {
-                                    Text(
-                                        text = if (isPinned) stringResource(R.string.unpin_from_speed_dial) else stringResource(R.string.pin_to_speed_dial),
-                                    )
-                                },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(if (isPinned) R.drawable.remove else R.drawable.add),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    coroutineScope.launch(Dispatchers.IO) {
-                                        if (isPinned) {
-                                            database.speedDialDao.delete(playlist.id)
-                                        } else {
-                                            database.speedDialDao.insert(
-                                                SpeedDialItem(
-                                                    id = playlist.id,
-                                                    title = playlist.playlist.name,
-                                                    subtitle = null,
-                                                    subtitleIds = null,
-                                                    thumbnailUrl = playlist.thumbnails.firstOrNull(),
-                                                    type = "LOCAL_PLAYLIST",
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    onDismiss()
-                                },
-                            ),
-                        )
+                        add(pinItem)
                         if (downloadPlaylist != true) {
                             addAll(listOfNotNull(
                                 when (downloadState) {
@@ -678,4 +643,42 @@ fun PlaylistMenu(
             },
         )
     }
+}
+
+@Composable
+internal fun playlistPinMenuItem(playlist: Playlist, coroutineScope: CoroutineScope, onDismiss: () -> Unit): Material3MenuItemData {
+    val database = LocalDatabase.current
+    val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsStateWithLifecycle(initialValue = false)
+    return Material3MenuItemData(
+        title = {
+            Text(
+                text = if (isPinned) stringResource(R.string.unpin_from_speed_dial) else stringResource(R.string.pin_to_speed_dial),
+            )
+        },
+        icon = {
+            Icon(
+                painter = painterResource(if (isPinned) R.drawable.remove else R.drawable.add),
+                contentDescription = null,
+            )
+        },
+        onClick = {
+            coroutineScope.launch(Dispatchers.IO) {
+                if (isPinned) {
+                    database.speedDialDao.delete(playlist.id)
+                } else {
+                    database.speedDialDao.insert(
+                        SpeedDialItem(
+                            id = playlist.id,
+                            title = playlist.playlist.name,
+                            subtitle = null,
+                            subtitleIds = null,
+                            thumbnailUrl = playlist.thumbnails.firstOrNull(),
+                            type = "LOCAL_PLAYLIST",
+                        ),
+                    )
+                }
+            }
+            onDismiss()
+        },
+    )
 }

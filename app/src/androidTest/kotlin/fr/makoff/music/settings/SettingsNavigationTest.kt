@@ -13,6 +13,10 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import fr.makoff.music.ui.screens.settings.DarkMode
+import fr.makoff.music.db.entities.PlaylistEntity
+import fr.makoff.music.db.entities.PlaylistSongMap
+import fr.makoff.music.db.entities.SongEntity
+import fr.makoff.music.widget.PlaylistWidgetReceiver
 import fr.makoff.music.MainActivity
 import fr.makoff.music.BuildConfig
 import fr.makoff.music.R
@@ -533,6 +537,43 @@ class SettingsNavigationTest {
             pending.cancel()
             prefs.edit().apply { if (oldRaw == null) remove("alarm_entries") else putString("alarm_entries", oldRaw) }.commit()
             context.dataStore.edit { it[done] = true; it.remove(oldAlarm); it.remove(oldTimer) }
+        }
+    }
+
+    @Test(timeout = 90000) fun playlistHeaderOffersActionsAndSelection() {
+        val playlist = PlaylistEntity(name = "Playlist menu test", isLocal = true)
+        val song = SongEntity(playlist.id, "Menu test track")
+        val db = fr.makoff.music.db.InternalDatabase.newInstance(context)
+        try {
+            db.insert(playlist)
+            db.insert(song)
+            db.insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id))
+            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_OPEN_WIDGET_TARGET
+                putExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE, PlaylistWidgetReceiver.TARGET_TYPE_LOCAL)
+                putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, playlist.id)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            })
+            val more = device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000)
+            assertNotNull("Playlist header overflow is accessible", more)
+            more!!.click()
+            assertTrue(device.wait(Until.hasObject(By.text(label(R.string.pin_to_speed_dial))), 10000))
+            assertTrue(device.hasObject(By.text(label(R.string.play_next))))
+            val select = By.text(label(R.string.select))
+            val scrollArea = device.wait(Until.findObject(By.scrollable(true)), 3000)
+            if (!device.hasObject(select)) {
+                requireNotNull(scrollArea).scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.hasObject(select))
+            }
+            val last = device.wait(Until.findObject(select), 5000)
+            assertNotNull("Last playlist action reachable", last)
+            last!!.click()
+            assertTrue("Selection mode opens", device.wait(Until.hasObject(By.checkable(true)), 5000))
+        } finally {
+            val activity = resumedMainActivity()
+            instrumentation.runOnMainSync { activity?.finish() }
+            db.delete(playlist)
+            db.delete(song)
+            db.close()
         }
     }
 

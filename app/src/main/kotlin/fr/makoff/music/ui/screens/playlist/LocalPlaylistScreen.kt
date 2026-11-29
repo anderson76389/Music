@@ -136,6 +136,7 @@ import fr.makoff.music.ui.component.SongListItem
 import fr.makoff.music.ui.component.SortHeader
 import fr.makoff.music.ui.component.TextFieldDialog
 import fr.makoff.music.ui.menu.CustomThumbnailMenu
+import fr.makoff.music.ui.menu.playlistPinMenuItem
 import fr.makoff.music.ui.menu.LocalPlaylistMenu
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
@@ -494,6 +495,7 @@ fun LocalPlaylistScreen(
                         item(key = "playlist_header") {
                             LocalPlaylistHeader(
                                 playlist = playlist,
+                                onSelect = { inSelectMode = true },
                                 songs = songs,
                                 onlinePlaylist = onlinePlaylist,
                                 onShowEditDialog = { showEditDialog = true },
@@ -861,6 +863,7 @@ fun LocalPlaylistScreen(
 @Composable
 fun LocalPlaylistHeader(
     playlist: Playlist,
+    onSelect: () -> Unit,
     songs: List<PlaylistSong>,
     onlinePlaylist: PlaylistItem?,
     onShowEditDialog: () -> Unit,
@@ -1387,6 +1390,9 @@ fun LocalPlaylistHeader(
                             songs = songs,
                             context = context,
                             downloadState = downloadState,
+                            pinItem = playlistPinMenuItem(playlist, scope, menuState::dismiss),
+                            onSelect = onSelect,
+                            onPlayNext = { playerConnection.playNext(songs.map { it.song.toMediaItem() }) },
                             onEdit = onShowEditDialog,
                             onSync = {
                                 scope.launch(Dispatchers.IO) {
@@ -1441,7 +1447,7 @@ fun LocalPlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                         modifier = Modifier.size(24.dp),
                     )
                 }
