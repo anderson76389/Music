@@ -60,6 +60,9 @@ fun LocalPlaylistMenu(
     onDelete: () -> Unit,
     onDownload: () -> Unit,
     onQueue: () -> Unit,
+    onPlayNext: () -> Unit,
+    onSelect: () -> Unit,
+    pinItem: Material3MenuItemData,
     onDismiss: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -125,6 +128,15 @@ fun LocalPlaylistMenu(
 
     val menuItems =
         buildList {
+            add(downloadMenuItem)
+            add(pinItem)
+            if (songs.isNotEmpty()) {
+                add(Material3MenuItemData(
+                    title = { Text(stringResource(R.string.play_next)) },
+                    icon = { Icon(painterResource(R.drawable.playlist_play), null) },
+                    onClick = { onPlayNext(); onDismiss() },
+                ))
+            }
             add(
                 Material3MenuItemData(
                     title = { Text(stringResource(R.string.edit)) },
@@ -180,8 +192,6 @@ fun LocalPlaylistMenu(
                     ),
                 )
             }
-
-            add(downloadMenuItem)
 
             add(
                 Material3MenuItemData(
@@ -243,6 +253,13 @@ fun LocalPlaylistMenu(
                     },
                 ),
             )
+            if (songs.isNotEmpty()) {
+                add(Material3MenuItemData(
+                    title = { Text(stringResource(R.string.select)) },
+                    icon = { Icon(painterResource(R.drawable.select_all), null) },
+                    onClick = { onDismiss(); onSelect() },
+                ))
+            }
         }
 
     Material3MenuGroup(items = menuItems, modifier = Modifier.verticalScroll(rememberScrollState()))
