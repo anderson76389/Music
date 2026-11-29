@@ -540,6 +540,50 @@ class SettingsNavigationTest {
         }
     }
 
+    private fun swipeMenuTo(id: Int, towardEnd: Boolean) {
+        val selector = By.text(label(id))
+        val x = device.displayWidth / 2
+        val top = device.displayHeight * 3 / 10
+        val bottom = device.displayHeight * 8 / 10
+        repeat(10) {
+            if (device.hasObject(selector)) return
+            device.swipe(x, if (towardEnd) bottom else top, x, if (towardEnd) top else bottom, 40)
+            device.waitForIdle()
+        }
+        assertTrue("Menu action reachable by touch: ${label(id)}", device.hasObject(selector))
+    }
+
+    @Test(timeout = 90000) fun albumHeaderMenuScrollsBothWays() {
+        val album = fr.makoff.music.db.entities.AlbumEntity(
+            id = "menu-scroll-test", title = "Scrolling album", songCount = 1, duration = 60, isLocal = true,
+        )
+        val song = SongEntity("album-scroll", "Scroll test track")
+        val db = fr.makoff.music.db.InternalDatabase.newInstance(context)
+        try {
+            db.insert(album)
+            db.insert(song)
+            db.insert(fr.makoff.music.db.entities.SongAlbumMap(song.id, album.id, 0))
+            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                data = android.net.Uri.parse("https://music.youtube.com/browse/${album.id}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            })
+            val more = device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000)
+            assertNotNull("Album header overflow", more)
+            more!!.click()
+            assertTrue(device.wait(Until.hasObject(By.text(label(R.string.action_download))), 10000))
+            swipeMenuTo(R.string.refetch, towardEnd = true)
+            swipeMenuTo(R.string.action_download, towardEnd = false)
+            device.pressBack()
+            assertTrue(device.wait(Until.hasObject(By.desc(label(R.string.more_options))), 5000))
+        } finally {
+            val activity = resumedMainActivity()
+            instrumentation.runOnMainSync { activity?.finish() }
+            db.delete(album)
+            db.delete(song)
+            db.close()
+        }
+    }
+
     @Test(timeout = 90000) fun playlistHeaderOffersActionsAndSelection() {
         val playlist = PlaylistEntity(name = "Playlist menu test", isLocal = true)
         val song = SongEntity(playlist.id, "Menu test track")
@@ -560,10 +604,9 @@ class SettingsNavigationTest {
             assertTrue(device.wait(Until.hasObject(By.text(label(R.string.pin_to_speed_dial))), 10000))
             assertTrue(device.hasObject(By.text(label(R.string.play_next))))
             val select = By.text(label(R.string.select))
-            val scrollArea = device.wait(Until.findObject(By.scrollable(true)), 3000)
-            if (!device.hasObject(select)) {
-                requireNotNull(scrollArea).scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.hasObject(select))
-            }
+            swipeMenuTo(R.string.select, towardEnd = true)
+            swipeMenuTo(R.string.pin_to_speed_dial, towardEnd = false)
+            swipeMenuTo(R.string.select, towardEnd = true)
             val last = device.wait(Until.findObject(select), 5000)
             assertNotNull("Last playlist action reachable", last)
             last!!.click()

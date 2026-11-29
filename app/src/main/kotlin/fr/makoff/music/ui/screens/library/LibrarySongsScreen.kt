@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens.library
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -133,6 +135,7 @@ fun LibrarySongsScreen(
         }
     }
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -160,6 +163,7 @@ fun LibrarySongsScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
+            modifier = Modifier.floatingButtonSource(fabBackdrop),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -313,6 +317,7 @@ fun LibrarySongsScreen(
 
         // Shuffle only; audio uploads are no longer part of the Library UI.
         HideOnScrollFAB(
+            backdrop = fabBackdrop,
             visible = filteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,

@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens.artist
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -84,12 +86,14 @@ fun ArtistSongsScreen(
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
 
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
+            modifier = Modifier.floatingButtonSource(fabBackdrop),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -198,6 +202,7 @@ fun ArtistSongsScreen(
         )
 
         HideOnScrollFAB(
+            backdrop = fabBackdrop,
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,
             onClick = {

@@ -5,6 +5,9 @@
 
 package fr.makoff.music.ui.screens.artist
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
+import fr.makoff.music.ui.component.FloatingMusicButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -162,6 +165,7 @@ fun ArtistScreen(
     val showArtistSubscriberCount by rememberPreference(key = ShowArtistSubscriberCountKey, defaultValue = true)
     val showMonthlyListeners by rememberPreference(key = ShowMonthlyListenersKey, defaultValue = true)
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showLocal by rememberSaveable { mutableStateOf(false) }
@@ -195,6 +199,7 @@ fun ArtistScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
+            modifier = Modifier.floatingButtonSource(fabBackdrop),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -865,6 +870,7 @@ fun ArtistScreen(
 
         // Library/Local Toggle FAB
         HideOnScrollFAB(
+            backdrop = fabBackdrop,
             visible = showLocalFab,
             lazyListState = lazyListState,
             icon = if (showLocal) R.drawable.language else R.drawable.library_music,
@@ -976,8 +982,10 @@ fun ArtistScreen(
                 }
 
                 if (showLocalFab) {
-                    androidx.compose.material3.SmallFloatingActionButton(
-                        modifier = Modifier.padding(16.dp).offset(x = (-4).dp), // Align center with standard FAB (56dp vs 48dp)
+                    FloatingMusicButton(
+                        backdrop = fabBackdrop,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        modifier = Modifier.padding(16.dp).offset(x = (-4).dp).size(40.dp), // Align center with standard FAB (56dp vs 48dp)
                         onClick = onPlayAllClick,
                     ) {
                         Icon(
@@ -986,7 +994,8 @@ fun ArtistScreen(
                         )
                     }
                 } else {
-                    androidx.compose.material3.FloatingActionButton(
+                    FloatingMusicButton(
+                        backdrop = fabBackdrop,
                         modifier = Modifier.padding(16.dp),
                         onClick = onPlayAllClick,
                     ) {

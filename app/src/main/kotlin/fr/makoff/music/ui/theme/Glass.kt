@@ -54,6 +54,7 @@ fun Modifier.liquidGlass(
     chrome: Boolean = false,
     showBorder: Boolean = true,
     readable: Boolean = false,
+    source: HazeState? = LocalChromeGlass.current,
 ): Modifier {
     if (!LocalLiquidGlassEnabled.current) return this
     val surface = MaterialTheme.colorScheme.surface
@@ -67,7 +68,7 @@ fun Modifier.liquidGlass(
         return if (showBorder) panel.border(0.5.dp, highlight, shape) else panel
     }
     val backdropTint = LocalGlassBackdropTint.current ?: surface
-    val state = LocalChromeGlass.current ?: return clip(shape).background(backdropTint)
+    val state = source ?: return clip(shape).background(backdropTint)
     val dark = backdropTint.luminance() < 0.5f
     val flat = shape == RoundedCornerShape(0.dp)
     // The borderless capsules use actual backdrop frost, without invoking the

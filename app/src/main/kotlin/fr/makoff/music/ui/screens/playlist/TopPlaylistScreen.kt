@@ -659,7 +659,7 @@ private fun TopPlaylistHeader(
             // Menu Button - Smaller secondary button
             androidx.compose.material3.Surface(
                 onClick = {
-                    menuState.showExpanded {
+                    menuState.showCollectionActions {
                         TopPlaylistMenu(
                             downloadState = downloadState,
                             onQueue = {

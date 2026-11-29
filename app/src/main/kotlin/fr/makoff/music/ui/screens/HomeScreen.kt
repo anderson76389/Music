@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -722,6 +724,7 @@ fun HomeScreen(
     // Track randomization job
     var randomizeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazylistState = rememberLazyListState()
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
     val currentGridHeight = if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
@@ -1150,6 +1153,7 @@ fun HomeScreen(
                 }
 
             LazyColumn(
+                modifier = Modifier.floatingButtonSource(fabBackdrop),
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
@@ -2449,6 +2453,7 @@ fun HomeScreen(
             }
 
             HideOnScrollFAB(
+                backdrop = fabBackdrop,
                 visible = allLocalItems.isNotEmpty() || allYtItems.isNotEmpty(),
                 lazyListState = lazylistState,
                 icon = R.drawable.shuffle,

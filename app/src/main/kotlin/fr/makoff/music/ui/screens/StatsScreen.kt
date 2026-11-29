@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -189,6 +191,7 @@ fun StatsScreen(
         }
 
     val coroutineScope = rememberCoroutineScope()
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
     val selectedOption by viewModel.selectedOption.collectAsStateWithLifecycle()
 
@@ -307,7 +310,7 @@ fun StatsScreen(
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     .asPaddingValues(),
             modifier =
-                Modifier.windowInsetsPadding(
+                Modifier.floatingButtonSource(fabBackdrop).windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
                 ),
         ) {
@@ -656,6 +659,7 @@ fun StatsScreen(
         // FAB to shuffle most played songs
         if (mostPlayedSongsStats.isNotEmpty() && !isSearching) {
             HideOnScrollFAB(
+                backdrop = fabBackdrop,
                 visible = true,
                 lazyListState = lazyListState,
                 icon = R.drawable.shuffle,

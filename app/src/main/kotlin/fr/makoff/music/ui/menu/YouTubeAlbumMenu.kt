@@ -237,30 +237,6 @@ fun YouTubeAlbumMenu(
         }
     }
 
-    YouTubeListItem(
-        item = albumItem,
-        badges = {},
-        trailingContent = {
-            IconButton(
-                onClick = {
-                    album?.album?.let { selected ->
-                        syncUtils.bookmarkAlbum(selected.id, selected.playlistId, selected.bookmarkedAt == null)
-                        database.query { update(selected.localToggleLike()) }
-                    }
-                },
-            ) {
-                Icon(
-                    painter = painterResource(if (album?.album?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
-                    tint = if (album?.album?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                    contentDescription = null,
-                )
-            }
-        },
-    )
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -276,6 +252,32 @@ fun YouTubeAlbumMenu(
                 bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
             ),
     ) {
+        item {
+            YouTubeListItem(
+                item = albumItem,
+                badges = {},
+                trailingContent = {
+                    IconButton(
+                        onClick = {
+                            album?.album?.let { selected ->
+                                syncUtils.bookmarkAlbum(selected.id, selected.playlistId, selected.bookmarkedAt == null)
+                                database.query { update(selected.localToggleLike()) }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            painter = painterResource(if (album?.album?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                            tint = if (album?.album?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                            contentDescription = null,
+                        )
+                    }
+                },
+            )
+
+            HorizontalDivider()
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         item { Material3MenuGroup(items = listOf(folderCollection)) }
 
         item {

@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens.search
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -131,6 +133,7 @@ fun OnlineSearchResult(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
     val coroutineScope = rememberCoroutineScope()
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -482,7 +485,7 @@ fun OnlineSearchResult(
 
                 LazyColumn(
                     state = lazyListState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.floatingButtonSource(fabBackdrop).fillMaxWidth(),
                 ) {
                     if (searchFilter == null) {
                         searchSummary?.summaries?.forEach { summary ->
@@ -560,6 +563,7 @@ fun OnlineSearchResult(
                 )
             }
             HideOnScrollFAB(
+                backdrop = fabBackdrop,
                 lazyListState = lazyListState,
                 icon = R.drawable.mic,
                 onClick = { navController.navigate("recognition") },

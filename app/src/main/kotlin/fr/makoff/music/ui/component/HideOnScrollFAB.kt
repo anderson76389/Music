@@ -43,6 +43,7 @@ import fr.makoff.music.ui.utils.isScrollingUp
 
 @Composable
 fun BoxScope.HideOnScrollFAB(
+    backdrop: dev.chrisbanes.haze.HazeState?,
     visible: Boolean = true,
     lazyListState: LazyListState,
     @DrawableRes icon: Int,
@@ -72,7 +73,8 @@ fun BoxScope.HideOnScrollFAB(
             modifier = Modifier.padding(16.dp)
         ) {
             if (onRecognitionClick != null) {
-                FloatingActionButton(
+                FloatingMusicButton(
+                    backdrop = backdrop,
                     onClick = onRecognitionClick,
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -88,7 +90,8 @@ fun BoxScope.HideOnScrollFAB(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
-            FloatingActionButton(
+            FloatingMusicButton(
+                backdrop = backdrop,
                 onClick = onClick,
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
