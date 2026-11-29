@@ -367,7 +367,7 @@ fun AlbumScreen(
                         // Menu Button - Smaller secondary button
                         Surface(
                             onClick = {
-                                menuState.showExpanded {
+                                menuState.showCollectionActions {
                                     AlbumMenu(
                                         originalAlbum =
                                             Album(
@@ -388,7 +388,7 @@ fun AlbumScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.more_options),
                                     modifier = Modifier.size(24.dp),
                                 )
                             }

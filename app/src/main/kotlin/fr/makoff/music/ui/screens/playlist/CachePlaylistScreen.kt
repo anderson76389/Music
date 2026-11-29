@@ -596,7 +596,7 @@ private fun CachePlaylistHeader(
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
-                    menuState.showExpanded {
+                    menuState.showCollectionActions {
                         CachePlaylistMenu(
                             downloadState = Download.STATE_STOPPED,
                             onQueue = {

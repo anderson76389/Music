@@ -1384,7 +1384,7 @@ fun LocalPlaylistHeader(
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
-                    menuState.showExpanded {
+                    menuState.showCollectionActions {
                         LocalPlaylistMenu(
                             playlist = playlist,
                             songs = songs,

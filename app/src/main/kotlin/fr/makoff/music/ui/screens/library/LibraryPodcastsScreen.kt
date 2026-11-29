@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens.library
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -140,6 +142,7 @@ fun LibraryPodcastsScreen(
         }
     }
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -214,6 +217,7 @@ fun LibraryPodcastsScreen(
             // ── EPISODES FOR LATER tab ────────────────────────────────────
             PodcastFilter.EPISODES -> {
                 LazyColumn(
+                    modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
@@ -276,6 +280,7 @@ fun LibraryPodcastsScreen(
             // ── CHANNELS tab — podcast host artist pages from YT Music ───
             PodcastFilter.CHANNELS -> {
                 LazyColumn(
+                    modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
@@ -344,6 +349,7 @@ fun LibraryPodcastsScreen(
             // ── DOWNLOADED tab ────────────────────────────────────────────
             PodcastFilter.DOWNLOADED -> {
                 LazyColumn(
+                    modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
@@ -464,6 +470,7 @@ fun LibraryPodcastsScreen(
                 }
 
                 HideOnScrollFAB(
+                    backdrop = fabBackdrop,
                     visible = downloadedEpisodes.isNotEmpty(),
                     lazyListState = lazyListState,
                     icon = R.drawable.shuffle,

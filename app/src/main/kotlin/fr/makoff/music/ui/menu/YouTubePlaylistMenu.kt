@@ -152,103 +152,6 @@ fun YouTubePlaylistMenu(
         onDismiss = { showChoosePlaylistDialog = false },
     )
 
-    YouTubeListItem(
-        item = playlist,
-        trailingContent = {
-            if (playlist.id != "LM" && !playlist.isEditable) {
-                IconButton(
-                    onClick = {
-                        val isCurrentlySaved = dbPlaylist?.playlist?.bookmarkedAt != null
-                        syncUtils.bookmarkPlaylist(playlist.id, !isCurrentlySaved)
-                        if (dbPlaylist?.playlist == null) {
-                            database.transaction {
-                                val playlistEntity =
-                                    PlaylistEntity(
-                                        name = playlist.title,
-                                        browseId = playlist.id,
-                                        thumbnailUrl = playlist.thumbnail,
-                                        isEditable = playlist.isEditable,
-                                        remoteSongCount =
-                                            playlist.songCountText?.let {
-                                                Regex("""\d+""").find(it)?.value?.toIntOrNull()
-                                            },
-                                        playEndpointParams = playlist.playEndpoint?.params,
-                                        shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                        radioEndpointParams = playlist.radioEndpoint?.params,
-                                    ).localToggleLike()
-                                insert(playlistEntity)
-                            }
-                        } else {
-                            database.transaction {
-                                val currentPlaylist = dbPlaylist!!.playlist
-                                update(currentPlaylist, playlist)
-                                update(currentPlaylist.localToggleLike())
-                            }
-                        }
-                        coroutineScope.launch(Dispatchers.IO) {
-                            if (!isCurrentlySaved) {
-                                val playlistFull = database.playlistByBrowseId(playlist.id).first()
-                                if (playlistFull != null) {
-                                    val songIds = songs
-                                        .ifEmpty {
-                                            YouTube
-                                                .playlist(playlist.id)
-                                                .completed()
-                                                .getOrNull()
-                                                ?.songs
-                                                .orEmpty()
-                                        }.map { it.toMediaMetadata() }
-                                        .onEach { database.transaction { insert(it) } }
-                                        .map { it.id to it.setVideoId }
-                                    database.addSongsToPlaylist(playlistFull, songIds)
-                                }
-                            }
-                            if (playlist.isPodcast) {
-                                YouTube
-                                    .savePodcast(playlist.id, !isCurrentlySaved)
-                                    .onSuccess {
-                                        timber.log.Timber.d("[PODCAST_SAVE] savePodcast API success for ${playlist.id}")
-                                    }.onFailure { e ->
-                                        timber.log.Timber.e(e, "[PODCAST_SAVE] savePodcast API failed for ${playlist.id}")
-                                        withContext(Dispatchers.Main) {
-                                            android.widget.Toast
-                                                .makeText(
-                                                    context,
-                                                    if (isCurrentlySaved) R.string.error_podcast_unsubscribe else R.string.error_podcast_subscribe,
-                                                    android.widget.Toast.LENGTH_SHORT,
-                                                ).show()
-                                        }
-                                    }
-                            }
-                        }
-                    },
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (dbPlaylist?.playlist?.bookmarkedAt !=
-                                    null
-                                ) {
-                                    R.drawable.favorite
-                                } else {
-                                    R.drawable.favorite_border
-                                },
-                            ),
-                        tint =
-                            if (dbPlaylist?.playlist?.bookmarkedAt !=
-                                null
-                            ) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                LocalContentColor.current
-                            },
-                        contentDescription = null,
-                    )
-                }
-            }
-        },
-    )
-    HorizontalDivider()
 
     var downloadState by remember {
         mutableIntStateOf(Download.STATE_STOPPED)
@@ -408,6 +311,105 @@ fun YouTubePlaylistMenu(
                 bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
             ),
     ) {
+        item {
+            YouTubeListItem(
+                item = playlist,
+                trailingContent = {
+                    if (playlist.id != "LM" && !playlist.isEditable) {
+                        IconButton(
+                            onClick = {
+                                val isCurrentlySaved = dbPlaylist?.playlist?.bookmarkedAt != null
+                                syncUtils.bookmarkPlaylist(playlist.id, !isCurrentlySaved)
+                                if (dbPlaylist?.playlist == null) {
+                                    database.transaction {
+                                        val playlistEntity =
+                                            PlaylistEntity(
+                                                name = playlist.title,
+                                                browseId = playlist.id,
+                                                thumbnailUrl = playlist.thumbnail,
+                                                isEditable = playlist.isEditable,
+                                                remoteSongCount =
+                                                    playlist.songCountText?.let {
+                                                        Regex("""\d+""").find(it)?.value?.toIntOrNull()
+                                                    },
+                                                playEndpointParams = playlist.playEndpoint?.params,
+                                                shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                                radioEndpointParams = playlist.radioEndpoint?.params,
+                                            ).localToggleLike()
+                                        insert(playlistEntity)
+                                    }
+                                } else {
+                                    database.transaction {
+                                        val currentPlaylist = dbPlaylist!!.playlist
+                                        update(currentPlaylist, playlist)
+                                        update(currentPlaylist.localToggleLike())
+                                    }
+                                }
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    if (!isCurrentlySaved) {
+                                        val playlistFull = database.playlistByBrowseId(playlist.id).first()
+                                        if (playlistFull != null) {
+                                            val songIds = songs
+                                                .ifEmpty {
+                                                    YouTube
+                                                        .playlist(playlist.id)
+                                                        .completed()
+                                                        .getOrNull()
+                                                        ?.songs
+                                                        .orEmpty()
+                                                }.map { it.toMediaMetadata() }
+                                                .onEach { database.transaction { insert(it) } }
+                                                .map { it.id to it.setVideoId }
+                                            database.addSongsToPlaylist(playlistFull, songIds)
+                                        }
+                                    }
+                                    if (playlist.isPodcast) {
+                                        YouTube
+                                            .savePodcast(playlist.id, !isCurrentlySaved)
+                                            .onSuccess {
+                                                timber.log.Timber.d("[PODCAST_SAVE] savePodcast API success for ${playlist.id}")
+                                            }.onFailure { e ->
+                                                timber.log.Timber.e(e, "[PODCAST_SAVE] savePodcast API failed for ${playlist.id}")
+                                                withContext(Dispatchers.Main) {
+                                                    android.widget.Toast
+                                                        .makeText(
+                                                            context,
+                                                            if (isCurrentlySaved) R.string.error_podcast_unsubscribe else R.string.error_podcast_subscribe,
+                                                            android.widget.Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                }
+                                            }
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter =
+                                    painterResource(
+                                        if (dbPlaylist?.playlist?.bookmarkedAt !=
+                                            null
+                                        ) {
+                                            R.drawable.favorite
+                                        } else {
+                                            R.drawable.favorite_border
+                                        },
+                                    ),
+                                tint =
+                                    if (dbPlaylist?.playlist?.bookmarkedAt !=
+                                        null
+                                    ) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        LocalContentColor.current
+                                    },
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                },
+            )
+            HorizontalDivider()
+        }
         item { Material3MenuGroup(items = listOfNotNull(folderCollection)) }
 
         item {

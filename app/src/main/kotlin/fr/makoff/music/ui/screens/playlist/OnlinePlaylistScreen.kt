@@ -718,7 +718,7 @@ private fun OnlinePlaylistHeader(
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
-                    menuState.showExpanded {
+                    menuState.showCollectionActions {
                         YouTubePlaylistMenu(
                             playlist = playlist,
                             songs = songs,

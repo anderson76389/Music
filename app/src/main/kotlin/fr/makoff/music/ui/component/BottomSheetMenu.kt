@@ -56,12 +56,21 @@ class MenuState(
     var openExpanded by mutableStateOf(false)
         private set
 
+    var scrollActions by mutableStateOf(false)
+        private set
+
+    fun showCollectionActions(content: @Composable ColumnScope.() -> Unit) {
+        showExpanded(content)
+        scrollActions = true
+    }
+
     fun showExpanded(content: @Composable ColumnScope.() -> Unit) {
         show(content)
         openExpanded = true
     }
 
     fun show(content: @Composable ColumnScope.() -> Unit) {
+        scrollActions = false
         openExpanded = false
         isVisible = true
         this.content = content
@@ -87,6 +96,7 @@ fun AnimatedBottomSheet(
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
+    sheetGesturesEnabled: Boolean = true,
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -128,6 +138,7 @@ fun AnimatedBottomSheet(
         scrimColor = scrimColor,
         dragHandle = dragHandle,
         contentWindowInsets = contentWindowInsets,
+        sheetGesturesEnabled = sheetGesturesEnabled,
         properties = properties,
         content = lastContent,
     )
@@ -163,12 +174,20 @@ fun BottomSheetMenu(
             state.isVisible = false
         },
         sheetState = sheetState,
+        sheetGesturesEnabled = !state.scrollActions,
         containerColor = background,
         contentColor = MaterialTheme.colorScheme.onSurface,
         // Keep the player and its artwork visibly present behind the menu.
         scrimColor = Color.Black.copy(alpha = 0.18f),
         dragHandle = {
-            Box(
+            if (state.scrollActions) {
+                androidx.compose.material3.IconButton(onClick = state::dismiss) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(fr.makoff.music.R.drawable.close),
+                        androidx.compose.ui.res.stringResource(fr.makoff.music.R.string.dismiss),
+                    )
+                }
+            } else Box(
                 modifier = Modifier
                     .padding(vertical = 12.dp)
                     .size(width = 40.dp, height = 4.dp)

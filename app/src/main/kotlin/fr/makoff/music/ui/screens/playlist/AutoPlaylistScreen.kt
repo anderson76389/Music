@@ -5,6 +5,9 @@
 
 package fr.makoff.music.ui.screens.playlist
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
+import fr.makoff.music.ui.component.FloatingMusicButton
 import fr.makoff.music.models.toMediaMetadata
 import fr.makoff.music.downloads.rememberFolderCollectionItem
 import android.net.Uri
@@ -487,6 +490,7 @@ fun AutoPlaylistScreen(
 
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val pullRefreshState = rememberPullToRefreshState()
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val canRefresh = playlistType == PlaylistType.LIKE || playlistType == PlaylistType.UPLOADED
 
     Box(
@@ -506,6 +510,7 @@ fun AutoPlaylistScreen(
                 ),
     ) {
         LazyColumn(
+            modifier = Modifier.floatingButtonSource(fabBackdrop),
             state = state,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -689,7 +694,8 @@ fun AutoPlaylistScreen(
                                 .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                         ).padding(16.dp),
             ) {
-                FloatingActionButton(
+                FloatingMusicButton(
+                    backdrop = fabBackdrop,
                     onClick = {
                         filePickerLauncher.launch(
                             arrayOf(
@@ -979,7 +985,7 @@ private fun AutoPlaylistHeader(
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
-                    menuState.showExpanded {
+                    menuState.showCollectionActions {
                         AutoPlaylistMenu(
                             downloadState = downloadState,
                             onQueue = {

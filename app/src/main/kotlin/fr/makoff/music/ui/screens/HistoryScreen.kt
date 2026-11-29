@@ -5,6 +5,8 @@
 
 package fr.makoff.music.ui.screens
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -215,6 +217,7 @@ fun HistoryScreen(
         }
     }
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
 
     Box(Modifier.fillMaxSize()) {
@@ -225,7 +228,7 @@ fun HistoryScreen(
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     .asPaddingValues(),
             modifier =
-                Modifier.windowInsetsPadding(
+                Modifier.floatingButtonSource(fabBackdrop).windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
                         WindowInsetsSides.Top,
                     ),
@@ -411,6 +414,7 @@ fun HistoryScreen(
         val historyTitle = stringResource(R.string.history)
 
         HideOnScrollFAB(
+            backdrop = fabBackdrop,
             visible =
                 if (historySource == HistorySource.REMOTE) {
                     filteredRemoteContent?.any { it.songs.isNotEmpty() } == true

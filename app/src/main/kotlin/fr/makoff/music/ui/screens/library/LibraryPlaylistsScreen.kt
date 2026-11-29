@@ -5,6 +5,9 @@
 
 package fr.makoff.music.ui.screens.library
 
+import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
+import fr.makoff.music.ui.component.floatingButtonSource
+import fr.makoff.music.ui.component.FloatingMusicButton
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -259,6 +262,7 @@ fun LibraryPlaylistsScreen(
         }
     }
 
+    val fabBackdrop = rememberFloatingButtonBackdrop()
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
 
@@ -385,6 +389,7 @@ fun LibraryPlaylistsScreen(
         when (viewType) {
             LibraryViewType.LIST -> {
                 LazyColumn(
+                    modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
@@ -447,6 +452,7 @@ fun LibraryPlaylistsScreen(
 
             LibraryViewType.GRID -> {
                 LazyVerticalGrid(
+                    modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyGridState,
                     columns =
                     GridCells.Adaptive(
@@ -518,7 +524,8 @@ fun LibraryPlaylistsScreen(
         }
 
         // Always visible + button (no scroll hiding)
-        FloatingActionButton(
+        FloatingMusicButton(
+            backdrop = fabBackdrop,
             onClick = { showCreatePlaylistDialog = true },
             shape = CircleShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
