@@ -536,7 +536,6 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
                     title = { Text(stringResource(R.string.randomize_home_order)) },
-                    description = { Text(stringResource(R.string.randomize_home_order_desc)) },
                     trailingContent = {
                         Switch(
                             checked = randomizeHomeOrder,
@@ -742,7 +741,6 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.stats),
                     title = { Text(stringResource(R.string.show_most_stats_playlists)) },
-                    description = { Text(stringResource(R.string.show_most_stats_playlists_desc)) },
                     trailingContent = {
                         Switch(
                             checked = showMostStatsPlaylists,

@@ -1,2 +1,1 @@
-- Playlists locales et en ligne : le titre de la barre tient sur une ligne et une longue description dépliée défile dans un espace limité.
-- Morceaux suivants : les titres et les artistes restent lisibles avec les pochettes blanches, noires et grises.
+- Paramètres : suppression des descriptions redondantes et textes explicatifs plus courts dans Apparence, Lecteur, Audio, Contenu, Addons, Stockage et Android Auto. Tous les réglages, valeurs sélectionnées et avertissements importants sont conservés.

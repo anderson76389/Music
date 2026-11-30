@@ -107,6 +107,25 @@ class SettingsNavigationTest {
         return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
     }
 
+    /** Wait for a freshly composed header, not a stale accessibility node. */
+    private fun tapAccountHeader() {
+        val deadline = SystemClock.elapsedRealtime() + 30_000L
+        var bounds: android.graphics.Rect? = null
+        val automation = instrumentation.uiAutomation
+        do {
+            automation.serviceInfo = automation.serviceInfo
+            bounds = freshDescriptionBounds(label(R.string.account))
+            if (bounds != null && !bounds.isEmpty) break
+            SystemClock.sleep(250)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        if (bounds == null || bounds.isEmpty) captureFailure()
+        assertNotNull("Account header is visible", bounds)
+        val target = requireNotNull(bounds)
+        assertFalse("Account header has touch bounds", target.isEmpty)
+        assertTrue("Tap account header", device.click(target.centerX(), target.centerY()))
+        device.waitForIdle(2_500L)
+    }
+
     /**
      * A previous, independent instrumentation suite makes the blue artwork
      * fixture. The real backup/restore check executed between suites may
@@ -384,15 +403,14 @@ class SettingsNavigationTest {
                 it[LiquidGlassEnabledKey] = true
                 it[InnerTubeCookieKey] = "SAPISID=local-test-only"
                 it[AccountNameKey] = "RYU 🌍🔥 — Compte de validation"
+                it[DefaultOpenTabKey] = "HOME"
                 it[UseLoginForBrowse] = false
                 it[YtmSyncKey] = false
                 it[AutoDownloadOnLikeKey] = false
             } }
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            val account = device.wait(Until.findObject(By.desc(label(R.string.account))), 15000)
-            assertNotNull(account)
-            account!!.click()
+            tapAccountHeader()
             findText(R.string.action_logout)
             device.executeShellCommand("screencap -p /data/local/tmp/glass-account-readable.png")
             open(R.string.more_content, switchOnly = true)
@@ -419,7 +437,7 @@ class SettingsNavigationTest {
             assertNotNull("Keep option preserves local library",
                 runBlocking { database.song(fixture.id).first() })
             device.waitForIdle()
-            device.wait(Until.findObject(By.desc(label(R.string.account))), 10000)!!.click()
+            tapAccountHeader()
             open(R.string.settings)
             open(R.string.storage)
             open(R.string.download_format_unified)
@@ -542,15 +560,28 @@ class SettingsNavigationTest {
 
     private fun swipeMenuTo(id: Int, towardEnd: Boolean) {
         val selector = By.text(label(id))
-        val x = device.displayWidth / 2
-        val top = device.displayHeight * 3 / 10
-        val bottom = device.displayHeight * 8 / 10
-        repeat(10) {
-            if (device.hasObject(selector)) return
-            device.swipe(x, if (towardEnd) bottom else top, x, if (towardEnd) top else bottom, 40)
-            device.waitForIdle()
+        val automation = instrumentation.uiAutomation
+        fun targetVisible() = visibleControls().any { it.text == label(id) }
+        repeat(12) {
+            automation.serviceInfo = automation.serviceInfo
+            if (targetVisible()) return
+            // Start the physical swipe inside the actual scrollable menu.
+            // Fixed screen percentages may start above a shorter bottom sheet.
+            val viewport = device.findObjects(By.scrollable(true))
+                .mapNotNull { runCatching { it.visibleBounds }.getOrNull() }
+                .filter { it.height() > 80 && it.width() > 80 }
+                .maxByOrNull { it.height().toLong() * it.width() }
+            val top = viewport?.let { it.top + it.height() / 5 }
+                ?: device.displayHeight * 3 / 10
+            val bottom = viewport?.let { it.bottom - it.height() / 5 }
+                ?: device.displayHeight * 8 / 10
+            val x = viewport?.centerX() ?: device.displayWidth / 2
+            device.swipe(x, if (towardEnd) bottom else top, x, if (towardEnd) top else bottom, 45)
+            SystemClock.sleep(250)
+            device.waitForIdle(2_500L)
         }
-        assertTrue("Menu action reachable by touch: ${label(id)}", device.hasObject(selector))
+        if (!targetVisible()) captureFailure()
+        assertTrue("Menu action reachable by touch: ${label(id)}", targetVisible() && device.hasObject(selector))
     }
 
     @Test(timeout = 90000) fun albumHeaderMenuScrollsBothWays() {
@@ -853,8 +884,10 @@ class SettingsNavigationTest {
                     try {
                         open(R.string.audio_quality); open(R.string.audio_quality_high)
                         awaitPreference("High playback quality selected") { context.dataStore.data.first()[AudioQualityKey] == AudioQuality.HIGH.name }
-                        findText(R.string.playback_quality_high_help)
-                        println("PLAYER_SECTIONS_OK: all playback groups accessible; HIGH selector persists and explains source/offline limits")
+                        findText(R.string.audio_quality_high)
+                        assertFalse("Long audio quality paragraph is no longer displayed",
+                            visibleControls().any { it.text == label(R.string.playback_quality_high_help) })
+                        println("PLAYER_SECTIONS_OK: all playback groups accessible; HIGH selection persists and displays its compact value")
                     } finally {
                         runBlocking { context.dataStore.edit { prefs -> qualityBefore?.let { prefs[AudioQualityKey] = it } ?: prefs.remove(AudioQualityKey) } }
                     }

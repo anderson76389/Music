@@ -406,7 +406,6 @@ fun PlayerSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.cast),
                             title = { Text(stringResource(R.string.google_cast)) },
-                            description = { Text(stringResource(R.string.google_cast_description)) },
                             trailingContent = {
                                 Switch(
                                     checked = enableGoogleCast,
@@ -444,7 +443,7 @@ fun PlayerSettings(
                             Text(
                                 when (audioQuality) {
                                     AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
-                                    AudioQuality.HIGH -> stringResource(R.string.playback_quality_high_help)
+                                    AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)
                                     AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                                 }
                             )
@@ -622,7 +621,6 @@ fun PlayerSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.album),
                             title = { Text(stringResource(R.string.crossfade_gapless)) },
-                            description = { Text(stringResource(R.string.crossfade_gapless_desc)) },
                             trailingContent = {
                                 Switch(
                                     checked = crossfadeGapless,
@@ -646,7 +644,6 @@ fun PlayerSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.fast_forward),
                         title = { Text(stringResource(R.string.skip_silence)) },
-                        description = { Text(stringResource(R.string.skip_silence_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = skipSilence,
@@ -818,7 +815,6 @@ fun PlayerSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.repeat),
                         title = { Text(stringResource(R.string.disable_load_more_when_repeat_all)) },
-                        description = { Text(stringResource(R.string.disable_load_more_when_repeat_all_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = disableLoadMoreWhenRepeatAll,
@@ -918,7 +914,6 @@ fun PlayerSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.shuffle),
                         title = { Text(stringResource(R.string.remember_shuffle_and_repeat)) },
-                        description = { Text(stringResource(R.string.remember_shuffle_and_repeat_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = rememberShuffleAndRepeat,
@@ -949,7 +944,6 @@ fun PlayerSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.skip_next),
                         title = { Text(stringResource(R.string.auto_skip_next_on_error)) },
-                        description = { Text(stringResource(R.string.auto_skip_next_on_error_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = autoSkipNextOnError,
@@ -1049,7 +1043,6 @@ fun PlayerSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.download),
                     title = { Text(stringResource(R.string.auto_download_on_like)) },
-                    description = { Text(stringResource(R.string.auto_download_on_like_desc)) },
                     trailingContent = {
                         Switch(
                             checked = autoDownloadOnLike,

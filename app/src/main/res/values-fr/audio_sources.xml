@@ -1,9 +1,9 @@
 <resources>
     <string name="audio_sources_title">Addons</string>
     <string name="audio_sources_list_title">Sources audio</string>
-    <string name="audio_sources_order">Les extensions activées sont consultées dans cet ordre. Chaque recherche transmet le titre et le nom de l’artiste à la source.</string>
+    <string name="audio_sources_order">Priorité de haut en bas. Titre et artiste transmis aux sources.</string>
     <string name="audio_sources_add">Ajouter une extension</string>
-    <string name="audio_sources_fallback">Source de secours pour la lecture en ligne</string>
+    <string name="audio_sources_fallback">Source de secours.</string>
     <string name="audio_sources_move_up">Monter la source</string>
     <string name="audio_sources_move_down">Descendre la source</string>
     <string name="audio_sources_remove">Supprimer la source</string>

@@ -165,3 +165,55 @@ assert 'Scaffold(' in source_screen
 assert 'Modifier.padding(innerPadding)' in source_screen
 assert 'R.string.audio_sources_manifest_hint' in source_screen
 print('PASS: settings tap navigation guarded and source controls clear of toolbar')
+
+# Settings copy is deliberately compact, but current values, explanations of
+# non-obvious controls, and privacy/destructive-action warnings remain visible.
+compact_settings = k/'ui/screens/settings'
+for name, keys in {
+  "SettingsScreen": [
+    "player_video_mode_setting",
+    "audio_quality",
+    "cache",
+    "folder_audio_recent"
+  ],
+  "AppearanceSettings": [
+    "theme_desc",
+    "enable_dynamic_icon_desc",
+    "enable_high_refresh_rate_desc",
+    "enable_landscape_scaling_desc",
+    "crop_album_art_desc"
+  ],
+  "ContentSettings": [
+    "randomize_home_order_desc",
+    "show_most_stats_playlists_desc"
+  ],
+  "PlayerSettings": [
+    "google_cast_description",
+    "crossfade_gapless_desc",
+    "skip_silence_desc",
+    "disable_load_more_when_repeat_all_desc",
+    "remember_shuffle_and_repeat_desc",
+    "auto_skip_next_on_error_desc",
+    "auto_download_on_like_desc"
+  ],
+  "AudioSourcesSettings": [
+    "soundproof_source_description"
+  ],
+  "StorageSettings": [
+    "enable_song_cache_desc"
+  ],
+  "AndroidAutoSettings": [
+    "android_auto_youtube_playlists_desc"
+  ]
+}.items():
+    source = (compact_settings/(name + '.kt')).read_text()
+    for key in keys:
+        assert not re.search(r'(?:description|supportingContent)\s*=\s*\{\s*Text\(stringResource\(R\.string\.' + key + r'\)', source), (name, key)
+assert 'AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)' in player_settings
+assert 'R.string.autoplay_desc' in player_settings and 'R.string.auto_load_more_desc' in player_settings
+assert 'R.string.pause_listen_history_desc' in history
+assert 'R.string.audio_sources_order' in addon_settings and 'R.string.soundproof_skip_ai_description' in addon_settings
+assert 'R.string.restore_confirm_message' in (compact_settings/'BackupAndRestore.kt').read_text()
+assert 'R.string.clear_offline_downloads_help' in (compact_settings/'StorageSettings.kt').read_text()
+assert 'R.string.player_video_theme_setting_desc' not in (compact_settings/'PlayerVideoThemeScreen.kt').read_text()
+print('PASS: compact settings copy; selected values, privacy and destructive-action warnings retained')

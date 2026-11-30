@@ -330,7 +330,6 @@ fun AndroidAutoSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.queue_music),
                     title = { Text(stringResource(R.string.android_auto_youtube_playlists)) },
-                    description = { Text(stringResource(R.string.android_auto_youtube_playlists_desc)) },
                     trailingContent = {
                         Switch(
                             checked = youtubePlaylistsEnabled,
@@ -364,8 +363,6 @@ fun AndroidAutoSettings(
                         val limitValues =
                             remember { listOf(10, 25, 50, 75, 100, 150, 200, -1) }
                         Column {
-                            Text(stringResource(R.string.android_auto_search_local_songs_limit_desc))
-                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text =
                                     when (androidAutoSearchLocalLimit) {
