@@ -73,7 +73,7 @@
     <string name="lyrics">Lyrics</string>
     <string name="close">Close</string>
     <string name="hide_player_thumbnail">Hide player thumbnail</string>
-    <string name="hide_player_thumbnail_desc">Replace the album artwork with the app logo in the player</string>
+    <string name="hide_player_thumbnail_desc">App logo instead of artwork.</string>
     <string name="crop_album_art">Crop album art</string>
     <string name="crop_album_art_desc">Force a square aspect ratio by cropping video thumbnails</string>
 
@@ -87,7 +87,7 @@
     <string name="seek_forward_dynamic">+%1$d seconds forward</string>
     <string name="seek_backward_dynamic">-%1$d seconds backward</string>
     <string name="seek_seconds_addup">Progressive seek</string>
-    <string name="seek_seconds_addup_description">When enabled, adds 5 extra seconds incrementally with each seek</string>
+    <string name="seek_seconds_addup_description">+5 s per successive seek.</string>
 
     <string name="similar_content">Similar content</string>
 
@@ -146,9 +146,9 @@
     <string name="show_most_stats_playlists">Show Weekly and Monthly Most playlists</string>
     <string name="show_most_stats_playlists_desc">Afficher les playlists des titres les plus écoutés.</string>
     <string name="shuffle_playlist_first">Shuffle playlist or album first</string>
-    <string name="shuffle_playlist_first_desc">Finir la playlist ou l’album avant les suggestions.</string>
+    <string name="shuffle_playlist_first_desc">Finir la liste avant les suggestions.</string>
     <string name="prevent_duplicate_tracks_in_queue">Prevent duplicate tracks in queue</string>
-    <string name="prevent_duplicate_tracks_in_queue_desc">Déplacer un morceau déjà présent au lieu de le dupliquer.</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Déplacer les titres déjà présents.</string>
     <string name="add_to_playlist_position">Add to playlist position</string>
     <string name="playlist_position_beginning">Beginning of playlist</string>
     <string name="playlist_position_beginning_desc">Newly added songs appear before existing songs</string>
@@ -157,7 +157,7 @@
     <string name="show_wrapped_card">Show Wrapped card</string>
     <string name="skip_silence_desc">Fast-forward through silent parts of songs</string>
     <string name="skip_silence_instant">Instantly skip silence</string>
-    <string name="skip_silence_instant_desc">Jump ahead during silent moments instead of speeding up playback</string>
+    <string name="skip_silence_instant_desc">Skip silence without speeding up.</string>
 
     <string name="advanced_login">Log in with token</string>
     <string name="token_hidden">Tap to show token</string>
@@ -196,9 +196,9 @@
     <string name="auto_radio_queue">Auto radio queue</string>
     <string name="auto_radio_queue_desc">Créer une radio depuis la recherche ou l’accueil.</string>
     <string name="enable_similar_content">Enable similar content</string>
-    <string name="similar_content_desc">Ajouter des titres similaires en fin de file.</string>
+    <string name="similar_content_desc">Afficher les titres similaires.</string>
     <string name="persistent_shuffle_title">Persistent shuffle</string>
-    <string name="persistent_shuffle_desc">Keep shuffle enabled when starting new songs or playlists</string>
+    <string name="persistent_shuffle_desc">Keep shuffle between queues.</string>
     <string name="remember_shuffle_and_repeat">Remember shuffle and repeat</string>
     <string name="remember_shuffle_and_repeat_desc">Conserver les modes aléatoire et répétition au redémarrage.</string>
     <string name="percentage_format">%d%%</string>
@@ -335,7 +335,7 @@
     <string name="keep_screen_on_when_player_is_expanded">Keep screen on when player is expanded</string>
 
     <string name="crossfade">Crossfade</string>
-    <string name="crossfade_desc">Enchaîner deux titres avec un fondu.</string>
+    <string name="crossfade_desc">Fondu entre deux titres.</string>
     <string name="crossfade_duration">Crossfade duration</string>
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <string name="crossfade_gapless_desc">Éviter le fondu sur les albums sans silence.</string>
@@ -372,17 +372,17 @@
 
     <!-- Offload -->
     <string name="audio_offload">Enable audio offload</string>
-    <string name="audio_offload_description">Lecture audio via le matériel, potentiellement plus économe en batterie.</string>
-    <string name="audio_offload_disabled_by_crossfade">Disabled because crossfade is active</string>
+    <string name="audio_offload_description">Économie de batterie possible.</string>
+    <string name="audio_offload_disabled_by_crossfade">Crossfade active.</string>
 
     <!-- Varispeed -->
     <string name="speed">Playback Speed</string>
     <string name="varispeed">Enable varispeed</string>
-    <string name="varispeed_description">Lier la hauteur tonale à la vitesse, comme sur bande magnétique.</string>
+    <string name="varispeed_description">Tonalité liée à la vitesse.</string>
 
     <!-- AudioTrack Playback Parameters -->
     <string name="audio_track_playback_params">Use hardware audio processing</string>
-    <string name="audio_track_playback_params_description">Utiliser AudioTrack pour modifier la vitesse et la hauteur tonale.</string>
+    <string name="audio_track_playback_params_description">Vitesse et tonalité via AudioTrack.</string>
 
     <!-- Google Cast -->
     <string name="google_cast">Google Cast</string>
@@ -424,7 +424,7 @@
     <string name="mini_player">Mini-player</string>
     <string name="mini_player_background_style">Mini-player background style</string>
     <string name="transparent">Transparent</string>
-    <string name="mini_player_background_not_available">Unavailable when the new mini-player design is disabled</string>
+    <string name="mini_player_background_not_available">Requires the new miniplayer.</string>
     <string name="cache_size_warning_title">Hold on!</string>
     <string name="cache_size_warning_message">The limit you\'ve chosen (%1$s) is smaller than what the app is currently using. Continuing may cause some cached %2$s to be removed. Proceed anyway?</string>
     <string name="cache_size_warning_confirm">Continue</string>
@@ -741,7 +741,7 @@
     <!-- Android Auto settings -->
     <string name="android_auto">Android Auto</string>
     <string name="android_auto_visible_sections">Visible sections</string>
-    <string name="android_auto_reorder_hint">Tap a section to enable or disable it.\nLong-press the drag handle to reorder. The first section will be shown by default</string>
+    <string name="android_auto_reorder_hint">Tap to toggle. Drag to reorder. First section is the default.</string>
     <string name="android_auto_youtube_playlists">Show YouTube suggested playlists</string>
     <string name="android_auto_youtube_playlists_desc">Show YouTube Music recommended playlists in the playlists section while browsing with Android Auto</string>
     <string name="android_auto_target_playlist">Quick-add destination</string>
@@ -762,7 +762,7 @@
 
     <!-- Player and Audio Settings -->
     <string name="autoplay">Autoplay</string>
-    <string name="autoplay_desc">Automatically play the next song when the current one ends</string>
+    <string name="autoplay_desc">Continue with recommendations.</string>
 
     <!-- Accessibility -->
     <string name="back">Back</string>
@@ -842,7 +842,7 @@
     <string name="folder_audio_internal_busy">Un téléchargement interne est encore en cours. Attendez sa fin, puis relancez l’export pour réutiliser le fichier.</string>
     <string name="download_quality_settings">Téléchargements</string>
     <string name="download_format_unified">Qualité et format des téléchargements</string>
-    <string name="download_format_unified_help">M4A (AAC, compatible) ou Opus (qualité audio optimale). Les pochettes et métadonnées sont intégrées aux deux formats.</string>
+    <string name="download_format_unified_help">M4A/AAC ou Opus, avec pochettes et métadonnées.</string>
     <string name="download_format_internal">Format des téléchargements internes</string>
     <string name="download_format_external">Format des fichiers exportés</string>
     <string name="download_format_best">Meilleure qualité disponible — format original</string>
@@ -853,7 +853,7 @@
     <string name="download_format_flac">FLAC — conversion de la meilleure source</string>
     <string name="download_format_help">Le meilleur flux dépend du titre et du compte YouTube. M4A conserve le flux AAC disponible. FLAC convertit la source sans recréer la qualité perdue et utilise plus d\'espace. Pour améliorer un ancien téléchargement, supprimez-le puis téléchargez-le à nouveau.</string>
     <string name="liquid_glass_theme">Thème Liquid Glass</string>
-    <string name="liquid_glass_theme_description">Active le thème verre dans toute l’application. Un redémarrage applique le changement.</string>
+    <string name="liquid_glass_theme_description">Redémarrage nécessaire.</string>
     <string name="apk_update_downloading">Téléchargement de la mise à jour…</string>
     <string name="theme_save_failed">Impossible de sauvegarder le thème. Réessayez.</string>
     <string name="apk_update_install">Installer la mise à jour</string>
@@ -887,7 +887,7 @@
     <string name="content_devices_section">Appareils connectés</string>
     <string name="content_network_section">Réseau et proxy</string>
     <string name="content_top_length">Nombre de titres du classement</string>
-    <string name="appearance_managed_by_glass">Géré par Liquid Glass. Ce réglage devient disponible quand ce thème est désactivé.</string>
+    <string name="appearance_managed_by_glass">Géré par Liquid Glass.</string>
     <string name="clear_image_cache_actual_help">Supprimer les images en cache pour les recharger au besoin. Les musiques et pochettes intégrées sont conservées.</string>
     <string name="player_audio_quality_section">Qualité et traitement audio</string>
     <string name="player_transitions_section">Transitions et navigation dans les titres</string>
@@ -910,7 +910,7 @@
     <string name="player_cover_label">Son</string>
     <string name="player_video_label">Vidéo</string>
     <string name="player_video_mode_setting">Mode Son / Vidéo</string>
-    <string name="player_video_mode_setting_desc">Son / Vidéo uniquement si un clip est disponible.</string>
+    <string name="player_video_mode_setting_desc">Si un clip est disponible.</string>
     <string name="player_video_quality_setting">Qualité vidéo par défaut</string>
     <string name="player_video_quality_best">Meilleure qualité disponible</string>
     <string name="player_video_quality_1080">Jusqu’à 1080p</string>
@@ -936,9 +936,9 @@
     <string name="player_video_theme_cover">Couleurs de la pochette</string>
     <string name="player_video_theme_glass">Liquid Glass</string>
     <string name="soundproof_skip_ai_title">SoundProof : ignorer les artistes IA</string>
-    <string name="soundproof_skip_ai_description">Ignore les artistes signalés IA. Votes communautaires non vérifiés.</string>
+    <string name="soundproof_skip_ai_description">Votes communautaires non vérifiés.</string>
     <string name="player_video_theme_preview">Aperçu du lecteur</string>
-    <string name="player_video_theme_preview_note">Aperçu interactif. Le mode Pochette suit chaque morceau.</string>
+    <string name="player_video_theme_preview_note">Aperçu interactif · Pochette dynamique.</string>
     <string name="player_video_theme_effects">Couleurs et effets</string>
     <string name="soundproof_refresh_title">Actualiser la base SoundProof</string>
     <string name="soundproof_refresh_description">Télécharger les votes récents, sans envoyer votre historique.</string>
@@ -950,9 +950,9 @@
     <string name="player_video_theme_custom">Personnalisé</string>
     <string name="audio_sources_title">Addons</string>
     <string name="audio_sources_list_title">Audio sources</string>
-    <string name="audio_sources_order">Enabled add-ons are tried from top to bottom. Searching an add-on shares the song title and artist with its server.</string>
+    <string name="audio_sources_order">Top-to-bottom priority. Song and artist shared with sources.</string>
     <string name="audio_sources_add">Add an add-on</string>
-    <string name="audio_sources_fallback">Fallback for online playback</string>
+    <string name="audio_sources_fallback">Fallback source.</string>
     <string name="audio_sources_move_up">Move source up</string>
     <string name="audio_sources_move_down">Move source down</string>
     <string name="audio_sources_remove">Remove source</string>
@@ -969,5 +969,5 @@
     <string name="settings_player_and_sound">Apparence, lecteur et son</string>
     <string name="settings_catalog_sources">Catalogue et sources</string>
     <string name="soundproof_settings_section">Filtrage des artistes IA</string>
-    <string name="audio_sources_manifest_hint">Ajoutez une source compatible avec l’URL HTTPS de son manifest.json. Les extensions privées ou nécessitant un compte ne sont pas fournies automatiquement.</string>
+    <string name="audio_sources_manifest_hint">URL HTTPS du manifest.json compatible. Un compte peut être requis.</string>
 </resources>

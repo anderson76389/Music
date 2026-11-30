@@ -95,13 +95,11 @@ fun SettingsScreen(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.play),
                     title = { Text(stringResource(R.string.settings_player_entry)) },
-                    description = { Text(stringResource(R.string.player_video_mode_setting) + " · " + stringResource(R.string.queue)) },
                     onClick = { openSection("settings/player") }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.graphic_eq),
                     title = { Text(stringResource(R.string.settings_audio_entry)) },
-                    description = { Text(stringResource(R.string.audio_quality) + " · " + stringResource(R.string.download_quality_settings)) },
                     onClick = { openSection("settings/audio") }
                 ),
             )
@@ -135,13 +133,11 @@ fun SettingsScreen(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.storage),
                     title = { Text(stringResource(R.string.storage)) },
-                    description = { Text(stringResource(R.string.cache) + " · " + stringResource(R.string.backup_restore)) },
                     onClick = { openSection("settings/storage") }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.download),
                     title = { Text(stringResource(R.string.download_settings)) },
-                    description = { Text(stringResource(R.string.folder_audio_recent)) },
                     onClick = { openSection("settings/downloads") }
                 ),
 

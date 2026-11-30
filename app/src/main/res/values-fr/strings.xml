@@ -267,7 +267,7 @@
     <string name="squiggly">Ondulé</string>
     <string name="misc">Divers</string>
     <string name="grid_cell_size">Taille des cellules de la grille</string>
-    <string name="auto_load_more_desc">Ajouter des titres quand la file se termine.</string>
+    <string name="auto_load_more_desc">Charger la suite de la liste.</string>
     <string name="auto_skip_next_on_error_desc">Assure une lecture en continu</string>
     <string name="library_album_empty">Les albums sauvegardés s\'afficheront ici</string>
     <string name="your_youtube_playlists">Vos playlists YouTube</string>
@@ -276,7 +276,7 @@
     <string name="small">Petites</string>
     <string name="player_slider_style">Style de curseur du lecteur</string>
     <string name="big">Grandes</string>
-    <string name="persistent_queue_desc">Restaurer la dernière file au démarrage.</string>
+    <string name="persistent_queue_desc">Restaurer la file au démarrage.</string>
     <string name="queue">File d\'attente</string>
     <string name="auto_load_more">Charger automatiquement plus de titres</string>
     <string name="auto_skip_next_on_error">Passer au titre suivant en cas d\'erreur</string>
@@ -289,5 +289,5 @@
     <string name="theme_mode">Mode d’affichage</string>
     <string name="color_palette">Palette de couleurs</string>
     <string name="use_system_colors">Utiliser les couleurs du système</string>
-    <string name="pause_listen_history_desc">Bloque aussi le suivi sur votre compte YouTube Music.</string>
+    <string name="pause_listen_history_desc">Suspend aussi le suivi YouTube Music.</string>
 </resources>

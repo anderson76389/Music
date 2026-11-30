@@ -355,7 +355,6 @@ fun StorageSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cached),
                     title = { Text(stringResource(R.string.enable_song_cache)) },
-                    description = { Text(stringResource(R.string.enable_song_cache_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableSongCache,

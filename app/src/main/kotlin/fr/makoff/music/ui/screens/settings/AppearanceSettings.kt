@@ -850,7 +850,6 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
                         title = { Text(stringResource(R.string.theme_colors)) },
-                        description = { Text(stringResource(R.string.theme_desc)) },
                         onClick = { navController.navigate("settings/appearance/theme") },
                     ),
                 )
@@ -858,7 +857,6 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
                         title = { Text(stringResource(R.string.enable_dynamic_icon)) },
-                        description = { Text(stringResource(R.string.enable_dynamic_icon_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = enableDynamicIcon,
@@ -900,7 +898,6 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.speed),
                         title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
-                        description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = enableHighRefreshRate,
@@ -924,7 +921,6 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.fullscreen),
                         title = { Text(stringResource(R.string.enable_landscape_scaling)) },
-                        description = { Text(stringResource(R.string.enable_landscape_scaling_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = enableLandscapeScaling,
@@ -1132,7 +1128,6 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.crop),
                         title = { Text(stringResource(R.string.crop_album_art)) },
-                        description = { Text(stringResource(R.string.crop_album_art_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = cropAlbumArt,

@@ -307,11 +307,6 @@ private fun VideoSelectorThemeChoices(
                     )
                 }
             }
-            Text(
-                text = stringResource(R.string.player_video_theme_setting_desc),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }

@@ -153,14 +153,15 @@ fun AudioSourcesSettings(navController: NavController) {
         item(key = "soundproof_refresh") {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.soundproof_refresh_title)) },
-                supportingContent = {
-                    Text(when {
-                        refreshingSoundProof -> stringResource(R.string.soundproof_refresh_running)
-                        refreshedSoundProof == true -> stringResource(R.string.soundproof_refresh_success)
-                        refreshedSoundProof == false -> stringResource(R.string.soundproof_refresh_error)
-                        else -> stringResource(R.string.soundproof_refresh_description)
-                    })
-                },
+                supportingContent = if (refreshingSoundProof || refreshedSoundProof != null) {
+                    {
+                        Text(when {
+                            refreshingSoundProof -> stringResource(R.string.soundproof_refresh_running)
+                            refreshedSoundProof == true -> stringResource(R.string.soundproof_refresh_success)
+                            else -> stringResource(R.string.soundproof_refresh_error)
+                        })
+                    }
+                } else null,
                 leadingContent = { Icon(painterResource(R.drawable.sync), contentDescription = null) },
                 trailingContent = {
                     SourceAction(
@@ -174,7 +175,6 @@ fun AudioSourcesSettings(navController: NavController) {
         item(key = "soundproof_source") {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.soundproof_source_title)) },
-                supportingContent = { Text(stringResource(R.string.soundproof_source_description)) },
                 leadingContent = { Icon(painterResource(R.drawable.info), contentDescription = null) },
                 trailingContent = {
                     SourceAction(R.drawable.link, R.string.soundproof_source_title) {
