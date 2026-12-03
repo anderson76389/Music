@@ -1008,12 +1008,6 @@ private fun RotatingMiniArtwork(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.music_note),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
         key(metadata.id, url) {
             AsyncImage(
                 model = remember(url, metadata.id, context) {
