@@ -663,6 +663,7 @@ fun StatsScreen(
                 visible = true,
                 lazyListState = lazyListState,
                 icon = R.drawable.shuffle,
+                label = R.string.shuffle,
                 onClick = {
                     playerConnection.playQueue(
                         ListQueue(

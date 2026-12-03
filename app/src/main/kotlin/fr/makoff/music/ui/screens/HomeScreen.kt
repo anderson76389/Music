@@ -2457,6 +2457,7 @@ fun HomeScreen(
                 visible = allLocalItems.isNotEmpty() || allYtItems.isNotEmpty(),
                 lazyListState = lazylistState,
                 icon = R.drawable.shuffle,
+                label = R.string.shuffle,
                 onClick = {
                     run {
                         val local =

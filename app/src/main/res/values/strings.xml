@@ -342,4 +342,5 @@
     <string name="translation_models">Translation Models</string>
     <string name="clear_translation_models">Clear translation models</string>
     <string name="pause_listen_history_desc">Suspend aussi le suivi YouTube Music.</string>
+    <string name="online_artist">Show online artist page</string>
 </resources>

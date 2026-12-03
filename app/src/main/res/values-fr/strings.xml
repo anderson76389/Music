@@ -290,4 +290,5 @@
     <string name="color_palette">Palette de couleurs</string>
     <string name="use_system_colors">Utiliser les couleurs du système</string>
     <string name="pause_listen_history_desc">Suspend aussi le suivi YouTube Music.</string>
+    <string name="online_artist">Afficher la page en ligne de l’artiste</string>
 </resources>

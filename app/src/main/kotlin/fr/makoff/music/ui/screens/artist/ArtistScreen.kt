@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -874,6 +874,7 @@ fun ArtistScreen(
             visible = showLocalFab,
             lazyListState = lazyListState,
             icon = if (showLocal) R.drawable.language else R.drawable.library_music,
+            label = if (showLocal) R.string.online_artist else R.string.filter_library,
             onClick = {
                 showLocal = showLocal.not()
                 if (!showLocal && artistPage == null) viewModel.fetchArtistsFromYTM()
@@ -929,25 +930,15 @@ fun ArtistScreen(
                                 coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     val result = YouTube.artistItems(moreEndpoint).getOrNull()
                                     withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                        if (result != null && result.items.isNotEmpty()) {
-                                            val songs = result.items.filterIsInstance<SongItem>().map { it.toMediaItem() }
+                                        val songs = result?.items.orEmpty().filterIsInstance<SongItem>()
+                                            .ifEmpty { songSection.items.filterIsInstance<SongItem>() }
+                                        if (songs.isNotEmpty()) {
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = displayArtistName ?: artistPage.artist.title,
-                                                    items = songs,
+                                                    items = songs.map { it.toMediaItem() },
                                                 ),
                                             )
-                                        } else {
-                                            // Fallback to loaded items
-                                            val songs = songSection.items.filterIsInstance<SongItem>().map { it.toMediaItem() }
-                                            if (songs.isNotEmpty()) {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = displayArtistName ?: artistPage.artist.title,
-                                                        items = songs,
-                                                    ),
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -985,12 +976,12 @@ fun ArtistScreen(
                     FloatingMusicButton(
                         backdrop = fabBackdrop,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                        modifier = Modifier.padding(16.dp).offset(x = (-4).dp).size(40.dp), // Align center with standard FAB (56dp vs 48dp)
+                        modifier = Modifier.padding(16.dp).size(48.dp),
                         onClick = onPlayAllClick,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.play),
-                            contentDescription = "Play All",
+                            contentDescription = stringResource(R.string.play_all),
                         )
                     }
                 } else {
@@ -1001,7 +992,7 @@ fun ArtistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.play),
-                            contentDescription = "Play All",
+                            contentDescription = stringResource(R.string.play_all),
                             modifier = Modifier.size(32.dp),
                         )
                     }

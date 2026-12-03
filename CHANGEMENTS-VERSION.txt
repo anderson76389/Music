@@ -1,1 +1,3 @@
+- Artistes : boutons flottants alignés, libellés accessibles et repli sur les titres affichés si la liste en ligne ne contient aucun morceau.
+- Défilement : visibilité des boutons stabilisée. Publication des APK signés isolée de la compilation.
 - Lecteur Son/Vidéo : synchronisation plus précise au changement de mode et rattrapage progressif des petits décalages pendant la lecture.
