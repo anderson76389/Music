@@ -5,6 +5,7 @@
 
 package fr.makoff.music.ui.component
 
+import androidx.annotation.StringRes
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -47,6 +48,7 @@ fun BoxScope.HideOnScrollFAB(
     visible: Boolean = true,
     lazyListState: LazyListState,
     @DrawableRes icon: Int,
+    @StringRes label: Int,
     onClick: () -> Unit,
     onRecognitionClick: (() -> Unit)? = null,
 ) {
@@ -101,7 +103,7 @@ fun BoxScope.HideOnScrollFAB(
             ) {
                 Icon(
                     painter = painterResource(icon),
-                    contentDescription = null,
+                    contentDescription = stringResource(label),
                     modifier = Modifier.size(20.dp),
                 )
             }

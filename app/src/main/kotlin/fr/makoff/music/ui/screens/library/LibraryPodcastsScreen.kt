@@ -474,6 +474,7 @@ fun LibraryPodcastsScreen(
                     visible = downloadedEpisodes.isNotEmpty(),
                     lazyListState = lazyListState,
                     icon = R.drawable.shuffle,
+                    label = R.string.shuffle,
                     onClick = {
                         playerConnection.playQueue(
                             ListQueue(

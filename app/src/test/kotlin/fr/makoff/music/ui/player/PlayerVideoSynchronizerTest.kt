@@ -59,6 +59,24 @@ class PlayerVideoSynchronizerTest {
         assertTrue(audio.mutations.isEmpty())
     }
 
+    @Test fun subsecondSwitchAndSmallDriftFollowAudioWithoutRepeatedSeeks() {
+        session.attach()
+        audio.position = 800L
+        session.setActive(true)
+        assertEquals(listOf(800L), video.seeks)
+        for (lag in listOf(160L, -160L, 15L)) {
+            video.position = audio.position - lag
+            session.tick()
+            when (lag) {
+                160L -> assertTrue(video.parameters.speed > audio.parameters.speed)
+                -160L -> assertTrue(video.parameters.speed < audio.parameters.speed)
+                else -> assertEquals(audio.parameters, video.parameters)
+            }
+        }
+        assertEquals(listOf(800L), video.seeks)
+        assertTrue(audio.mutations.isEmpty())
+    }
+
     @Test fun rapidSwitchesStopImmediatelyAndNeverFlushAnAlignedDecoder() {
         session.attach()
         repeat(20) {

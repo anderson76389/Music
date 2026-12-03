@@ -266,7 +266,7 @@ internal fun rememberPreparedVideoPlayer(
         if (!videoActive) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
-                delay(1_500L)
+                delay(500L)
                 session.tick()
             }
         }
