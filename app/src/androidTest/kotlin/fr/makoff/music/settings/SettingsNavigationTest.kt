@@ -59,8 +59,8 @@ class SettingsNavigationTest {
 
     private fun findText(id: Int): android.graphics.Rect = findText(label(id))
 
-    private fun findText(text: String): android.graphics.Rect {
-        fun current() = visibleControls().firstOrNull { it.text == text }?.bounds
+    private fun findText(text: String, ready: () -> Boolean = { true }): android.graphics.Rect {
+        fun current() = visibleControls().firstOrNull { it.text == text }?.bounds?.takeIf { ready() }
         // Accessibility actions are queued on the app main thread. Give a newly
         // opened screen/dialog a chance to compose before injecting scroll gestures.
         val appearDeadline = SystemClock.elapsedRealtime() + 2000
@@ -980,8 +980,11 @@ class SettingsNavigationTest {
                     assertTrue("Cleanup follows recent-files heading", recent.bottom <= cleanup.top)
                     println("DOWNLOAD_CLEANUP_UI_OK: cleanup action is between recent-files heading and history")
                     val title = "Liked album routing test"
-                    val titleBounds = findText(title)
                     val description = context.getString(R.string.download_history_cover, title)
+                    // On small screens the title can enter the viewport before its cover.
+                    val titleBounds = findText(title) {
+                        (freshDescriptionBounds(description)?.height() ?: 0) >= 20
+                    }
                     var imageBounds: android.graphics.Rect? = null
                     var blueCoverRendered = false
                     val deadline = SystemClock.elapsedRealtime() + 10000
