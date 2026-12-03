@@ -705,12 +705,6 @@ private fun ThumbnailImage(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.music_note),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.size(56.dp),
-        )
         key(artworkUri) {
             val context = LocalContext.current
             var displayedUrl by remember { mutableStateOf(artworkUri?.resize(width = 1080, height = 1080)) }
