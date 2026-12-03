@@ -1,1 +1,2 @@
-- Paramètres : suppression des descriptions redondantes et textes explicatifs plus courts dans Apparence, Lecteur, Audio, Contenu, Addons, Stockage et Android Auto. Tous les réglages, valeurs sélectionnées et avertissements importants sont conservés.
+- Artistes : boutons flottants alignés, libellés accessibles et repli sur les titres affichés si la liste en ligne ne contient aucun morceau.
+- Défilement : visibilité des boutons stabilisée. Publication des APK signés isolée de la compilation.

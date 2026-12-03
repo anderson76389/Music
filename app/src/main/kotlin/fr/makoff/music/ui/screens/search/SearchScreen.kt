@@ -314,6 +314,7 @@ fun SearchScreen(
                 backdrop = fabBackdrop,
                 lazyListState = lazyListState,
                 icon = R.drawable.mic,
+                label = R.string.recognize_music,
                 onClick = { navController.navigate("recognition") },
             )
         }
