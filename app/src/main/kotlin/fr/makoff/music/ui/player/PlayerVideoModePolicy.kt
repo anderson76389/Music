@@ -78,7 +78,7 @@ internal object PlayerVideoModePolicy {
     /** Avoid decoder-flushing seeks for tiny drift when changing Son/Vidéo.
      * Never seek to invalid negative positions (unprepared/unknown clock).
      */
-    fun shouldSeekOnVideoSelection(audioPositionMs: Long, videoPositionMs: Long, toleranceMs: Long = 1_800L): Boolean =
+    fun shouldSeekOnVideoSelection(audioPositionMs: Long, videoPositionMs: Long, toleranceMs: Long = 80L): Boolean =
         audioPositionMs >= 0L && videoPositionMs >= 0L && toleranceMs >= 0L &&
             kotlin.math.abs(audioPositionMs - videoPositionMs) > toleranceMs
 
@@ -89,7 +89,7 @@ internal object PlayerVideoModePolicy {
         audioPositionMs: Long, videoPositionMs: Long,
         videoReady: Boolean, timeSinceLastSeekMs: Long,
     ): Boolean = videoReady && timeSinceLastSeekMs >= 5_000L &&
-        shouldSeekOnVideoSelection(audioPositionMs, videoPositionMs, toleranceMs = 2_800L)
+        shouldSeekOnVideoSelection(audioPositionMs, videoPositionMs, toleranceMs = 750L)
 
     /** Exclusive rendering: Son always owns the cover; Vidéo never
      * composes the cover behind a native TextureView.

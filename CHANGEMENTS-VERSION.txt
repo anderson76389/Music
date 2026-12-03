@@ -1,1 +1,1 @@
-- Paramètres : suppression des descriptions redondantes et textes explicatifs plus courts dans Apparence, Lecteur, Audio, Contenu, Addons, Stockage et Android Auto. Tous les réglages, valeurs sélectionnées et avertissements importants sont conservés.
+- Lecteur Son/Vidéo : synchronisation plus précise au changement de mode et rattrapage progressif des petits décalages pendant la lecture.

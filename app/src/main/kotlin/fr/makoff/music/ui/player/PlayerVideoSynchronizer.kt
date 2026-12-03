@@ -38,7 +38,7 @@ internal class PlayerVideoSynchronizer(
         // Covers explicit seeks and repeat-one returning to the same media ID.
         if (active && audio.currentMediaItem?.mediaId == audioId &&
             PlayerVideoModePolicy.shouldSeekOnVideoSelection(
-                newPosition.positionMs, video.currentPosition, toleranceMs = 500L,
+                newPosition.positionMs, video.currentPosition, toleranceMs = 80L,
             )
         ) {
             seek(newPosition.positionMs)
@@ -50,24 +50,34 @@ internal class PlayerVideoSynchronizer(
             video.playWhenReady = false
             return
         }
-        if (video.playbackParameters != audio.playbackParameters) {
-            video.playbackParameters = audio.playbackParameters
-        }
+        val audioPosition = audio.currentPosition
+        val videoPosition = video.currentPosition
+        val ready = video.playbackState == Player.STATE_READY
         val now = nowMs()
         val shouldSeek = if (alignPosition) {
-            PlayerVideoModePolicy.shouldSeekOnVideoSelection(audio.currentPosition, video.currentPosition)
+            PlayerVideoModePolicy.shouldSeekOnVideoSelection(audioPosition, videoPosition)
         } else {
             PlayerVideoModePolicy.shouldCorrectVideoDrift(
-                audioPositionMs = audio.currentPosition,
-                videoPositionMs = video.currentPosition,
-                videoReady = video.playbackState == Player.STATE_READY,
+                audioPositionMs = audioPosition,
+                videoPositionMs = videoPosition,
+                videoReady = ready,
                 timeSinceLastSeekMs = lastSeekMs?.let { now - it } ?: 5_000L,
             )
         }
-        if (shouldSeek) seek(audio.currentPosition)
+        if (shouldSeek) seek(audioPosition)
+        val drift = audioPosition - videoPosition
+        val base = audio.playbackParameters
+        // Ease the muted decoder back onto the audio clock between hard seeks.
+        val target = if (!shouldSeek && ready && audio.isPlaying &&
+            audioPosition >= 0L && videoPosition >= 0L && kotlin.math.abs(drift) > 40L
+        ) {
+            val adjustment = (drift / 2_000f).coerceIn(-0.08f, 0.08f)
+            base.withSpeed(base.speed * (1f + adjustment))
+        } else base
+        if (video.playbackParameters != target) video.playbackParameters = target
         // playWhenReady alone stays true during audio buffering or focus loss.
         // Following isPlaying prevents the picture running ahead of the sound.
-        video.playWhenReady = audio.isPlaying
+        if (video.playWhenReady != audio.isPlaying) video.playWhenReady = audio.isPlaying
     }
 
     private fun seek(positionMs: Long) {
