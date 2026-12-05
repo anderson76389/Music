@@ -6,17 +6,17 @@ adb uninstall "$package" >/dev/null 2>&1 || true
 adb install "$PREVIOUS_APK"
 adb shell dumpsys package "$package" > smoke-results/upgrade-before.txt
 # Stage the actual older package in the updater-owned directory, as on a phone.
-update_dir="/sdcard/Android/data/$package/files/Download/updates"
-# Let Android provision the package's external-files directory for its real UID.
-adb shell am start -W -n "$package/fr.makoff.music.MainActivity"
-for attempt in {1..30}; do
-    if adb shell test -d "${update_dir%/*}"; then break; fi
-    sleep 1
-done
-adb shell test -d "${update_dir%/*}"
+# Provision this fixture from the emulator's backing storage. The shell user's
+# /sdcard view on API 30 cannot see another package's private directories.
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+adb root
+adb wait-for-device
+test "$(adb shell id -u | tr -d '\r')" = 0
+update_dir="/data/media/0/Android/data/$package/files/Download/updates"
 adb shell mkdir -p "$update_dir"
 adb push "$PREVIOUS_APK" "$update_dir/previous.apk"
-adb shell "touch '$update_dir/keep.txt'"
+adb shell "touch '$update_dir/keep.txt' && chown -R media_rw:media_rw '$update_dir' && restorecon -R '$update_dir'"
+adb shell "test -s '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"
 adb install -r dist/Apple.Music.apk
 adb shell dumpsys package "$package" > smoke-results/upgrade-after.txt
 # The universal APK must be replaceable by the compact APK with exactly the
