@@ -7,6 +7,13 @@ adb install "$PREVIOUS_APK"
 adb shell dumpsys package "$package" > smoke-results/upgrade-before.txt
 # Stage the actual older package in the updater-owned directory, as on a phone.
 update_dir="/sdcard/Android/data/$package/files/Download/updates"
+# Let Android provision the package's external-files directory for its real UID.
+adb shell am start -W -n "$package/fr.makoff.music.MainActivity"
+for attempt in {1..30}; do
+    if adb shell test -d "${update_dir%/*}"; then break; fi
+    sleep 1
+done
+adb shell test -d "${update_dir%/*}"
 adb shell mkdir -p "$update_dir"
 adb push "$PREVIOUS_APK" "$update_dir/previous.apk"
 adb shell "touch '$update_dir/keep.txt'"
