@@ -5,6 +5,11 @@ mkdir -p smoke-results
 adb uninstall "$package" >/dev/null 2>&1 || true
 adb install "$PREVIOUS_APK"
 adb shell dumpsys package "$package" > smoke-results/upgrade-before.txt
+# Stage the actual older package in the updater-owned directory, as on a phone.
+update_dir="/sdcard/Android/data/$package/files/Download/updates"
+adb shell mkdir -p "$update_dir"
+adb push "$PREVIOUS_APK" "$update_dir/previous.apk"
+adb shell "touch '$update_dir/keep.txt'"
 adb install -r dist/Apple.Music.apk
 adb shell dumpsys package "$package" > smoke-results/upgrade-after.txt
 # The universal APK must be replaceable by the compact APK with exactly the
@@ -46,5 +51,7 @@ adb logcat -c
 adb shell am start -W -n "$package/fr.makoff.music.MainActivity"
 sleep 10
 adb shell pidof "$package"
+adb shell "test ! -e '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"
+echo "UPDATE_STORAGE_OK: old APK reclaimed, unrelated file preserved"
 adb logcat -d > smoke-results/upgrade-logcat.txt
 ! grep -Fq "Process: $package," smoke-results/upgrade-logcat.txt

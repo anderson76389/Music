@@ -180,7 +180,12 @@
             </intent-filter>
         </activity-alias>
 
-<activity android:name=".ui.screens.settings.ApkUpdateActivity" android:exported="false" />
+        <receiver android:name=".ui.screens.settings.UpdateInstalledReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <activity android:name=".ui.screens.settings.ApkUpdateActivity" android:exported="false" />
 
 <provider
             android:name="androidx.core.content.FileProvider"

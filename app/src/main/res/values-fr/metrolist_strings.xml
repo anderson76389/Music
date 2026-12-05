@@ -730,4 +730,5 @@
     <string name="soundproof_source_description">Ouvrir la source communautaire.</string>
     <string name="player_video_theme_custom">Personnalisé</string>
     <string name="audio_sources_manifest_hint">URL HTTPS du manifest.json compatible. Un compte peut être requis.</string>
+    <string name="online_search_hint">Recherche</string>
 </resources>

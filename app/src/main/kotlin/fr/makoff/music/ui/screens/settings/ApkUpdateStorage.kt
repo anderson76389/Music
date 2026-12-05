@@ -4,7 +4,9 @@ import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
 import androidx.core.content.pm.PackageInfoCompat
-import fr.makoff.music.BuildConfig
+import android.content.BroadcastReceiver
+import android.content.Intent
+import kotlin.concurrent.thread
 import java.io.File
 
 /**
@@ -44,9 +46,11 @@ internal object ApkUpdateStorage {
      * app-private staging path and its own DownloadManager row; never touch
      * exported media, downloads, offline tracks, or the player cache.
      */
-    fun discardPendingInstaller(context: Context) {
+    @Synchronized
+    fun discardPendingInstaller(context: Context, expectedId: Long? = null) {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val downloadId = preferences.getLong("id", -1L)
+        if (expectedId != null && expectedId != downloadId) return
         if (downloadId >= 0L) {
             runCatching {
                 context.getSystemService(DownloadManager::class.java)?.remove(downloadId)
@@ -58,27 +62,56 @@ internal object ApkUpdateStorage {
     }
 
     @Suppress("DEPRECATION")
+    @Synchronized
     fun cleanupIfInstalled(context: Context) {
-        val apk = apkFile(context)
-        if (!apk.isFile) return
-        val archive = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0) ?: return
-        if (!isObsoleteInstaller(
-                installedPackage = context.packageName,
-                installedVersion = BuildConfig.VERSION_CODE.toLong(),
-                archivePackage = archive.packageName,
-                archiveVersion = PackageInfoCompat.getLongVersionCode(archive),
-            )
-        ) return
-
+        val staged = apkFile(context)
+        val directory = staged.parentFile ?: return
+        val root = directory.canonicalFile
+        if (root != File(directory.parentFile?.canonicalFile, "updates")) return
+        val pm = context.packageManager
+        val installed = PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(context.packageName, 0))
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val downloadId = preferences.getLong("id", -1L)
-        // Removing the completed DownloadManager row can also delete its file.
-        if (downloadId >= 0L) {
-            runCatching {
-                context.getSystemService(DownloadManager::class.java)?.remove(downloadId)
+        val id = preferences.getLong("id", -1L)
+        val downloads = context.getSystemService(DownloadManager::class.java)
+        val status = if (id < 0) null else downloads?.query(DownloadManager.Query().setFilterById(id))?.use {
+            if (it.moveToFirst()) it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+        }
+        val active = status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING ||
+            status == DownloadManager.STATUS_PAUSED
+        for (file in directory.listFiles().orEmpty()) {
+            if (!file.isFile || file.canonicalFile != File(root, file.name)) continue
+            if (file == staged && active) continue
+            val partial = file.name.endsWith(".apk.part", ignoreCase = true)
+            if (!partial && !file.extension.equals("apk", ignoreCase = true)) continue
+            val age = System.currentTimeMillis() - file.lastModified()
+            val archive = if (partial) null else pm.getPackageArchiveInfo(file.absolutePath, 0)
+            val remove = when {
+                archive != null -> isObsoleteInstaller(context.packageName, installed, archive.packageName,
+                    PackageInfoCompat.getLongVersionCode(archive))
+                file == staged && status == DownloadManager.STATUS_FAILED -> true
+                partial -> age >= 24L * 60 * 60 * 1000
+                else -> age >= 7L * 24 * 60 * 60 * 1000
+            }
+            if (remove) {
+                if (file == staged) discardPendingInstaller(context) else file.delete()
             }
         }
-        if (apk.exists() && !apk.delete()) return
-        preferences.edit().remove("id").remove("url").apply()
+        if (!active && !staged.exists() && id >= 0) discardPendingInstaller(context)
+    }
+}
+
+class UpdateInstalledReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val pending = goAsync()
+        thread(name = "music-update-cleanup") {
+            try {
+                ApkUpdateStorage.cleanupIfInstalled(context)
+            } catch (e: Exception) {
+                android.util.Log.w("MusicUpdater", "Installer cleanup will be retried on launch", e)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
