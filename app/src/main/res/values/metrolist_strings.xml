@@ -970,4 +970,5 @@
     <string name="settings_catalog_sources">Catalogue et sources</string>
     <string name="soundproof_settings_section">Filtrage des artistes IA</string>
     <string name="audio_sources_manifest_hint">URL HTTPS du manifest.json compatible. Un compte peut être requis.</string>
+    <string name="online_search_hint">@string/search</string>
 </resources>

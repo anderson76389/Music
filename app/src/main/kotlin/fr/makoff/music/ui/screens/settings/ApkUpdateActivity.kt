@@ -38,6 +38,7 @@ class ApkUpdateActivity : ComponentActivity() {
     private var ready by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var fraction by mutableFloatStateOf(0f)
+    private var downloadId = -1L
     private var poll: Job? = null
     private var awaitingPermission = false
     private var offerInstall = true
@@ -90,23 +91,26 @@ class ApkUpdateActivity : ComponentActivity() {
             try {
                 val url = requireNotNull(intent.getStringExtra(EXTRA_URL))
                 require(Updater.isOwnApkUrl(url)) { getString(R.string.apk_update_invalid_source) }
-                var id = preferences.getLong("id", -1)
-                val reusable = !retry && preferences.getString("url", null) == url && id >= 0 &&
-                    withContext(Dispatchers.IO) { downloads.query(DownloadManager.Query().setFilterById(id)).use { it.moveToFirst() } }
-                if (!reusable) {
-                    id = withContext(Dispatchers.IO) {
-                        if (id >= 0) downloads.remove(id)
-                        apk.parentFile?.mkdirs()
-                        apk.delete()
-                        downloads.enqueue(DownloadManager.Request(Uri.parse(url))
-                            .setTitle("Apple Music.apk")
-                            .setDescription(getString(R.string.apk_update_downloading))
-                            .setMimeType("application/vnd.android.package-archive")
-                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                            .setDestinationUri(Uri.fromFile(apk)))
+                val id = withContext(Dispatchers.IO) {
+                    synchronized(ApkUpdateStorage) {
+                        val previous = preferences.getLong("id", -1)
+                        val reusable = !retry && preferences.getString("url", null) == url && previous >= 0 &&
+                            downloads.query(DownloadManager.Query().setFilterById(previous)).use { it.moveToFirst() }
+                        if (reusable) previous else {
+                            ApkUpdateStorage.discardPendingInstaller(this@ApkUpdateActivity)
+                            apk.parentFile?.mkdirs()
+                            val next = downloads.enqueue(DownloadManager.Request(Uri.parse(url))
+                                .setTitle("Apple Music.apk")
+                                .setDescription(getString(R.string.apk_update_downloading))
+                                .setMimeType("application/vnd.android.package-archive")
+                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                                .setDestinationUri(Uri.fromFile(apk)))
+                            preferences.edit().putLong("id", next).putString("url", url).commit()
+                            next
+                        }
                     }
-                    preferences.edit().putLong("id", id).putString("url", url).apply()
                 }
+                downloadId = id
                 message = getString(R.string.apk_update_downloading)
                 while (true) {
                     val result = withContext(Dispatchers.IO) {
@@ -137,7 +141,7 @@ class ApkUpdateActivity : ComponentActivity() {
                 // Failed network downloads and invalid/signature-mismatched
                 // installers must never occupy permanent app storage.
                 withContext(Dispatchers.IO) {
-                    runCatching { ApkUpdateStorage.discardPendingInstaller(this@ApkUpdateActivity) }
+                    runCatching { ApkUpdateStorage.discardPendingInstaller(this@ApkUpdateActivity, downloadId) }
                 }
                 busy = false
             }
@@ -148,7 +152,7 @@ class ApkUpdateActivity : ComponentActivity() {
         poll?.cancel()
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { ApkUpdateStorage.discardPendingInstaller(this@ApkUpdateActivity) }
+                runCatching { ApkUpdateStorage.discardPendingInstaller(this@ApkUpdateActivity, downloadId) }
             }
             finish()
         }

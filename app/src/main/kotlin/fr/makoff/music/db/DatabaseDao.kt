@@ -369,9 +369,7 @@ interface DatabaseDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT *, COUNT(1) AS referredCount
-              FROM related_song_map
-              GROUP BY relatedSongId) map
+        FROM related_song_map map
                  JOIN song ON song.id = map.relatedSongId
         WHERE songId IN (SELECT songId
                          FROM (SELECT songId
@@ -392,8 +390,9 @@ interface DatabaseDao {
                                FROM song
                                ORDER BY totalPlayTime DESC
                                LIMIT 10))
-        ORDER BY referredCount DESC
-        LIMIT 100
+        GROUP BY map.relatedSongId
+        ORDER BY COUNT(*) DESC, map.relatedSongId
+        LIMIT 240
     """,
     )
     fun quickPicks(now: Long = System.currentTimeMillis()): Flow<List<Song>>
@@ -655,23 +654,16 @@ interface DatabaseDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT n.songId      AS eid,
-                     SUM(playTime) AS oldPlayTime,
-                     newPlayTime
-              FROM event
-                       JOIN
-                   (SELECT songId, SUM(playTime) AS newPlayTime
-                    FROM event
-                    WHERE timestamp > (:now - 86400000 * 30 * 1)
-                    GROUP BY songId
-                    ORDER BY newPlayTime) as n
-                   ON event.songId = n.songId
-              WHERE timestamp < (:now - 86400000 * 30 * 1)
-              GROUP BY n.songId
-              ORDER BY oldPlayTime) AS t
-                 JOIN song on song.id = t.eid
-        WHERE 0.2 * t.oldPlayTime > t.newPlayTime
-        LIMIT 100
+        FROM song JOIN (
+            SELECT songId,
+                   SUM(CASE WHEN timestamp < :now - 2592000000 THEN playTime ELSE 0 END) AS oldPlayTime,
+                   SUM(CASE WHEN timestamp >= :now - 2592000000 THEN playTime ELSE 0 END) AS recentPlayTime
+            FROM event
+            GROUP BY songId
+        ) history ON song.id = history.songId
+        WHERE 0.2 * history.oldPlayTime > history.recentPlayTime
+        ORDER BY history.oldPlayTime DESC, song.id
+        LIMIT 200
     """
     )
     fun forgottenFavorites(now: Long = System.currentTimeMillis()): Flow<List<Song>>

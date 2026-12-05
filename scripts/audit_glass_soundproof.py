@@ -61,7 +61,7 @@ print("PASS: SoundProof is a real opt-in addon with persisted switch, on-device 
 # Expanded Home retains lazy lists and every real item across the dice slot.
 home_model = (app / "viewmodels/HomeViewModel.kt").read_text()
 home_screen = (app / "ui/screens/HomeScreen.kt").read_text()
-assert ".take(54)" in home_model and ".take(48)" in home_model
+assert ".take(54)" in home_model and ".take(120)" in home_model and ".take(100)" in home_model
 assert "limit = 50, offset = 0" in home_model and ".shuffled().take(36)" in home_model
 assert "(items.size + itemsPerPage) / itemsPerPage" in home_screen
 assert "if (page == 0) 0 else page * itemsPerPage - 1" in home_screen

@@ -3657,6 +3657,9 @@ class MusicService :
         }
     }
 
+    private fun streamingCacheEnabled() =
+        dataStore.get(EnableSongCacheKey, true) && dataStore.get(fr.makoff.music.constants.MaxSongCacheSizeKey, 10240) != 0
+
     private fun createCacheDataSource(includeDownloads: Boolean = true): DataSource.Factory {
         val network = DefaultDataSource.Factory(this,
             OkHttpDataSource.Factory(OkHttpClient.Builder().proxy(YouTube.proxy)
@@ -3665,9 +3668,9 @@ class MusicService :
                         .header("Proxy-Authorization", auth).build() } ?: response.request
                 }.build()))
         return DataSource.Factory {
-            val useStreamingCache = dataStore.get(EnableSongCacheKey, true) && dataStore.get(fr.makoff.music.constants.MaxSongCacheSizeKey, 1024) != 0
+            val useStreamingCache = streamingCacheEnabled()
             val upstream: DataSource.Factory = if (useStreamingCache) CacheDataSource.Factory().setCache(playerCache)
-                .setUpstreamDataSourceFactory(network) else network
+                .setUpstreamDataSourceFactory(network).setFlags(FLAG_IGNORE_CACHE_ON_ERROR) else network
             (if (includeDownloads) CacheDataSource.Factory().setCache(downloadCache)
                 .setUpstreamDataSourceFactory(upstream).setCacheWriteDataSinkFactory(null)
                 .setFlags(FLAG_IGNORE_CACHE_ON_ERROR) else upstream).createDataSource()
@@ -3790,10 +3793,11 @@ class MusicService :
             val shouldBypassCache = bypassCacheForQualityChange.contains(mediaId)
 
             if (!shouldBypassCache) {
-                val usePlayerCache = dataStore.get(EnableSongCacheKey, true)
+                val usePlayerCache = streamingCacheEnabled()
 
                 val contentLength =
-                    storedFormat?.contentLength
+                    storedFormat?.contentLength?.takeIf { it > 0L }
+                        ?: ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId)).takeIf { usePlayerCache && !useDownloadCache && it > 0L }
                         ?: ContentMetadata
                             .getContentLength(downloadCache.getContentMetadata(mediaId))
                             .takeIf { it > 0L }
