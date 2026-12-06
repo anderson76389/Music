@@ -6,7 +6,6 @@
 package fr.makoff.music.playback
 
 import androidx.core.net.toUri
-import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 
 internal data class CachedStreamUrl(
@@ -16,6 +15,7 @@ internal data class CachedStreamUrl(
     val requireBoundedRange: Boolean = false,
     val rangeChunkSizeBytes: Long = 0L,
     val useRangeChunks: Boolean = false,
+    val contentLengthBytes: Long? = null,
 )
 
 internal fun DataSpec.withResolvedStream(stream: CachedStreamUrl): DataSpec {
@@ -25,13 +25,12 @@ internal fun DataSpec.withResolvedStream(stream: CachedStreamUrl): DataSpec {
     if ((!stream.requireBoundedRange && !stream.useRangeChunks) || stream.rangeChunkSizeBytes <= 0L) {
         return resolved
     }
-    val boundedLength =
-        if (length == C.LENGTH_UNSET.toLong()) {
-            stream.rangeChunkSizeBytes
-        } else {
-            minOf(length, stream.rangeChunkSizeBytes)
-        }
-    return resolved.subrange(0, boundedLength)
+    // A bounded HTTP request is not the length of the media. Limiting the
+    // extractor's DataSpec here causes a false EOF (often around one minute)
+    // and may persist that truncated length in CacheDataSource metadata.
+    return resolved.buildUpon()
+        .setCustomData(StreamRangePolicy(stream.rangeChunkSizeBytes, stream.contentLengthBytes))
+        .build()
 }
 
 internal class StreamUrlCache(
@@ -81,6 +80,7 @@ internal class StreamUrlCache(
         requireBoundedRange: Boolean = false,
         rangeChunkSizeBytes: Long = 0L,
         useRangeChunks: Boolean = false,
+        contentLengthBytes: Long? = null,
         expectedGeneration: Long = generation(mediaId),
     ): Boolean {
         val now = currentTimeMillis()
@@ -101,6 +101,7 @@ internal class StreamUrlCache(
                             requireBoundedRange = requireBoundedRange,
                             rangeChunkSizeBytes = rangeChunkSizeBytes,
                             useRangeChunks = useRangeChunks,
+                            contentLengthBytes = contentLengthBytes,
                         ),
                     expiresAtMillis = expiresAtMillis,
                 )

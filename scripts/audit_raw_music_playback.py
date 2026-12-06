@@ -74,3 +74,17 @@ print("PASS: service-owned refill and retry, actual shuffle order, continuation 
 
 assert "initialListRefill = currentQueue is ListQueue && !initialRecommendationsAdded" in service
 assert "initialRecommendationsAdded = true" in service
+
+# A bounded HTTP range must not become the extractor's entire media length.
+stream_cache = (src / "playback/StreamUrlCache.kt").read_text()
+transport = (src / "playback/ChunkedStreamDataSource.kt").read_text()
+assert ".setCustomData(StreamRangePolicy(" in stream_cache
+assert "resolved.subrange(0, boundedLength)" not in stream_cache
+assert "ChunkedStreamDataSource(httpNetwork)" in service
+assert "repairTruncatedStreamingCache(mediaId, knownLength)" in service
+assert "contentLengthBytes = stream.format.contentLength" in service
+assert "Audio range ended before its declared length" in transport
+assert "if (chunkRemaining == 0L) openChunk()" in transport
+assert "bufferStallRecovery.recordAttempt(mediaId, player.currentPosition)" in service
+assert "watchedPlayer.seekTo(index, position)" in service
+print("PASS: logical stream length, bounded HTTP ranges, stale cache repair and mid-track recovery")

@@ -147,11 +147,13 @@ class StreamUrlCacheTest {
             expiresInSeconds = 10,
             requireBoundedRange = true,
             rangeChunkSizeBytes = 1_024,
+            contentLengthBytes = 64_000L,
         )
 
         val stream = requireNotNull(cache["song"])
         assertEquals(true, stream.requireBoundedRange)
         assertEquals(1_024, stream.rangeChunkSizeBytes)
+        assertEquals(64_000L, stream.contentLengthBytes)
         assertEquals("test-client", stream.requestHeaders["User-Agent"])
     }
 }
