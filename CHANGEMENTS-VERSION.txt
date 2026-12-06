@@ -1,3 +1,3 @@
-- Après une mise à jour, Music libère les anciens installateurs de son dossier temporaire. Les téléchargements musicaux et le cache audio sont conservés.
-- La barre de recherche affiche « Recherche ». Sélection rapide propose jusqu’à 120 titres et Favoris oubliés jusqu’à 100 selon l’historique.
-- Lecture : prise en compte de la taille du cache audio lors de la réutilisation des morceaux.
+- Lecture audio : correction des flux reçus par tranches pour éviter les arrêts prématurés vers une minute ; lecture et cache conservent la longueur complète du morceau.
+- Reprise automatique : tentative limitée en cas de blocage en cours de lecture, à la même position, sans modifier la qualité audio sélectionnée ni les téléchargements existants.
+- Tests : lecture multi-tranches au-delà de 1 Mo avec et sans cache, recherche après 1 Mo et rejet des plages HTTP incorrectes.

@@ -427,7 +427,7 @@ class MusicService :
     private var retryJob: Job? = null
     private var retryCount = 0
     private var initialBufferRecoveryJob: Job? = null
-    private var initialBufferRecoveryAttemptedMediaId: String? = null
+    private val bufferStallRecovery = BufferStallRecoveryPolicy()
     // True only when stopOnError() paused playback purely because of a network outage
     // (waitOnNetworkError exhausting its attempts). Lets triggerRetry() know it's safe —
     // and necessary — to explicitly resume playback once connectivity returns, rather than
@@ -797,6 +797,7 @@ class MusicService :
                 if (isConnected && waitingForNetworkConnection.value) {
                     triggerRetry()
                 }
+                if (playerInitialized.value) updateInitialBufferRecovery(player.playbackState)
                 if (isConnected && playerInitialized.value) {
                     scheduleAutoplayRecommendations()
                     if (continuousPlaybackAllowed() && player.playbackState == Player.STATE_ENDED) {
@@ -1950,6 +1951,7 @@ class MusicService :
                         requireBoundedRange = stream.requireBoundedRange,
                         rangeChunkSizeBytes = stream.rangeChunkSizeBytes,
                         useRangeChunks = stream.useRangeChunks,
+                        contentLengthBytes = stream.format.contentLength,
                         expectedGeneration = cacheGeneration,
                     )
                     if (cached) {
@@ -2703,7 +2705,7 @@ class MusicService :
         lastTransitionedMediaId = mediaItem?.mediaId
         initialBufferRecoveryJob?.cancel()
         initialBufferRecoveryJob = null
-        initialBufferRecoveryAttemptedMediaId = null
+        bufferStallRecovery.reset()
         retryJob?.cancel()
         retryJob = null
         updateInitialBufferRecovery(player.playbackState)
@@ -2892,50 +2894,58 @@ class MusicService :
         updateInitialBufferRecovery(player.playbackState)
     }
 
-    private fun updateInitialBufferRecovery(
-        @Player.State playbackState: Int,
-    ) {
-        val mediaId = player.currentMediaItem?.mediaId
-        val shouldWatch =
-            playbackState == Player.STATE_BUFFERING &&
-                player.playWhenReady &&
-                player.currentPosition < INITIAL_BUFFER_RECOVERY_POSITION_MS &&
-                mediaId != null &&
-                initialBufferRecoveryAttemptedMediaId != mediaId
+    private fun canWatchStreamStall(mediaId: String): Boolean =
+        playerInitialized.value && !taskCleared && player.playWhenReady &&
+            player.playbackState == Player.STATE_BUFFERING &&
+            player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            player.currentMediaItem?.mediaId == mediaId && player.playerError == null &&
+            castConnectionHandler?.isCasting?.value != true && isNetworkConnected.value &&
+            retryJob?.isActive != true &&
+            downloadUtil.downloads.value[mediaId]?.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
 
-        if (!shouldWatch) {
+    private fun updateInitialBufferRecovery(@Player.State playbackState: Int) {
+        if (!playerInitialized.value) return
+        val mediaId = player.currentMediaItem?.mediaId
+        if (playbackState != Player.STATE_BUFFERING || mediaId == null ||
+            !canWatchStreamStall(mediaId) || !bufferStallRecovery.canAttempt(mediaId, player.currentPosition)
+        ) {
             initialBufferRecoveryJob?.cancel()
             initialBufferRecoveryJob = null
             return
         }
         if (initialBufferRecoveryJob?.isActive == true) return
+        val watchedPlayer = player
+        val generation = queueGeneration
+        val initialPosition = player.currentPosition
+        initialBufferRecoveryJob = scope.launch {
+            delay(if (initialPosition < 5_000L) 15_000L else 12_000L)
+            if (player !== watchedPlayer || generation != queueGeneration || !canWatchStreamStall(mediaId) ||
+                kotlin.math.abs(player.currentPosition - initialPosition) > 1_000L
+            ) return@launch
+            if (!bufferStallRecovery.recordAttempt(mediaId, player.currentPosition)) return@launch
 
-        initialBufferRecoveryJob =
-            scope.launch {
-                delay(INITIAL_BUFFER_RECOVERY_DELAY_MS)
-                if (player.playbackState != Player.STATE_BUFFERING ||
-                    !player.playWhenReady ||
-                    player.currentPosition >= INITIAL_BUFFER_RECOVERY_POSITION_MS ||
-                    player.currentMediaItem?.mediaId != mediaId
-                ) {
-                    return@launch
-                }
-
-                initialBufferRecoveryAttemptedMediaId = mediaId
-                val failedStreamClient = songUrlCache.clientName(mediaId)
-                Timber.tag(TAG).w(
-                    "Initial stream stalled, refreshing mediaId=%s client=%s",
-                    mediaId,
-                    failedStreamClient ?: "unknown",
-                )
-                performAggressiveCacheClear(mediaId)
-                refreshStreamAndRetry(
-                    mediaId = mediaId,
-                    failedStreamClient = failedStreamClient,
-                    refreshCipherConfig = false,
-                    retryReason = "initial buffer stall",
-                )
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val index = player.currentMediaItemIndex
+            if (index == C.INDEX_UNSET) return@launch
+            val failedClient = songUrlCache.clientName(mediaId)
+            Timber.tag(TAG).w("Stream stalled at %d ms; reopening current track", position)
+            // Do not call stop/seek while the watchdog job is still registered:
+            // state callbacks synchronously cancel that job. No suspension after
+            // this point, and the same item/position/play intent is preserved.
+            initialBufferRecoveryJob = null
+            watchedPlayer.stop()
+            if (!markAddonFailed(mediaId)) {
+                songUrlCache.invalidate(mediaId)
+                failedClient?.let { InnerTubeXPlayer.markStreamClientFailed(mediaId, it) }
+                bypassCacheForQualityChange.add(mediaId)
+                // Force the resolver to fetch a fresh stream and repair the
+                // disposable cache; never clear a downloaded audio document.
+                runCatching { playerCache.removeResource(mediaId) }
+                    .onFailure { Timber.tag(TAG).w("Could not clear stalled streaming cache") }
             }
+            watchedPlayer.seekTo(index, position)
+            watchedPlayer.prepare()
+        }
     }
 
     override fun onEvents(
@@ -2945,9 +2955,11 @@ class MusicService :
         if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
             )
         ) {
             scheduleCrossfade()
+            updateInitialBufferRecovery(player.playbackState)
             val isBufferingOrReady =
                 player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY
             if (isBufferingOrReady && player.playWhenReady) {
@@ -3661,12 +3673,15 @@ class MusicService :
         dataStore.get(EnableSongCacheKey, true) && dataStore.get(fr.makoff.music.constants.MaxSongCacheSizeKey, 10240) != 0
 
     private fun createCacheDataSource(includeDownloads: Boolean = true): DataSource.Factory {
-        val network = DefaultDataSource.Factory(this,
+        val httpNetwork = DefaultDataSource.Factory(this,
             OkHttpDataSource.Factory(OkHttpClient.Builder().proxy(YouTube.proxy)
                 .proxyAuthenticator { _, response ->
                     YouTube.proxyAuth?.let { auth -> response.request.newBuilder()
                         .header("Proxy-Authorization", auth).build() } ?: response.request
                 }.build()))
+        // Cache sees the complete logical stream. Only the HTTP transport
+        // divides it into ranges, including when streaming cache is disabled.
+        val network = DataSource.Factory { ChunkedStreamDataSource(httpNetwork) }
         return DataSource.Factory {
             val useStreamingCache = streamingCacheEnabled()
             val upstream: DataSource.Factory = if (useStreamingCache) CacheDataSource.Factory().setCache(playerCache)
@@ -3674,6 +3689,17 @@ class MusicService :
             (if (includeDownloads) CacheDataSource.Factory().setCache(downloadCache)
                 .setUpstreamDataSourceFactory(upstream).setCacheWriteDataSinkFactory(null)
                 .setFlags(FLAG_IGNORE_CACHE_ON_ERROR) else upstream).createDataSource()
+        }
+    }
+
+    // Repair only the disposable streaming cache. Previous builds could record
+    // the first 512 KiB / 1 MiB as the whole file; never truncate real downloads.
+    private fun repairTruncatedStreamingCache(mediaId: String, knownLength: Long?) {
+        if (knownLength == null || knownLength <= 0L) return
+        val cachedLength = ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+        if (cachedLength > 0L && cachedLength != knownLength) {
+            runCatching { playerCache.removeResource(mediaId) }
+                .onFailure { Timber.tag(TAG).w("Could not repair stale streaming cache length") }
         }
     }
 
@@ -3795,9 +3821,18 @@ class MusicService :
             if (!shouldBypassCache) {
                 val usePlayerCache = streamingCacheEnabled()
 
+                val cachedStream = songUrlCache[mediaId]
+                val knownLength = cachedStream?.contentLengthBytes?.takeIf { it > 0L }
+                    ?: storedFormat?.contentLength?.takeIf { it > 0L }
+                if (usePlayerCache && !useDownloadCache) {
+                    repairTruncatedStreamingCache(mediaId, knownLength)
+                }
                 val contentLength =
-                    storedFormat?.contentLength?.takeIf { it > 0L }
-                        ?: ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId)).takeIf { usePlayerCache && !useDownloadCache && it > 0L }
+                    knownLength
+                        ?: ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId)).takeIf {
+                            usePlayerCache && !useDownloadCache && it > 0L &&
+                                !(isNetworkConnected.value && it in setOf(512L * 1024, 1024L * 1024))
+                        }
                         ?: ContentMetadata
                             .getContentLength(downloadCache.getContentMetadata(mediaId))
                             .takeIf { it > 0L }
@@ -3805,20 +3840,20 @@ class MusicService :
                     when {
                         dataSpec.length >= 0 -> dataSpec.length
                         contentLength != null -> (contentLength - dataSpec.position).coerceAtLeast(1)
-                        else -> CHUNK_LENGTH // contentLength unknown yet — fall back to old probe size
+                        else -> null // A cached prefix is not proof of a complete stream.
                     }
 
-                if (useDownloadCache && downloadCache.isCached(mediaId, dataSpec.position, requiredLength)) {
+                if (useDownloadCache && requiredLength != null && downloadCache.isCached(mediaId, dataSpec.position, requiredLength)) {
                     recoverSongDeduped(mediaId)
                     return@ResolvingDataSource dataSpec
                 }
 
-                if (usePlayerCache && playerCache.isCached(mediaId, dataSpec.position, requiredLength)) {
+                if (usePlayerCache && requiredLength != null && playerCache.isCached(mediaId, dataSpec.position, requiredLength)) {
                     recoverSongDeduped(mediaId)
                     return@ResolvingDataSource dataSpec
                 }
 
-                songUrlCache[mediaId]?.let { cachedStream ->
+                cachedStream?.let { cachedStream ->
                     recoverSongDeduped(mediaId)
                     currentStreamClient.value = cachedStream.clientName
                     return@ResolvingDataSource dataSpec.withResolvedStream(cachedStream)
@@ -3879,6 +3914,9 @@ class MusicService :
                 }
             run {
                 val format = nonNullPlayback.format
+                if (!useDownloadCache && streamingCacheEnabled()) {
+                    repairTruncatedStreamingCache(mediaId, format.contentLength)
+                }
                 val loudnessDb = nonNullPlayback.audioConfig?.loudnessDb
                 val perceptualLoudnessDb = nonNullPlayback.audioConfig?.perceptualLoudnessDb
 
@@ -3937,6 +3975,7 @@ class MusicService :
                     requireBoundedRange = nonNullPlayback.requireBoundedRange,
                     rangeChunkSizeBytes = nonNullPlayback.rangeChunkSizeBytes,
                     useRangeChunks = nonNullPlayback.useRangeChunks,
+                    contentLengthBytes = format.contentLength,
                     expectedGeneration = cacheGeneration,
                 )
 
@@ -3961,6 +4000,7 @@ class MusicService :
                         requireBoundedRange = nonNullPlayback.requireBoundedRange,
                         rangeChunkSizeBytes = nonNullPlayback.rangeChunkSizeBytes,
                         useRangeChunks = nonNullPlayback.useRangeChunks,
+                        contentLengthBytes = format.contentLength,
                     ),
                 )
             }
@@ -4784,6 +4824,9 @@ MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
         reason: Int,
     ) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            initialBufferRecoveryJob?.cancel()
+            initialBufferRecoveryJob = null
+            updateInitialBufferRecovery(player.playbackState)
             scheduleCrossfade()
         }
     }
@@ -5018,8 +5061,6 @@ MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
 
-        private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 15_000L
-        private const val INITIAL_BUFFER_RECOVERY_POSITION_MS = 5_000L
         private const val TAG = "MusicService"
 
         @Volatile
