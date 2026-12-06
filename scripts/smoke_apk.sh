@@ -68,9 +68,12 @@ for variant in foss gms; do
       fi
     fi
     # Deterministic quality/integrity check against a local ranged HTTP server.
+    adb logcat -c
     timeout 90s adb shell am instrument -w -r -e class fr.makoff.music.downloads.DownloadRangeInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/audio-range-tests.txt
     grep -Eq 'OK \(4 tests\)' smoke-results/audio-range-tests.txt
-    grep -Fq 'PLAYBACK_RANGE_CONTINUITY_OK' smoke-results/audio-range-tests.txt
+    adb_retry logcat -d -s MusicRangeProof:I > smoke-results/audio-range-proof.txt
+    grep -Fq 'PLAYBACK_RANGE_CONTINUITY_OK' smoke-results/audio-range-proof.txt
+    cat smoke-results/audio-range-proof.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/audio-range-tests.txt
     timeout 300s adb shell am instrument -w -r -e class fr.makoff.music.downloads.FolderAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/yt-dlp-saf-tests.txt
     adb pull /data/local/tmp/download-quality-popup.png smoke-results/ || true

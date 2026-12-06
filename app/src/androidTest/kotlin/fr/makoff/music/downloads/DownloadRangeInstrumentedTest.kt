@@ -162,7 +162,7 @@ class DownloadRangeInstrumentedTest {
                 } finally { seek.close() }
             }
             assertTrue(cache.isCached("range-fixture", 0, data.size.toLong()))
-            println("PLAYBACK_RANGE_CONTINUITY_OK")
+            android.util.Log.i("MusicRangeProof", "PLAYBACK_RANGE_CONTINUITY_OK")
         } finally {
             cache.release()
             databaseProvider.close()
