@@ -6,17 +6,20 @@ adb uninstall "$package" >/dev/null 2>&1 || true
 adb install "$PREVIOUS_APK"
 adb shell dumpsys package "$package" > smoke-results/upgrade-before.txt
 # Stage the actual older package in the updater-owned directory, as on a phone.
-update_dir="/sdcard/Android/data/$package/files/Download/updates"
-# Let Android provision the package's external-files directory for its real UID.
-adb shell am start -W -n "$package/fr.makoff.music.MainActivity"
-for attempt in {1..30}; do
-    if adb shell test -d "${update_dir%/*}"; then break; fi
-    sleep 1
-done
-adb shell test -d "${update_dir%/*}"
+# Provision this fixture from the emulator's backing storage. The shell user's
+# /sdcard view on API 30 cannot see another package's private directories.
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+echo "Preparing upgrade fixture on CI emulator only"
+adb root
+timeout 45s adb wait-for-device
+test "$(adb shell id -u | tr -d '\r')" = 0
+update_dir="/data/media/0/Android/data/$package/files/Download/updates"
 adb shell mkdir -p "$update_dir"
 adb push "$PREVIOUS_APK" "$update_dir/previous.apk"
-adb shell "touch '$update_dir/keep.txt'"
+package_dir="/data/media/0/Android/data/$package"
+adb shell "touch '$update_dir/keep.txt' && chown -R media_rw:media_rw '$package_dir' && restorecon -R '$package_dir'"
+adb shell "test -s '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"
+echo "UPGRADE_FIXTURE_OK: old APK and unrelated sentinel exist before replacement"
 adb install -r dist/Apple.Music.apk
 adb shell dumpsys package "$package" > smoke-results/upgrade-after.txt
 # The universal APK must be replaceable by the compact APK with exactly the
@@ -58,7 +61,16 @@ adb logcat -c
 adb shell am start -W -n "$package/fr.makoff.music.MainActivity"
 sleep 10
 adb shell pidof "$package"
-adb shell "test ! -e '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"
+for attempt in {1..30}; do
+    if adb shell "test ! -e '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"; then break; fi
+    sleep 1
+done
+if ! adb shell "test ! -e '$update_dir/previous.apk' && test -f '$update_dir/keep.txt'"; then
+    adb shell ls -la "$update_dir" || true
+    adb logcat -d -s MusicUpdater:V > smoke-results/upgrade-cleanup-diagnostics.txt || true
+    echo "::error::Upgrade did not reclaim the obsolete installer while preserving the unrelated file"
+    exit 1
+fi
 echo "UPDATE_STORAGE_OK: old APK reclaimed, unrelated file preserved"
 adb logcat -d > smoke-results/upgrade-logcat.txt
 ! grep -Fq "Process: $package," smoke-results/upgrade-logcat.txt
