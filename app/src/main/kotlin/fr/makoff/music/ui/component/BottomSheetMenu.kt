@@ -98,6 +98,7 @@ class MenuState(
 
     fun dismiss() {
         isVisible = false
+        if (scrollActions) content = {}
     }
 }
 
@@ -183,14 +184,17 @@ fun BottomSheetMenu(
         // A media menu is a bounded, independently scrollable list. The
         // Material modal owns its animation; don't race a second show() call.
         key(state.openingId) {
+            val currentOpening = state.openingId
             val mediaSheetState = rememberMaterialBottomSheetState(
                 initialValue = SheetValue.Hidden,
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             )
             ModalBottomSheet(
                 onDismissRequest = {
-                    focusManager.clearFocus()
-                    state.dismiss()
+                    if (state.openingId == currentOpening) {
+                        focusManager.clearFocus()
+                        state.dismiss()
+                    }
                 },
                 modifier = modifier,
                 sheetState = mediaSheetState,

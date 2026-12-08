@@ -10,8 +10,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +38,7 @@ import fr.makoff.music.db.entities.Playlist
 import fr.makoff.music.db.entities.PlaylistSong
 import fr.makoff.music.db.entities.Song
 import fr.makoff.music.ui.component.DefaultDialog
-import fr.makoff.music.ui.component.Material3MenuGroup
+import fr.makoff.music.ui.component.ScrollableMediaMenuGroup
 import fr.makoff.music.ui.component.Material3MenuItemData
 import fr.makoff.music.utils.PlaylistExporter
 import fr.makoff.music.utils.getExportFileUri
@@ -264,7 +262,7 @@ fun LocalPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(items = menuItems, modifier = Modifier.verticalScroll(rememberScrollState()))
+    ScrollableMediaMenuGroup(items = menuItems)
 
     if (showExportDialog) {
         ExportDialog(
@@ -398,8 +396,7 @@ fun AutoPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {
@@ -575,8 +572,7 @@ fun TopPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {
@@ -736,8 +732,7 @@ fun CachePlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {
