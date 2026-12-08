@@ -270,7 +270,7 @@ fun ChartsScreen(
                                             trailingContent = {
                                                 IconButton(
                                                     onClick = {
-                                                        menuState.show {
+                                                        menuState.showMediaActions {
                                                             YouTubeSongMenu(
                                                                 song = song,
                                                                 onDismiss = menuState::dismiss,
@@ -280,7 +280,7 @@ fun ChartsScreen(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.more_vert),
-                                                        contentDescription = null,
+                                                        contentDescription = stringResource(R.string.more_options),
                                                     )
                                                 }
                                             },
@@ -302,7 +302,7 @@ fun ChartsScreen(
                                                         },
                                                         onLongClick = {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            menuState.show {
+                                                            menuState.showMediaActions {
                                                                 YouTubeSongMenu(
                                                                     song = song,
                                                                     onDismiss = menuState::dismiss,
@@ -358,7 +358,7 @@ fun ChartsScreen(
                                                     },
                                                     onLongClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        menuState.show {
+                                                        menuState.showMediaActions {
                                                             YouTubeSongMenu(
                                                                 song = video,
                                                                 onDismiss = menuState::dismiss,

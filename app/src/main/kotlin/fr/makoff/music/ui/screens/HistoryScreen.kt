@@ -278,7 +278,7 @@ fun HistoryScreen(
                             trailingContent = {
                                 IconButton(
                                     onClick = {
-                                        menuState.show {
+                                        menuState.showMediaActions {
                                             YouTubeSongMenu(
                                                 song = song,
                                                 onDismiss = menuState::dismiss,
@@ -291,7 +291,7 @@ fun HistoryScreen(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.more_options),
                                     )
                                 }
                             },
@@ -309,7 +309,7 @@ fun HistoryScreen(
                                             }
                                         },
                                         onLongClick = {
-                                            menuState.show {
+                                            menuState.showMediaActions {
                                                 YouTubeSongMenu(
                                                     song = song,
                                                     onDismiss = menuState::dismiss,
@@ -362,7 +362,7 @@ fun HistoryScreen(
                                 } else {
                                     IconButton(
                                         onClick = {
-                                            menuState.show {
+                                            menuState.showMediaActions {
                                                 SongMenu(
                                                     originalSong = event.song,
                                                     event = event.event,
@@ -373,7 +373,7 @@ fun HistoryScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 }

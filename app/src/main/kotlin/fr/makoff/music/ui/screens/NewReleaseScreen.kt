@@ -82,7 +82,7 @@ fun NewReleaseScreen(
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menuState.show {
+                                menuState.showMediaActions {
                                     YouTubeAlbumMenu(
                                         albumItem = album,
                                         onDismiss = menuState::dismiss,

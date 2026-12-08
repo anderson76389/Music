@@ -163,7 +163,7 @@ fun OnlineSearchScreen(
                     trailingContent = {
                         IconButton(
                             onClick = {
-                                menuState.show {
+                                menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                     when (item) {
                                         is SongItem -> {
                                             YouTubeSongMenu(
@@ -289,7 +289,7 @@ fun OnlineSearchScreen(
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menuState.show {
+                                    menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                         when (item) {
                                             is SongItem -> {
                                                 YouTubeSongMenu(
@@ -432,7 +432,7 @@ fun OnlineSearchScreen(
                 trailingContent = {
                     IconButton(
                         onClick = {
-                            menuState.show {
+                            menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                 when (item) {
                                     is SongItem -> {
                                         YouTubeSongMenu(
@@ -562,7 +562,7 @@ fun OnlineSearchScreen(
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menuState.show {
+                                menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                     when (item) {
                                         is SongItem -> {
                                             YouTubeSongMenu(

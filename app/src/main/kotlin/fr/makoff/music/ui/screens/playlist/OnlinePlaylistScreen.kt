@@ -329,7 +329,7 @@ fun OnlinePlaylistScreen(
                                     )
                                 } else {
                                     IconButton(onClick = {
-                                        menuState.showExpanded {
+                                        menuState.showMediaActions {
                                             YouTubeSongMenu(songItem, menuState::dismiss, downloadInLiked = viewModel.isLikedPlaylist)
                                         }
                                     }) {

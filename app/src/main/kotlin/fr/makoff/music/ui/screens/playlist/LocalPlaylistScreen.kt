@@ -627,7 +627,7 @@ fun LocalPlaylistScreen(
                                 } else {
                                     IconButton(
                                         onClick = {
-                                            menuState.showExpanded {
+                                            menuState.showMediaActions {
                                                 SongMenu(
                                                     originalSong = song.song,
                                                     playlistSong = song,
@@ -639,7 +639,7 @@ fun LocalPlaylistScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
 

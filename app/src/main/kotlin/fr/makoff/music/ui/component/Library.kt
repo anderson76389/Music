@@ -109,7 +109,7 @@ fun LibraryAlbumListItem(
     trailingContent = {
         androidx.compose.material3.IconButton(
             onClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     AlbumMenu(
                         originalAlbum = album,
                         onDismiss = menuState::dismiss
@@ -119,7 +119,7 @@ fun LibraryAlbumListItem(
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_vert),
-                contentDescription = null
+                contentDescription = stringResource(R.string.more_options)
             )
         }
     },
@@ -155,7 +155,7 @@ fun LibraryAlbumGridItem(
                 navController.navigate("album/${album.id}")
             },
             onLongClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     AlbumMenu(
                         originalAlbum = album,
                         onDismiss = menuState::dismiss
@@ -179,7 +179,7 @@ fun LibraryPlaylistListItem(
     trailingContent = {
         androidx.compose.material3.IconButton(
             onClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     if (playlist.playlist.isEditable || playlist.songCount != 0) {
                         PlaylistMenu(
                             playlist = playlist,
@@ -256,7 +256,7 @@ fun LibraryPlaylistGridItem(
                     navController.navigate("local_playlist/${playlist.id}")
             },
             onLongClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     if (playlist.playlist.isEditable || playlist.songCount != 0) {
                         PlaylistMenu(
                             playlist = playlist,

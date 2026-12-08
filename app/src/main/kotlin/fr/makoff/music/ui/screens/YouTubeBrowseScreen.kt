@@ -143,7 +143,7 @@ fun YouTubeBrowseScreen(
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menuState.show {
+                                menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                     when (item) {
                                         is SongItem -> {
                                             YouTubeSongMenu(

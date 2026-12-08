@@ -496,7 +496,7 @@ fun StatsScreen(
                                                 val targetSong = mostPlayedSongs.find { it.id == song.id }
                                                 if (targetSong != null) {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         SongMenu(
                                                             originalSong = targetSong,
                                                             onDismiss = menuState::dismiss,
@@ -598,7 +598,7 @@ fun StatsScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         AlbumMenu(
                                                             originalAlbum = album,
                                                             onDismiss = menuState::dismiss,
