@@ -61,6 +61,7 @@ import fr.makoff.music.playback.ExoDownloadService
 import fr.makoff.music.playback.queues.ListQueue
 import fr.makoff.music.playback.queues.YouTubeQueue
 import fr.makoff.music.ui.component.DefaultDialog
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import fr.makoff.music.ui.component.Material3MenuGroup
 import fr.makoff.music.ui.component.Material3MenuItemData
 import fr.makoff.music.ui.component.NewAction
@@ -88,6 +89,7 @@ fun PlaylistMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val syncUtils = LocalSyncUtils.current
     val downloadUtil = LocalDownloadUtil.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -114,7 +116,7 @@ fun PlaylistMenu(
 
     val editable: Boolean = playlist.playlist.isEditable == true
 
-    val pinItem = playlistPinMenuItem(playlist, coroutineScope, onDismiss)
+    val pinItem = playlistPinMenuItem(playlist, menuActionScope, onDismiss)
 
     var showExportDialog by remember { mutableStateOf(false) }
 
@@ -414,9 +416,7 @@ fun PlaylistMenu(
                                         )
                                     },
                                     onClick = {
-                                        coroutineScope.launch {
-                                            playerConnection.playNext(songs.map { it.toMediaItem() })
-                                        }
+                                        playerConnection.playNext(songs.map { it.toMediaItem() })
                                         onDismiss()
                                     },
                                 ),
@@ -648,6 +648,7 @@ fun PlaylistMenu(
 @Composable
 internal fun playlistPinMenuItem(playlist: Playlist, coroutineScope: CoroutineScope, onDismiss: () -> Unit): Material3MenuItemData {
     val database = LocalDatabase.current
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsStateWithLifecycle(initialValue = false)
     return Material3MenuItemData(
         title = {
@@ -662,7 +663,7 @@ internal fun playlistPinMenuItem(playlist: Playlist, coroutineScope: CoroutineSc
             )
         },
         onClick = {
-            coroutineScope.launch(Dispatchers.IO) {
+            menuActionScope.launch(Dispatchers.IO) {
                 if (isPinned) {
                     database.speedDialDao.delete(playlist.id)
                 } else {

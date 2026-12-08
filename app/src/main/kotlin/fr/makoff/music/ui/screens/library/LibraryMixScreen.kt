@@ -549,7 +549,7 @@ fun LibraryMixScreen(
                                     trailingContent = {
                                         IconButton(
                                             onClick = {
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     PlaylistMenu(
                                                         playlist = item,
                                                         coroutineScope = coroutineScope,
@@ -560,7 +560,7 @@ fun LibraryMixScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                     },
@@ -579,7 +579,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         PlaylistMenu(
                                                             playlist = item,
                                                             coroutineScope = coroutineScope,
@@ -600,7 +600,7 @@ fun LibraryMixScreen(
                                     trailingContent = {
                                         IconButton(
                                             onClick = {
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     SongMenu(
                                                         originalSong = item,
                                                         onDismiss = menuState::dismiss,
@@ -610,7 +610,7 @@ fun LibraryMixScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                     },
@@ -634,7 +634,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         SongMenu(
                                                             originalSong = item,
                                                             onDismiss = menuState::dismiss,
@@ -696,7 +696,7 @@ fun LibraryMixScreen(
                                     trailingContent = {
                                         IconButton(
                                             onClick = {
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     AlbumMenu(
                                                         originalAlbum = item,
                                                         onDismiss = menuState::dismiss,
@@ -706,7 +706,7 @@ fun LibraryMixScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                     },
@@ -719,7 +719,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         AlbumMenu(
                                                             originalAlbum = item,
                                                             onDismiss = menuState::dismiss,
@@ -885,7 +885,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         PlaylistMenu(
                                                             playlist = item,
                                                             coroutineScope = coroutineScope,
@@ -924,7 +924,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         SongMenu(
                                                             originalSong = item,
                                                             onDismiss = menuState::dismiss,
@@ -977,7 +977,7 @@ fun LibraryMixScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         AlbumMenu(
                                                             originalAlbum = item,
                                                             onDismiss = menuState::dismiss,

@@ -141,7 +141,7 @@ fun ArtistSongsScreen(
                     trailingContent = {
                         IconButton(
                             onClick = {
-                                menuState.show {
+                                menuState.showMediaActions {
                                     SongMenu(
                                         originalSong = song,
                                         onDismiss = menuState::dismiss,
@@ -151,7 +151,7 @@ fun ArtistSongsScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.more_options),
                             )
                         }
                     },
@@ -174,7 +174,7 @@ fun ArtistSongsScreen(
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menuState.show {
+                                    menuState.showMediaActions {
                                         SongMenu(
                                             originalSong = song,
                                             onDismiss = menuState::dismiss,

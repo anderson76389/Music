@@ -568,7 +568,7 @@ fun ArtistScreen(
                                 trailingContent = {
                                     IconButton(
                                         onClick = {
-                                            menuState.show {
+                                            menuState.showMediaActions {
                                                 SongMenu(
                                                     originalSong = song,
                                                     onDismiss = menuState::dismiss,
@@ -578,7 +578,7 @@ fun ArtistScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 },
@@ -603,7 +603,7 @@ fun ArtistScreen(
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     SongMenu(
                                                         originalSong = song,
                                                         onDismiss = menuState::dismiss,
@@ -653,7 +653,7 @@ fun ArtistScreen(
                                                     },
                                                     onLongClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        menuState.show {
+                                                        menuState.showMediaActions {
                                                             AlbumMenu(
                                                                 originalAlbum = album,
                                                                 onDismiss = menuState::dismiss,
@@ -697,7 +697,7 @@ fun ArtistScreen(
                                     trailingContent = {
                                         IconButton(
                                             onClick = {
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     YouTubeSongMenu(
                                                         song = song,
                                                         onDismiss = menuState::dismiss,
@@ -707,7 +707,7 @@ fun ArtistScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                     },
@@ -730,7 +730,7 @@ fun ArtistScreen(
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    menuState.show {
+                                                    menuState.showMediaActions {
                                                         YouTubeSongMenu(
                                                             song = song,
                                                             onDismiss = menuState::dismiss,
@@ -806,7 +806,7 @@ fun ArtistScreen(
                                                         },
                                                         onLongClick = {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            menuState.show {
+                                                            menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                                                 when (item) {
                                                                     is SongItem -> {
                                                                         YouTubeSongMenu(
