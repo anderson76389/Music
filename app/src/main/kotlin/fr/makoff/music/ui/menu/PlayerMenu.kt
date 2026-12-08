@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,6 +132,7 @@ fun PlayerMenu(
 
     val librarySong by database.song(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val folderAudioItem = rememberFolderAudioItem(mediaMetadata)
     val downloadUtil = LocalDownloadUtil.current
 
@@ -446,7 +448,7 @@ fun PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    coroutineScope.launch(Dispatchers.IO) {
+                                    menuActionScope.launch(Dispatchers.IO) {
                                         if (isPinned) {
                                             database.speedDialDao.delete(mediaMetadata.id)
                                         } else {

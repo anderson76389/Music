@@ -207,3 +207,13 @@ assert '"bestaudio[acodec=opus]"' in download_format
 assert '"-c:a", "copy"' in engine
 assert "audioQuality = AudioQuality.HIGH" in download_util
 print("PASS: best available original audio bitrate per chosen codec, no lossy export reencoding")
+
+# Media overflow sheets have one modal lifecycle and a bounded scrolling viewport.
+assert 'fun showMediaActions(' in menu and 'key(state.openingId)' in menu
+assert 'sheetGesturesEnabled = false' in menu and '.heightIn(max = screenHeight * 0.90f)' in menu
+assert 'LocalMediaMenuActionScope provides actionScope' in menu
+assert 'menuState.showMediaActions {' in more_button and 'menuState.showMediaActions {' in queue_ui
+assert 'onVideoSizeChanged(videoSize: VideoSize)' in switcher
+assert '.size(videoWidth, videoWidth / displayRatio)' in switcher
+assert 'maxHeight * (16f / 9f)' not in switcher
+print("PASS: media overflow lifecycle, independent scrolling and native video proportions")

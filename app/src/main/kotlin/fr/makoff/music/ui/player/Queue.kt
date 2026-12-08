@@ -331,7 +331,7 @@ fun Queue(
                                     indication = null,
                                 ) {
                                     moreTapHighlight = true
-                                    menuState.show {
+                                    menuState.showMediaActions {
                                         PlayerMenu(
                                             mediaMetadata = mediaMetadata,
                                             playerBottomSheetState = playerBottomSheetState,

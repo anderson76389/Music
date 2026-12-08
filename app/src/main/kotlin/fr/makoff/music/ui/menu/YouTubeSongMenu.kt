@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,6 +111,7 @@ fun YouTubeSongMenu(
     val librarySong by database.song(song.id).collectAsStateWithLifecycle(initialValue = null)
     val download by downloadUtil.getDownload(song.id).collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val syncUtils = LocalSyncUtils.current
     val isPinned by database.speedDialDao.isPinned(song.id).collectAsStateWithLifecycle(initialValue = false)
     val artistNameAliases = LocalArtistNameAliases.current
@@ -484,7 +486,7 @@ fun YouTubeSongMenu(
                                 )
                             },
                             onClick = {
-                                coroutineScope.launch(Dispatchers.IO) {
+                                menuActionScope.launch(Dispatchers.IO) {
                                     if (isPinned) {
                                         database.speedDialDao.delete(song.id)
                                     } else {

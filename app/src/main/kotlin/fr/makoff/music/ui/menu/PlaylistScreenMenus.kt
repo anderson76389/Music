@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -65,7 +66,8 @@ fun LocalPlaylistMenu(
     pinItem: Material3MenuItemData,
     onDismiss: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    val localScope = rememberCoroutineScope()
+    val coroutineScope = LocalMediaMenuActionScope.current ?: localScope
     val localContext = LocalContext.current
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
@@ -336,7 +338,8 @@ fun AutoPlaylistMenu(
     songs: List<Song> = emptyList(),
     playlistName: String = "Playlist",
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    val localScope = rememberCoroutineScope()
+    val coroutineScope = LocalMediaMenuActionScope.current ?: localScope
     val localContext = LocalContext.current
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
