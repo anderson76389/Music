@@ -30,6 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +49,10 @@ import androidx.compose.ui.unit.dp
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 
+// A confirmed action (e.g. pin or export) may finish after the menu closes.
+// This scope belongs to the host, not the disposable sheet content.
+internal val LocalMediaMenuActionScope = compositionLocalOf<kotlinx.coroutines.CoroutineScope?> { null }
+
 @Stable
 class MenuState(
     isVisible: Boolean = false,
@@ -59,25 +67,38 @@ class MenuState(
     var scrollActions by mutableStateOf(false)
         private set
 
-    fun showCollectionActions(content: @Composable ColumnScope.() -> Unit) {
-        showExpanded(content)
-        scrollActions = true
+    var openingId by mutableIntStateOf(0)
+        private set
+
+    fun showCollectionActions(content: @Composable ColumnScope.() -> Unit) =
+        showMediaActions(content)
+
+    fun showMediaActions(content: @Composable ColumnScope.() -> Unit) =
+        present(content, expanded = true, scroll = true)
+
+    fun showMediaActionsIf(enabled: Boolean, content: @Composable ColumnScope.() -> Unit) {
+        if (enabled) showMediaActions(content) else show(content)
     }
 
-    fun showExpanded(content: @Composable ColumnScope.() -> Unit) {
-        show(content)
-        openExpanded = true
-    }
+    fun showExpanded(content: @Composable ColumnScope.() -> Unit) =
+        present(content, expanded = true, scroll = false)
 
-    fun show(content: @Composable ColumnScope.() -> Unit) {
-        scrollActions = false
-        openExpanded = false
-        isVisible = true
+    fun show(content: @Composable ColumnScope.() -> Unit) =
+        present(content, expanded = false, scroll = false)
+
+    private fun present(content: @Composable ColumnScope.() -> Unit, expanded: Boolean, scroll: Boolean) {
+        // Set the content and layout before making the modal visible. A new
+        // media menu always gets a fresh sheet and fresh remembered item state.
         this.content = content
+        openExpanded = expanded
+        scrollActions = scroll
+        openingId++
+        isVisible = true
     }
 
     fun dismiss() {
         isVisible = false
+        if (scrollActions) content = {}
     }
 }
 
@@ -153,11 +174,58 @@ fun BottomSheetMenu(
 ) {
     val focusManager = LocalFocusManager.current
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val actionScope = rememberCoroutineScope()
     // Unmount the modal immediately after dismissal. A hidden ModalBottomSheet
     // retained across opens can finish its previous hide animation AFTER the
     // next tap and close the newly reopened menu (observed in Android 11).
     // Every new open receives a fresh SheetState and freshly composed content.
     if (!state.isVisible) return
+    if (state.scrollActions) {
+        // A media menu is a bounded, independently scrollable list. The
+        // Material modal owns its animation; don't race a second show() call.
+        key(state.openingId) {
+            val currentOpening = state.openingId
+            val mediaSheetState = rememberMaterialBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            )
+            ModalBottomSheet(
+                onDismissRequest = {
+                    if (state.openingId == currentOpening) {
+                        focusManager.clearFocus()
+                        state.dismiss()
+                    }
+                },
+                modifier = modifier,
+                sheetState = mediaSheetState,
+                sheetGesturesEnabled = false,
+                containerColor = if (LocalLiquidGlassEnabled.current)
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.90f) else background,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 0.dp,
+                scrimColor = Color.Black.copy(alpha = 0.18f),
+                dragHandle = {
+                    androidx.compose.material3.IconButton(onClick = state::dismiss) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.ui.res.painterResource(fr.makoff.music.R.drawable.close),
+                            androidx.compose.ui.res.stringResource(fr.makoff.music.R.string.dismiss),
+                        )
+                    }
+                },
+            ) {
+                CompositionLocalProvider(LocalMediaMenuActionScope provides actionScope) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .heightIn(max = screenHeight * 0.90f)
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        state.content(this)
+                    }
+                }
+            }
+        }
+        return
+    }
     val sheetState = if (state.openExpanded) {
         rememberMaterialBottomSheetState(
             initialValue = SheetValue.Hidden,

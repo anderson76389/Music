@@ -235,7 +235,7 @@ fun OnlineSearchResult(
     val ytItemContent: @Composable LazyItemScope.(YTItem) -> Unit = { item: YTItem ->
         val longClick = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            menuState.show {
+            menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                 when (item) {
                     is SongItem -> {
                         YouTubeSongMenu(

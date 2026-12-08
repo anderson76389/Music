@@ -1,3 +1,2 @@
-- Lecture audio : correction des flux reçus par tranches pour éviter les arrêts prématurés vers une minute ; lecture et cache conservent la longueur complète du morceau.
-- Reprise automatique : tentative limitée en cas de blocage en cours de lecture, à la même position, sans modifier la qualité audio sélectionnée ni les téléchargements existants.
-- Tests : lecture multi-tranches au-delà de 1 Mo avec et sans cache, recherche après 1 Mo et rejet des plages HTTP incorrectes.
+- Menus à trois points des morceaux, albums et playlists : ouverture fiable, liste défilante et actions confirmées préservées à la fermeture.
+- Clips : affichage selon les proportions réelles de la vidéo, en portrait et en paysage, sans étirement ni recadrage forcé. Aucun changement de moteur audio, de synchronisation ou de qualité.

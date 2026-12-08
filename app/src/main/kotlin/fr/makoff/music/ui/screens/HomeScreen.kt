@@ -503,7 +503,7 @@ fun DailyDiscoverCard(
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (song != null) {
-                            menuState.show {
+                            menuState.showMediaActions {
                                 YouTubeSongMenu(
                                     song = song,
                                     onDismiss = { menuState.dismiss() },
@@ -813,7 +813,7 @@ fun HomeScreen(
                                     haptic.performHapticFeedback(
                                         HapticFeedbackType.LongPress,
                                     )
-                                    menuState.show {
+                                    menuState.showMediaActions {
                                         SongMenu(
                                             originalSong = it,
                                             onDismiss = menuState::dismiss,
@@ -841,7 +841,7 @@ fun HomeScreen(
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menuState.show {
+                                    menuState.showMediaActions {
                                         AlbumMenu(
                                             originalAlbum = it,
                                             onDismiss = menuState::dismiss,
@@ -938,7 +938,7 @@ fun HomeScreen(
                         },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menuState.show {
+                            menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                 when (item) {
                                     is SongItem -> {
                                         YouTubeSongMenu(
@@ -1619,7 +1619,7 @@ fun HomeScreen(
                                                                                         haptic.performHapticFeedback(
                                                                                             HapticFeedbackType.LongPress,
                                                                                         )
-                                                                                        menuState.show {
+                                                                                        menuState.showMediaActionsIf(item is SongItem || item is AlbumItem || item is PlaylistItem) {
                                                                                             when (item) {
                                                                                                 is SongItem -> {
                                                                                                     YouTubeSongMenu(
@@ -1764,7 +1764,7 @@ fun HomeScreen(
                                                 trailingContent = {
                                                     IconButton(
                                                         onClick = {
-                                                            menuState.show {
+                                                            menuState.showMediaActions {
                                                                 SongMenu(
                                                                     originalSong = song,
                                                                     onDismiss = menuState::dismiss,
@@ -1774,7 +1774,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -1798,7 +1798,7 @@ fun HomeScreen(
                                                             },
                                                             onLongClick = {
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                                menuState.show {
+                                                                menuState.showMediaActions {
                                                                     SongMenu(
                                                                         originalSong = song,
                                                                         onDismiss = menuState::dismiss,
@@ -2073,7 +2073,7 @@ fun HomeScreen(
                                                     IconButton(
                                                         onClick = {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            menuState.show {
+                                                            menuState.showMediaActions {
                                                                 SongMenu(
                                                                     originalSong = song,
                                                                     onDismiss = menuState::dismiss,
@@ -2083,7 +2083,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -2107,7 +2107,7 @@ fun HomeScreen(
                                                             },
                                                             onLongClick = {
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                                menuState.show {
+                                                                menuState.showMediaActions {
                                                                     SongMenu(
                                                                         originalSong = song,
                                                                         onDismiss = menuState::dismiss,
@@ -2295,7 +2295,7 @@ fun HomeScreen(
                                                     trailingContent = {
                                                         IconButton(
                                                             onClick = {
-                                                                menuState.show {
+                                                                menuState.showMediaActions {
                                                                     YouTubeSongMenu(
                                                                         song = song,
                                                                         onDismiss = menuState::dismiss,
@@ -2305,7 +2305,7 @@ fun HomeScreen(
                                                         ) {
                                                             Icon(
                                                                 painter = painterResource(R.drawable.more_vert),
-                                                                contentDescription = null,
+                                                                contentDescription = stringResource(R.string.more_options),
                                                             )
                                                         }
                                                     },
@@ -2325,7 +2325,7 @@ fun HomeScreen(
                                                                 },
                                                                 onLongClick = {
                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                                    menuState.show {
+                                                                    menuState.showMediaActions {
                                                                         YouTubeSongMenu(
                                                                             song = song,
                                                                             onDismiss = menuState::dismiss,

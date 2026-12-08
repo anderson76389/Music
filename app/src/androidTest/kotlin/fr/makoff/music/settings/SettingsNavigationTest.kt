@@ -567,17 +567,29 @@ class SettingsNavigationTest {
             if (targetVisible()) return
             // Start the physical swipe inside the actual scrollable menu.
             // Fixed screen percentages may start above a shorter bottom sheet.
-            val viewport = device.findObjects(By.scrollable(true))
-                .mapNotNull { runCatching { it.visibleBounds }.getOrNull() }
-                .filter { it.height() > 80 && it.width() > 80 }
-                .maxByOrNull { it.height().toLong() * it.width() }
+            // Restrict the gesture to the active modal, not a larger scrollable
+            // list belonging to the playlist or home screen behind it.
+            val scrollableBounds = mutableListOf<android.graphics.Rect>()
+            fun collectScrollables(node: android.view.accessibility.AccessibilityNodeInfo) {
+                try {
+                    if (!node.refresh() || !node.isVisibleToUser) return
+                    if (node.isScrollable) {
+                        val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                        if (bounds.height() > 80 && bounds.width() > 80) scrollableBounds += bounds
+                    }
+                    for (index in 0 until node.childCount) node.getChild(index)?.let(::collectScrollables)
+                } finally { node.recycle() }
+            }
+            automation.rootInActiveWindow?.let(::collectScrollables)
+            val viewport = scrollableBounds.maxByOrNull { it.height().toLong() * it.width() }
             val top = viewport?.let { it.top + it.height() / 5 }
                 ?: device.displayHeight * 3 / 10
             val bottom = viewport?.let { it.bottom - it.height() / 5 }
                 ?: device.displayHeight * 8 / 10
             val x = viewport?.centerX() ?: device.displayWidth / 2
-            device.swipe(x, if (towardEnd) bottom else top, x, if (towardEnd) top else bottom, 45)
-            SystemClock.sleep(250)
+            val swipeX = viewport?.let { it.right - (12 * context.resources.displayMetrics.density).toInt() } ?: x
+            device.swipe(swipeX, if (towardEnd) bottom else top, swipeX, if (towardEnd) top else bottom, 35)
+            SystemClock.sleep(300)
             device.waitForIdle(2_500L)
         }
         if (!targetVisible()) captureFailure()
@@ -598,7 +610,9 @@ class SettingsNavigationTest {
                 data = android.net.Uri.parse("https://music.youtube.com/browse/${album.id}")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             })
-            val more = device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000)
+            assertNotNull(device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000))
+            val more = device.findObjects(By.desc(label(R.string.more_options)))
+                .minByOrNull { it.visibleBounds.centerY() }
             assertNotNull("Album header overflow", more)
             more!!.click()
             assertTrue(device.wait(Until.hasObject(By.text(label(R.string.action_download))), 10000))
@@ -606,6 +620,14 @@ class SettingsNavigationTest {
             swipeMenuTo(R.string.action_download, towardEnd = false)
             device.pressBack()
             assertTrue(device.wait(Until.hasObject(By.desc(label(R.string.more_options))), 5000))
+            // Reopen after dismissal; no stale modal, scrolled position or item.
+            val reopened = device.findObjects(By.desc(label(R.string.more_options)))
+                .minByOrNull { it.visibleBounds.centerY() }
+            assertNotNull("Album overflow can reopen", reopened)
+            reopened!!.click()
+            assertTrue("Reopened album starts at the top",
+                device.wait(Until.hasObject(By.text(label(R.string.action_download))), 10000))
+            device.pressBack()
         } finally {
             val activity = resumedMainActivity()
             instrumentation.runOnMainSync { activity?.finish() }
@@ -629,7 +651,9 @@ class SettingsNavigationTest {
                 putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, playlist.id)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             })
-            val more = device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000)
+            assertNotNull(device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000))
+            val more = device.findObjects(By.desc(label(R.string.more_options)))
+                .minByOrNull { it.visibleBounds.centerY() }
             assertNotNull("Playlist header overflow is accessible", more)
             more!!.click()
             assertTrue(device.wait(Until.hasObject(By.text(label(R.string.pin_to_speed_dial))), 10000))

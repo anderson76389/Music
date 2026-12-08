@@ -184,6 +184,7 @@ import fr.makoff.music.ui.component.BottomSheetMenu
 import fr.makoff.music.ui.component.BottomSheetPage
 import fr.makoff.music.ui.component.LocalBottomSheetPageState
 import fr.makoff.music.ui.component.LocalMenuState
+import fr.makoff.music.ui.component.MenuState
 import fr.makoff.music.ui.component.rememberBottomSheetState
 import fr.makoff.music.ui.component.shimmer.ShimmerTheme
 import fr.makoff.music.ui.menu.YouTubeSongMenu
@@ -651,6 +652,14 @@ class MainActivity : FragmentActivity() {
                 val homeViewModel: HomeViewModel = hiltViewModel()
                 val accountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
+                // CompositionLocal's default value is process-wide. It must
+                // never own a visible modal from an old Activity instance.
+                val mediaMenuState = remember { MenuState() }
+                LaunchedEffect(navBackStackEntry) {
+                    if (mediaMenuState.isVisible && mediaMenuState.scrollActions) {
+                        mediaMenuState.dismiss()
+                    }
+                }
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
 
                 val navigationItems = Screens.MainScreens
@@ -940,6 +949,7 @@ class MainActivity : FragmentActivity() {
                 CompositionLocalProvider(
                     LocalDatabase provides database,
                     LocalNavController provides navController,
+                    LocalMenuState provides mediaMenuState,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,

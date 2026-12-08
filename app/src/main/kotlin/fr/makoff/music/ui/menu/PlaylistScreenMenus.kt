@@ -10,8 +10,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +38,7 @@ import fr.makoff.music.db.entities.Playlist
 import fr.makoff.music.db.entities.PlaylistSong
 import fr.makoff.music.db.entities.Song
 import fr.makoff.music.ui.component.DefaultDialog
-import fr.makoff.music.ui.component.Material3MenuGroup
+import fr.makoff.music.ui.component.ScrollableMediaMenuGroup
 import fr.makoff.music.ui.component.Material3MenuItemData
 import fr.makoff.music.utils.PlaylistExporter
 import fr.makoff.music.utils.getExportFileUri
@@ -65,7 +64,8 @@ fun LocalPlaylistMenu(
     pinItem: Material3MenuItemData,
     onDismiss: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    val localScope = rememberCoroutineScope()
+    val coroutineScope = LocalMediaMenuActionScope.current ?: localScope
     val localContext = LocalContext.current
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
@@ -262,7 +262,7 @@ fun LocalPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(items = menuItems, modifier = Modifier.verticalScroll(rememberScrollState()))
+    ScrollableMediaMenuGroup(items = menuItems)
 
     if (showExportDialog) {
         ExportDialog(
@@ -336,7 +336,8 @@ fun AutoPlaylistMenu(
     songs: List<Song> = emptyList(),
     playlistName: String = "Playlist",
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    val localScope = rememberCoroutineScope()
+    val coroutineScope = LocalMediaMenuActionScope.current ?: localScope
     val localContext = LocalContext.current
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
@@ -395,8 +396,7 @@ fun AutoPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {
@@ -572,8 +572,7 @@ fun TopPlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {
@@ -733,8 +732,7 @@ fun CachePlaylistMenu(
             }
         }
 
-    Material3MenuGroup(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+    ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
                 run {

@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import fr.makoff.music.innertube.models.PlaylistItem
 import fr.makoff.music.LocalNavController
 import fr.makoff.music.innertube.models.WatchEndpoint
@@ -109,7 +110,7 @@ fun LibraryAlbumListItem(
     trailingContent = {
         androidx.compose.material3.IconButton(
             onClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     AlbumMenu(
                         originalAlbum = album,
                         onDismiss = menuState::dismiss
@@ -119,7 +120,7 @@ fun LibraryAlbumListItem(
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_vert),
-                contentDescription = null
+                contentDescription = stringResource(R.string.more_options)
             )
         }
     },
@@ -155,7 +156,7 @@ fun LibraryAlbumGridItem(
                 navController.navigate("album/${album.id}")
             },
             onLongClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     AlbumMenu(
                         originalAlbum = album,
                         onDismiss = menuState::dismiss
@@ -179,7 +180,7 @@ fun LibraryPlaylistListItem(
     trailingContent = {
         androidx.compose.material3.IconButton(
             onClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     if (playlist.playlist.isEditable || playlist.songCount != 0) {
                         PlaylistMenu(
                             playlist = playlist,
@@ -219,7 +220,7 @@ fun LibraryPlaylistListItem(
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_vert),
-                contentDescription = null
+                contentDescription = stringResource(R.string.more_options)
             )
         }
     },
@@ -256,7 +257,7 @@ fun LibraryPlaylistGridItem(
                     navController.navigate("local_playlist/${playlist.id}")
             },
             onLongClick = {
-                menuState.show {
+                menuState.showMediaActions {
                     if (playlist.playlist.isEditable || playlist.songCount != 0) {
                         PlaylistMenu(
                             playlist = playlist,

@@ -79,6 +79,7 @@ import fr.makoff.music.playback.ExoDownloadService
 import fr.makoff.music.playback.queues.YouTubeQueue
 import fr.makoff.music.ui.component.DefaultDialog
 import fr.makoff.music.ui.component.ListDialog
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import fr.makoff.music.ui.component.Material3MenuGroup
 import fr.makoff.music.ui.component.Material3MenuItemData
 import fr.makoff.music.ui.component.NewAction
@@ -111,6 +112,7 @@ fun YouTubePlaylistMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val syncUtils = LocalSyncUtils.current
     val downloadUtil = LocalDownloadUtil.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -557,7 +559,7 @@ fun YouTubePlaylistMenu(
                                 )
                             },
                             onClick = {
-                                coroutineScope.launch(Dispatchers.IO) {
+                                menuActionScope.launch(Dispatchers.IO) {
                                     if (isPinned) {
                                         database.speedDialDao.delete(playlist.id)
                                     } else {
@@ -680,7 +682,7 @@ fun YouTubePlaylistMenu(
         ExportDialog(
             onDismiss = { showExportDialog = false },
             onShare = { format ->
-                coroutineScope.launch {
+                menuActionScope.launch {
                     val ytSongs =
                         if (songs.isEmpty()) {
                             withContext(Dispatchers.IO) {

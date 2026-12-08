@@ -1954,7 +1954,7 @@ private fun PlayerMoreMenuButton(
                     indication = null,
                 ) {
                     tapHighlight = true
-                    menuState.show {
+                    menuState.showMediaActions {
                         PlayerMenu(
                             mediaMetadata = mediaMetadata,
                             playerBottomSheetState = state,

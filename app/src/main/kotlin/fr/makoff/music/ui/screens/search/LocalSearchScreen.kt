@@ -193,7 +193,7 @@ fun LocalSearchScreen(
                                 trailingContent = {
                                     IconButton(
                                         onClick = {
-                                            menuState.show {
+                                            menuState.showMediaActions {
                                                 SongMenu(
                                                     originalSong = item,
                                                     onDismiss = {
@@ -207,7 +207,7 @@ fun LocalSearchScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 },
@@ -233,7 +233,7 @@ fun LocalSearchScreen(
                                                 }
                                             },
                                             onLongClick = {
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     SongMenu(
                                                         originalSong = item,
                                                         onDismiss = {

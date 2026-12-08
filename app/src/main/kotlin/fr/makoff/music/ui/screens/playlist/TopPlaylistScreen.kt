@@ -330,7 +330,7 @@ fun TopPlaylistScreen(
                                 } else {
                                     IconButton(
                                         onClick = {
-                                            menuState.showExpanded {
+                                            menuState.showMediaActions {
                                                 SongMenu(
                                                     originalSong = song,
                                                     onDismiss = menuState::dismiss,
@@ -340,7 +340,7 @@ fun TopPlaylistScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 }

@@ -207,3 +207,25 @@ assert '"bestaudio[acodec=opus]"' in download_format
 assert '"-c:a", "copy"' in engine
 assert "audioQuality = AudioQuality.HIGH" in download_util
 print("PASS: best available original audio bitrate per chosen codec, no lossy export reencoding")
+
+# Media overflow sheets have one modal lifecycle and a bounded scrolling viewport.
+assert 'fun showMediaActions(' in menu and 'key(state.openingId)' in menu
+assert 'sheetGesturesEnabled = false' in menu and '.heightIn(max = screenHeight * 0.90f)' in menu
+assert 'LocalMediaMenuActionScope provides actionScope' in menu
+assert 'menuState.showMediaActions {' in more_button and 'menuState.showMediaActions {' in queue_ui
+assert 'onVideoSizeChanged(videoSize: VideoSize)' in switcher
+assert '.size(videoWidth, videoWidth / displayRatio)' in switcher
+assert 'maxHeight * (16f / 9f)' not in switcher
+print("PASS: media overflow lifecycle, independent scrolling and native video proportions")
+
+# A media menu must not survive the Activity or the navigation entry that opened it.
+main_activity = (src / "MainActivity.kt").read_text()
+playlist_menus = (src / "ui/menu/PlaylistScreenMenus.kt").read_text()
+menu_cards = (src / "ui/component/Menu.kt").read_text()
+assert "val mediaMenuState = remember { MenuState() }" in main_activity
+assert "LocalMenuState provides mediaMenuState" in main_activity
+assert "LaunchedEffect(navBackStackEntry)" in main_activity and "mediaMenuState.dismiss()" in main_activity
+assert playlist_menus.count("ScrollableMediaMenuGroup(") == 4
+assert "fun ScrollableMediaMenuGroup(" in menu_cards and "itemsIndexed(items)" in menu_cards
+assert "if (state.openingId == currentOpening)" in menu
+print("PASS: media menus are Activity-local, navigation-safe and lazy-scrollable")

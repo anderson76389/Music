@@ -192,6 +192,14 @@ class PlayerVideoSwitchInstrumentedTest {
             await("Video tab never revealed its own first rendered frame") {
                 main { textureView(requireNotNull(activity).window.decorView)?.alpha == 1f }
             }
+            await("Native video surface must preserve the decoded aspect ratio") {
+                main {
+                    val texture = textureView(requireNotNull(activity).window.decorView)
+                    val ratio = fr.makoff.music.ui.player.videoDisplayAspectRatio(video.videoSize)
+                    texture != null && texture.height > 0 &&
+                        kotlin.math.abs(texture.width.toFloat() / texture.height - ratio) < 0.03f
+                }
+            }
             click("fixture-video-surface")
             await("Video tap did not pause both clocks") { main { !audio.playWhenReady && !video.playWhenReady } }
             click(context.getString(R.string.play))
@@ -216,6 +224,14 @@ class PlayerVideoSwitchInstrumentedTest {
             }
             await("New landscape TextureView did not reveal a fresh video frame") {
                 main { textureView(requireNotNull(activity).window.decorView)?.alpha == 1f }
+            }
+            await("Landscape native video surface preserves the aspect ratio") {
+                main {
+                    val texture = textureView(requireNotNull(activity).window.decorView)
+                    texture != null && texture.height > 0 &&
+                        kotlin.math.abs(texture.width.toFloat() / texture.height -
+                            fr.makoff.music.ui.player.videoDisplayAspectRatio(video.videoSize)) < 0.03f
+                }
             }
             device.setOrientationNatural()
             device.pressHome()

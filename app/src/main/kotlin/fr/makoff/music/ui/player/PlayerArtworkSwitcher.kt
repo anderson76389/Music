@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import fr.makoff.music.R
 import fr.makoff.music.constants.PlayerVideoThemeMode
@@ -437,6 +438,7 @@ internal fun VideoOnlySurface(
     // A READY decoder can still take a frame to attach to a TextureView.
     // Keep the song artwork visible until the FIRST REAL video frame renders.
     var firstFrameRendered by remember(videoPlayer) { mutableStateOf(false) }
+    var displayRatio by remember(videoPlayer) { mutableStateOf(videoDisplayAspectRatio(videoPlayer.videoSize)) }
     DisposableEffect(videoPlayer) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -450,8 +452,13 @@ internal fun VideoOnlySurface(
             override fun onRenderedFirstFrame() {
                 firstFrameRendered = true
             }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                displayRatio = videoDisplayAspectRatio(videoSize)
+            }
         }
         videoPlayer.addListener(listener)
+        displayRatio = videoDisplayAspectRatio(videoPlayer.videoSize)
         onDispose { videoPlayer.removeListener(listener) }
     }
     // Clock synchronization is owned above both orientation-specific surfaces.
@@ -466,10 +473,10 @@ internal fun VideoOnlySurface(
     val playbackLabel = stringResource(if (isPlaying) R.string.player_pause else R.string.play)
 
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val videoWidth = minOf(maxWidth, maxHeight * (16f / 9f))
+        val videoWidth = minOf(maxWidth, maxHeight * displayRatio)
         Box(
             modifier = Modifier
-                .size(videoWidth, videoWidth * (9f / 16f))
+                .size(videoWidth, videoWidth / displayRatio)
                 .then(if (fullscreen) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
                 .then(if (visible) Modifier.background(Color.Black) else Modifier),
             contentAlignment = Alignment.Center,

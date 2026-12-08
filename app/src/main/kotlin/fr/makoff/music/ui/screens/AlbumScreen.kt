@@ -425,7 +425,7 @@ fun AlbumScreen(
                             } else {
                                 IconButton(
                                     onClick = {
-                                        menuState.showExpanded {
+                                        menuState.showMediaActions {
                                             SongMenu(
                                                 originalSong = song,
                                                 onDismiss = menuState::dismiss,
@@ -435,7 +435,7 @@ fun AlbumScreen(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.more_options),
                                     )
                                 }
                             }
@@ -497,7 +497,7 @@ fun AlbumScreen(
                                             onClick = { navController.navigate("album/${item.id}") },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuState.show {
+                                                menuState.showMediaActions {
                                                     YouTubeAlbumMenu(
                                                         albumItem = item,
                                                         onDismiss = menuState::dismiss,

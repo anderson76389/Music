@@ -281,7 +281,7 @@ fun LibrarySongsScreen(
                     trailingContent = {
                         IconButton(
                             onClick = {
-                                menuState.show {
+                                menuState.showMediaActions {
                                     SongMenu(
                                         originalSong = song,
                                         onDismiss = menuState::dismiss,
@@ -291,7 +291,7 @@ fun LibrarySongsScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.more_options),
                             )
                         }
                     },

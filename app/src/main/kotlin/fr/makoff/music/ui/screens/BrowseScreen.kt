@@ -100,7 +100,7 @@ fun BrowseScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    menuState.show {
+                                    menuState.showMediaActionsIf(item is AlbumItem || item is PlaylistItem) {
                                         when (item) {
                                             is AlbumItem -> {
                                                 YouTubeAlbumMenu(

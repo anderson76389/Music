@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,6 +117,7 @@ fun AlbumMenu(
     }
 
     val coroutineScope = rememberCoroutineScope()
+    val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
 
     LaunchedEffect(Unit) {
         database.albumSongs(album.id).collect {
@@ -446,7 +448,7 @@ fun AlbumMenu(
                                 )
                             },
                             onClick = {
-                                coroutineScope.launch(Dispatchers.IO) {
+                                menuActionScope.launch(Dispatchers.IO) {
                                     if (isPinned) {
                                         database.speedDialDao.delete(album.id)
                                     } else {
