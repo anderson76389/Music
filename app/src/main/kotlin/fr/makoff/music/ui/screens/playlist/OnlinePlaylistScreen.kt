@@ -333,7 +333,7 @@ fun OnlinePlaylistScreen(
                                             YouTubeSongMenu(songItem, menuState::dismiss, downloadInLiked = viewModel.isLikedPlaylist)
                                         }
                                     }) {
-                                        Icon(painterResource(R.drawable.more_vert), null)
+                                        Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options))
                                     }
                                 }
                             },

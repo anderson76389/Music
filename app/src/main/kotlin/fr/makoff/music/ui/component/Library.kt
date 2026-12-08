@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import fr.makoff.music.innertube.models.PlaylistItem
 import fr.makoff.music.LocalNavController
 import fr.makoff.music.innertube.models.WatchEndpoint
@@ -219,7 +220,7 @@ fun LibraryPlaylistListItem(
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_vert),
-                contentDescription = null
+                contentDescription = stringResource(R.string.more_options)
             )
         }
     },

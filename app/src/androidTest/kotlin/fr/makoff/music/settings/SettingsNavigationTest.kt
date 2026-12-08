@@ -598,7 +598,9 @@ class SettingsNavigationTest {
                 data = android.net.Uri.parse("https://music.youtube.com/browse/${album.id}")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             })
-            val more = device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000)
+            assertNotNull(device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000))
+            val more = device.findObjects(By.desc(label(R.string.more_options)))
+                .minByOrNull { it.visibleBounds.centerY() }
             assertNotNull("Album header overflow", more)
             more!!.click()
             assertTrue(device.wait(Until.hasObject(By.text(label(R.string.action_download))), 10000))
