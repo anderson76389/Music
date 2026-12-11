@@ -41,6 +41,32 @@ for variant in foss gms; do
     echo "Échec : plantage du processus détecté ($variant)."
     exit 1
   fi
+  if [ "$variant" = gms ]; then
+    # Compare warm foreground samples from the same process, then record idle CPU.
+    pid=$(adb shell pidof -s "$package" | tr -d '\r')
+    test -n "$pid"
+    for cycle in $(seq 1 12); do
+      adb shell input keyevent KEYCODE_HOME
+      adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+      case "$cycle" in
+        3|6|9|12)
+          sleep 2
+          test "$(adb shell pidof -s "$package" | tr -d '\r')" = "$pid"
+          sample="smoke-results/foreground-mem-$cycle.txt"
+          adb shell dumpsys meminfo "$pid" > "$sample"
+          pss=$(awk '/TOTAL PSS:/ {print $3; exit} $1 == "TOTAL" && $2 ~ /^[0-9]+$/ {print $2; exit}' "$sample")
+          [[ "$pss" =~ ^[1-9][0-9]*$ ]]
+          echo "FOREGROUND_PSS_KIB cycle=$cycle pss=$pss"
+          ;;
+      esac
+    done
+    adb shell input keyevent KEYCODE_HOME
+    sleep 5
+    adb shell dumpsys cpuinfo > smoke-results/background-cpu-start.txt
+    sleep 15
+    adb shell dumpsys cpuinfo > smoke-results/background-cpu-end.txt
+    adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+  fi
   if [ "$variant" = gms ] && [ -d apk-tests ]; then
     adb install apk-tests/*.apk
     # Exercise real video decoders and the production Son/Video controls using
