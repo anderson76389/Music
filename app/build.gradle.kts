@@ -226,9 +226,15 @@ ksp {
 // Robolectric fetches instrumented Android SDK jars at test runtime, outside
 // Gradle dependency resolution. Its default repo1.maven.org endpoint can
 // intermittently 404 in GitHub Actions and fail unrelated test classes.
-// Prefer Maven Central's canonical endpoint for every local unit-test task.
+// Use Google's Maven Central mirror on Actions to avoid runner IP rate limits.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    val central = if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        "https://maven-central.storage-download.googleapis.com/maven2"
+    } else {
+        "https://repo.maven.apache.org/maven2"
+    }
+    systemProperty("robolectric.dependency.repo.url", central)
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

@@ -4385,9 +4385,16 @@ class MusicService :
         }
 
         val currentMetadata = player.currentMediaItem?.metadata
-        if (currentMetadata?.isEpisode == true && player.currentPosition > 0) {
-            runBlocking(Dispatchers.IO) {
-                database.updatePlaybackPosition(currentMetadata.id, player.currentPosition)
+        if (currentMetadata?.isEpisode == true) {
+            val positionMs = player.currentPosition
+            if (positionMs > 0) {
+                try {
+                    runBlocking(Dispatchers.IO) {
+                        database.updatePlaybackPosition(currentMetadata.id, positionMs)
+                    }
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "Could not save final episode position")
+                }
             }
         }
 

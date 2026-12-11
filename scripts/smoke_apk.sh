@@ -41,6 +41,52 @@ for variant in foss gms; do
     echo "Échec : plantage du processus détecté ($variant)."
     exit 1
   fi
+  if [ "$variant" = gms ]; then
+    # Compare warm foreground samples from the same process, then record idle CPU.
+    pid=$(adb shell pidof -s "$package" | tr -d '\r')
+    test -n "$pid"
+    for cycle in $(seq 1 12); do
+      adb shell input keyevent KEYCODE_HOME
+      adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+      case "$cycle" in
+        3|6|9|12)
+          sleep 2
+          test "$(adb shell pidof -s "$package" | tr -d '\r')" = "$pid"
+          sample="smoke-results/foreground-mem-$cycle.txt"
+          adb shell dumpsys meminfo "$pid" > "$sample"
+          pss=$(awk '/TOTAL PSS:/ {print $3; exit} $1 == "TOTAL" && $2 ~ /^[0-9]+$/ {print $2; exit}' "$sample")
+          [[ "$pss" =~ ^[1-9][0-9]*$ ]]
+          echo "FOREGROUND_PSS_KIB cycle=$cycle pss=$pss"
+          ;;
+      esac
+    done
+    adb shell input keyevent KEYCODE_HOME
+    sleep 5
+    # dumpsys cpuinfo can repeat a cached system-wide sample from before launch.
+    # Measure user + kernel ticks for this debuggable process over device uptime.
+    for sample in start end; do
+      if [ "$sample" = end ]; then sleep 15; fi
+      adb shell run-as "$package" cat "/proc/$pid/stat" > "smoke-results/background-cpu-$sample.txt"
+      adb shell cat /proc/uptime >> "smoke-results/background-cpu-$sample.txt"
+    done
+    ticks_per_second=$(adb shell getconf CLK_TCK | tr -d '\r')
+    python3 - "$ticks_per_second" <<'PY'
+from pathlib import Path
+import sys
+
+def cpu_sample(label):
+    stat, uptime = Path(f"smoke-results/background-cpu-{label}.txt").read_text().splitlines()
+    fields = stat.rsplit(") ", 1)[1].split()  # starts at proc field 3
+    return fields[19], int(fields[11]) + int(fields[12]), float(uptime.split()[0])
+
+start_id, start_ticks, start_time = cpu_sample("start")
+end_id, end_ticks, end_time = cpu_sample("end")
+assert start_id == end_id and end_ticks >= start_ticks and end_time > start_time
+cpu = 100 * (end_ticks - start_ticks) / int(sys.argv[1]) / (end_time - start_time)
+print(f"BACKGROUND_CPU pct_one_core={cpu:.2f} seconds={end_time-start_time:.2f}")
+PY
+    adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+  fi
   if [ "$variant" = gms ] && [ -d apk-tests ]; then
     adb install apk-tests/*.apk
     # Exercise real video decoders and the production Son/Video controls using
