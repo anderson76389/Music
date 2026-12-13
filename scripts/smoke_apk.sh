@@ -45,9 +45,28 @@ for variant in foss gms; do
     # Compare warm foreground samples from the same process, then record idle CPU.
     pid=$(adb shell pidof -s "$package" | tr -d '\r')
     test -n "$pid"
+    # Wait for the actual transition instead of racing HOME with a blocking start -W.
+    wait_for_screen() {
+      local screen=$1 snapshot="smoke-results/transition-$1.txt"
+      for attempt in {1..30}; do
+        adb shell dumpsys activity activities > "$snapshot"
+        if [ "$screen" = home ]; then
+          if grep -E '(mResumedActivity|topResumedActivity):.*ActivityRecord' "$snapshot" | grep -Fv "$package/" >/dev/null; then return 0; fi
+        elif python3 scripts/check_resumed_activity.py "$package" "$snapshot" 2>/dev/null; then
+          return 0
+        fi
+        sleep 0.5
+      done
+      adb logcat -d > smoke-results/transition-logcat.txt
+      echo "::error::Timed out waiting for $screen"
+      return 1
+    }
     for cycle in $(seq 1 12); do
+      echo "Transition cycle=$cycle"
       adb shell input keyevent KEYCODE_HOME
-      adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+      wait_for_screen home
+      adb shell am start -n "$package/fr.makoff.music.MainActivity"
+      wait_for_screen app
       case "$cycle" in
         3|6|9|12)
           sleep 2
@@ -61,6 +80,7 @@ for variant in foss gms; do
       esac
     done
     adb shell input keyevent KEYCODE_HOME
+    wait_for_screen home
     sleep 5
     # dumpsys cpuinfo can repeat a cached system-wide sample from before launch.
     # Measure user + kernel ticks via the emulator shell (including signed builds) over device uptime.
@@ -85,7 +105,8 @@ assert start_id == end_id and end_ticks >= start_ticks and end_time > start_time
 cpu = 100 * (end_ticks - start_ticks) / int(sys.argv[1]) / (end_time - start_time)
 print(f"BACKGROUND_CPU pct_one_core={cpu:.2f} seconds={end_time-start_time:.2f}")
 PY
-    adb shell am start -W -n "$package/fr.makoff.music.MainActivity" >/dev/null
+    adb shell am start -n "$package/fr.makoff.music.MainActivity"
+    wait_for_screen app
   fi
   if [ "$variant" = gms ] && [ -d apk-tests ]; then
     adb install apk-tests/*.apk
