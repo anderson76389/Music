@@ -255,6 +255,12 @@ class OfflinePlayerInstrumentedTest {
                 active.database.insert(RelatedSongMap(songId = track.id, relatedSongId = tracks[(i + 1) % tracks.size].id))
             }
             println("PLAYER_STAGE: fixtures and local metadata ready")
+            val parentJob = checkNotNull(scope.coroutineContext[kotlinx.coroutines.Job])
+            repeat(5) {
+                main { PlayerConnection(context, binder, active.database, scope).dispose() }
+                await("Disposed connection still collecting player state") { parentJob.children.none() }
+                check(parentJob.isActive)
+            }
             val controller = main { PlayerConnection(context, binder, active.database, scope) }
             connection = controller
             for (index in listOf(2)) {

@@ -134,6 +134,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -778,8 +780,10 @@ fun BottomSheetPlayer(
     // One authoritative clock: the audio service. Poll also while paused or
     // buffering so an external seek is reflected without another play/pause.
     // Never copy the outgoing stream's duration while the new track resolves.
-    LaunchedEffect(activeTimelineId, playbackState, isPlaying, isCasting) {
-        if (!isCasting) {
+    val timelineLifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(activeTimelineId, playbackState, isPlaying, isCasting, playerConnection, timelineLifecycle) {
+        if (isCasting) return@LaunchedEffect
+        timelineLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 val audioPlayer = playerConnection.player
                 val playerId = audioPlayer.currentMediaItem?.mediaId
