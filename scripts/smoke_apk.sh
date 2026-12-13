@@ -63,10 +63,10 @@ for variant in foss gms; do
     adb shell input keyevent KEYCODE_HOME
     sleep 5
     # dumpsys cpuinfo can repeat a cached system-wide sample from before launch.
-    # Measure user + kernel ticks for this debuggable process over device uptime.
+    # Measure user + kernel ticks via the emulator shell (including signed builds) over device uptime.
     for sample in start end; do
       if [ "$sample" = end ]; then sleep 15; fi
-      adb shell run-as "$package" cat "/proc/$pid/stat" > "smoke-results/background-cpu-$sample.txt"
+      adb shell cat "/proc/$pid/stat" > "smoke-results/background-cpu-$sample.txt"
       adb shell cat /proc/uptime >> "smoke-results/background-cpu-$sample.txt"
     done
     ticks_per_second=$(adb shell getconf CLK_TCK | tr -d '\r')

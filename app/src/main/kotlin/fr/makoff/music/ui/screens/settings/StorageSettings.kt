@@ -13,7 +13,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -108,8 +111,17 @@ fun StorageSettings(
     val imageDiskCache = imageLoader.diskCache
     val playerCache = downloads.playerCache
     val downloadCache = downloads.downloadCache
-    val downloadStates by downloads.downloads.collectAsState()
-    val downloadedCount = downloadStates.values.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
+    val downloadStates by downloads.downloads.collectAsStateWithLifecycle()
+    val (downloadedCount, exportedBytes) = remember(downloadStates) {
+        var count = 0
+        var bytes = 0L
+        for (download in downloadStates.values) {
+            if (download.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) continue
+            count++
+            if (download.request.uri.scheme == "content") bytes += download.contentLength.coerceAtLeast(0L)
+        }
+        count to bytes
+    }
     val coroutineScope = rememberCoroutineScope()
     val songCacheString = stringResource(R.string.song_cache).lowercase()
     val imageCacheString = stringResource(R.string.image_cache).lowercase()
@@ -144,7 +156,7 @@ fun StorageSettings(
     var playerCacheSize by remember {
         androidx.compose.runtime.mutableLongStateOf(tryOrNull { playerCache.cacheSpace } ?: 0)
     }
-    var downloadCacheSize by remember {
+    var cachedDownloadBytes by remember {
         mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
     }
     val imageCacheProgress by animateFloatAsState(
@@ -171,24 +183,16 @@ fun StorageSettings(
         }
     }
 
-    LaunchedEffect(imageDiskCache) {
-        while (isActive) {
-            delay(500)
-            imageCacheSize = imageDiskCache?.size ?: 0L
-        }
-    }
-    LaunchedEffect(playerCache) {
-        while (isActive) {
-            delay(500)
-            playerCacheSize = tryOrNull { playerCache.cacheSpace } ?: 0
-        }
-    }
-    LaunchedEffect(downloadCache) {
-        while (isActive) {
-            delay(500)
-            downloadCacheSize = (tryOrNull { downloadCache.cacheSpace } ?: 0) + downloads.downloads.value.values
-                .filter { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED && it.request.uri.scheme == "content" }
-                .sumOf { it.contentLength.coerceAtLeast(0L) }
+    val downloadCacheSize = cachedDownloadBytes + exportedBytes
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(imageDiskCache, playerCache, downloadCache, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                imageCacheSize = imageDiskCache?.size ?: 0L
+                playerCacheSize = tryOrNull { playerCache.cacheSpace } ?: 0L
+                cachedDownloadBytes = tryOrNull { downloadCache.cacheSpace } ?: 0L
+                delay(2_000L)
+            }
         }
     }
 

@@ -279,6 +279,7 @@ class MainActivity : FragmentActivity() {
                 service: IBinder?,
             ) {
                 if (service is MusicBinder) {
+                    playerConnection?.dispose()
                     playerConnection = PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                     playerConnectionSnapshot = playerConnection
                 }
@@ -286,8 +287,8 @@ class MainActivity : FragmentActivity() {
 
             override fun onServiceDisconnected(name: ComponentName?) {
                 playerConnection?.dispose()
-                // DO NOT null out playerConnection here - keep it for when service reconnects
-                // DO NOT update playerConnectionSnapshot - this is the key to preventing recomposition
+                playerConnection = null
+                playerConnectionSnapshot = null
             }
         }
 

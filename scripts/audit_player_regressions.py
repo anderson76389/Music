@@ -147,7 +147,8 @@ assert "playerDurationMs != C.TIME_UNSET" not in timeline or "it != C.TIME_UNSET
 assert "playerPositionMs.coerceAtLeast(0L)" in timeline
 assert "metadataDurationSeconds" in timeline and ".times(1_000L)" in timeline
 assert "remember(playerConnection, activeTimelineId)" in player
-assert "LaunchedEffect(activeTimelineId, playbackState, isPlaying, isCasting)" in player
+assert "LaunchedEffect(activeTimelineId, playbackState, isPlaying, isCasting, playerConnection, timelineLifecycle)" in player
+assert "timelineLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED)" in player
 assert "PlayerTimelinePolicy.durationMs(" in player
 assert "PlayerTimelinePolicy.positionMs(" in player
 assert "PlayerTimelinePolicy.seekPosition(it, seekableDuration)" in player
