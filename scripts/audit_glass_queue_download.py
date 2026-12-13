@@ -9,6 +9,10 @@ player = (src / "ui/player/Player.kt").read_text()
 queue = (src / "ui/player/Queue.kt").read_text()
 colors = (src / "ui/theme/PlayerColorExtractor.kt").read_text()
 downloader = (src / "downloads/FolderAudioDownload.kt").read_text()
+history = (src / "downloads/FolderAudioUi.kt").read_text().split("fun FolderAudioHistory()", 1)[1].split("@Composable", 1)[0]
+assert "getWorkInfosByTagFlow(FolderAudioDownloads.TAG)" in history
+assert "collectAsStateWithLifecycle(initialValue = emptyList())" in history
+assert "getWorkInfosByTag(" not in history and "delay(" not in history
 selector = (src / "downloads/DownloadAudioFormat.kt").read_text()
 metadata = (src / "downloads/AudioFileMetadata.kt").read_text()
 playback = (src / "downloads/PlaybackAudioEngine.kt").read_text()
