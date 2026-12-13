@@ -51,7 +51,7 @@ for variant in foss gms; do
       for attempt in {1..30}; do
         adb shell dumpsys activity activities > "$snapshot"
         if [ "$screen" = home ]; then
-          if grep -E '(mResumedActivity|topResumedActivity):.*ActivityRecord' "$snapshot" | grep -Fv "$package/" >/dev/null; then return 0; fi
+          if grep -E '(mResumedActivity|topResumedActivity)[:=].*ActivityRecord' "$snapshot" | grep -Fv "$package/" >/dev/null; then return 0; fi
         elif python3 scripts/check_resumed_activity.py "$package" "$snapshot" 2>/dev/null; then
           return 0
         fi
