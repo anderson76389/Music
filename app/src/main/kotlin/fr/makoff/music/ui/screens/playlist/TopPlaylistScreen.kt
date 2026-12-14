@@ -93,6 +93,7 @@ import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.component.LocalMenuState
 import fr.makoff.music.ui.component.SongListItem
 import fr.makoff.music.ui.component.SortHeader
+import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.menu.TopPlaylistMenu
@@ -268,7 +269,6 @@ fun TopPlaylistScreen(
                                 likeLength = likeLength,
                                 downloadState = downloadState,
                                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                menuState = menuState,
                                 modifier = Modifier.animateItem()
                             )
                         }
@@ -529,7 +529,6 @@ private fun TopPlaylistHeader(
     likeLength: Int,
     downloadState: Int,
     onShowRemoveDownloadDialog: () -> Unit,
-    menuState: fr.makoff.music.ui.component.MenuState,
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -663,54 +662,35 @@ private fun TopPlaylistHeader(
                 Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
             }
 
-            // Menu Button - Smaller secondary button
-            androidx.compose.material3.Surface(
-                onClick = {
-                    menuState.showCollectionActions {
-                        TopPlaylistMenu(
-                            downloadState = downloadState,
-                            onQueue = {
-                                playerConnection.addToQueue(
-                                    songs.map { it.toMediaItem() }
-                                )
-                            },
-                            onDownload = { unifiedDownload.onClick?.invoke() },
-                            onManage = {
-                                when (downloadState) {
-                                    Download.STATE_COMPLETED -> onShowRemoveDownloadDialog()
-                                    Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                                        songs.forEach { song ->
-                                            val state = downloadUtil.downloads.value[song.id]?.state
-                                            if (state != Download.STATE_QUEUED && state != Download.STATE_DOWNLOADING) return@forEach
-                                            DownloadService.sendRemoveDownload(
-                                                context,
-                                                ExoDownloadService::class.java,
-                                                song.id,
-                                                false,
-                                            )
-                                        }
-                                    }
-                                    else -> Unit
-                                }
-                            },
-                            onDismiss = { menuState.dismiss() }
+            PlaylistOverflowButton { dismiss ->
+                TopPlaylistMenu(
+                    downloadState = downloadState,
+                    onQueue = {
+                        playerConnection.addToQueue(
+                            songs.map { it.toMediaItem() }
                         )
-                    }
-                },
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = stringResource(R.string.more_options),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                    },
+                    onDownload = { unifiedDownload.onClick?.invoke() },
+                    onManage = {
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> onShowRemoveDownloadDialog()
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                songs.forEach { song ->
+                                    val state = downloadUtil.downloads.value[song.id]?.state
+                                    if (state != Download.STATE_QUEUED && state != Download.STATE_DOWNLOADING) return@forEach
+                                    DownloadService.sendRemoveDownload(
+                                        context,
+                                        ExoDownloadService::class.java,
+                                        song.id,
+                                        false,
+                                    )
+                                }
+                            }
+                            else -> Unit
+                        }
+                    },
+                    onDismiss = dismiss
+                )
             }
         }
     }

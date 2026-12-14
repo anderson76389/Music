@@ -89,6 +89,7 @@ import fr.makoff.music.ui.component.LocalMenuState
 import fr.makoff.music.ui.component.SongListItem
 import fr.makoff.music.ui.component.SortHeader
 import fr.makoff.music.ui.menu.CachePlaylistMenu
+import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.utils.backToMain
@@ -217,7 +218,6 @@ fun CachePlaylistScreen(
                         CachePlaylistHeader(
                             songs = filteredSongs,
                             context = context,
-                            menuState = menuState,
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -470,7 +470,6 @@ fun CachePlaylistScreen(
 private fun CachePlaylistHeader(
     songs: List<Song>,
     context: android.content.Context,
-    menuState: fr.makoff.music.ui.component.MenuState,
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -596,38 +595,19 @@ private fun CachePlaylistHeader(
                 Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
             }
 
-            // Menu Button - Smaller secondary button
-            Surface(
-                onClick = {
-                    menuState.showCollectionActions {
-                        CachePlaylistMenu(
-                            onQueue = {
-                                playerConnection.addToQueue(
-                                    songs.map { it.toMediaItem() }
-                                )
-                            },
-                            onDownload = {
-                                // Download all cached songs
-                                unifiedDownload.onClick?.invoke()
-                            },
-                            onDismiss = { menuState.dismiss() }
+            PlaylistOverflowButton { dismiss ->
+                CachePlaylistMenu(
+                    onQueue = {
+                        playerConnection.addToQueue(
+                            songs.map { it.toMediaItem() }
                         )
-                    }
-                },
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = stringResource(R.string.more_options),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                    },
+                    onDownload = {
+                        // Download all cached songs
+                        unifiedDownload.onClick?.invoke()
+                    },
+                    onDismiss = dismiss
+                )
             }
         }
     }

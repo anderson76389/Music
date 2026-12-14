@@ -45,6 +45,26 @@ import fr.makoff.music.utils.getExportFileUri
 import fr.makoff.music.utils.saveToPublicDocuments
 import kotlinx.coroutines.launch
 
+@Composable
+internal fun PlaylistOverflowButton(content: @Composable (dismiss: () -> Unit) -> Unit) {
+    val (open, setOpen) = remember { mutableStateOf(false) }
+    val actionScope = rememberCoroutineScope()
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = { setOpen(true) },
+        modifier = Modifier.size(48.dp),
+    ) {
+        Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options))
+    }
+    if (open) {
+        val dismiss = { setOpen(false) }
+        DefaultDialog(onDismiss = dismiss) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalMediaMenuActionScope provides actionScope) {
+                content(dismiss)
+            }
+        }
+    }
+}
+
 private fun playlistDownloadItem(onDownload: () -> Unit, onDismiss: () -> Unit) =
     Material3MenuItemData(
         title = { Text(stringResource(R.string.action_download)) },
