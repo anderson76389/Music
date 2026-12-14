@@ -857,7 +857,7 @@ private fun AutoPlaylistHeader(
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
     val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Playlists", name, id) { songs.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Playlists", name, id, downloadInLiked = id == "liked") { songs.map { it.toMediaMetadata() } }
 
 
     Column(
@@ -925,8 +925,8 @@ private fun AutoPlaylistHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Shuffle Button - Smaller secondary button
@@ -982,6 +982,13 @@ private fun AutoPlaylistHeader(
                 }
             }
 
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
@@ -993,14 +1000,17 @@ private fun AutoPlaylistHeader(
                                     songs.map { it.toMediaItem() },
                                 )
                             },
-                            onDownload = {
+                            onDownload = { unifiedDownload.onClick?.invoke() },
+                            onManage = {
                                 when (downloadState) {
                                     Download.STATE_COMPLETED -> {
                                         onShowRemoveDownloadDialog()
                                     }
 
-                                    Download.STATE_DOWNLOADING -> {
+                                    Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
                                         songs.forEach { song ->
+                                            val state = downloadUtil.downloads.value[song.id]?.state
+                                            if (state != Download.STATE_QUEUED && state != Download.STATE_DOWNLOADING) return@forEach
                                             DownloadService.sendRemoveDownload(
                                                 context,
                                                 ExoDownloadService::class.java,
@@ -1010,9 +1020,7 @@ private fun AutoPlaylistHeader(
                                         }
                                     }
 
-                                    else -> {
-                                        unifiedDownload.onClick?.invoke()
-                                    }
+                                    else -> Unit
                                 }
                             },
                             onDismiss = { menuState.dismiss() },
@@ -1031,7 +1039,7 @@ private fun AutoPlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                         modifier = Modifier.size(24.dp),
                     )
                 }

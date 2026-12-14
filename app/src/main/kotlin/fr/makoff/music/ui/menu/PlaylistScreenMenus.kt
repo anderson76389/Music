@@ -45,6 +45,31 @@ import fr.makoff.music.utils.getExportFileUri
 import fr.makoff.music.utils.saveToPublicDocuments
 import kotlinx.coroutines.launch
 
+private fun playlistDownloadItem(onDownload: () -> Unit, onDismiss: () -> Unit) =
+    Material3MenuItemData(
+        title = { Text(stringResource(R.string.action_download)) },
+        description = { Text(stringResource(R.string.download_playlist_desc)) },
+        icon = { Icon(painterResource(R.drawable.download), null) },
+        onClick = { onDismiss(); onDownload() },
+    )
+
+private fun playlistDownloadManagement(state: Int, onManage: () -> Unit, onDismiss: () -> Unit): Material3MenuItemData? =
+    when (state) {
+        Download.STATE_COMPLETED -> Material3MenuItemData(
+            title = { Text(stringResource(R.string.remove_download)) },
+            description = { Text(stringResource(R.string.remove_download_playlist_desc)) },
+            icon = { Icon(painterResource(R.drawable.offline), null) },
+            onClick = { onDismiss(); onManage() },
+        )
+        Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> Material3MenuItemData(
+            title = { Text(stringResource(R.string.folder_audio_cancel)) },
+            description = { Text(stringResource(R.string.download_in_progress_desc)) },
+            icon = { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) },
+            onClick = { onDismiss(); onManage() },
+        )
+        else -> null
+    }
+
 /**
  * Menu for Local Playlist Screen
  */
@@ -54,6 +79,7 @@ fun LocalPlaylistMenu(
     songs: List<PlaylistSong>,
     context: Context,
     downloadState: Int,
+    onManage: () -> Unit,
     onEdit: () -> Unit,
     onSync: () -> Unit,
     onDelete: () -> Unit,
@@ -70,65 +96,13 @@ fun LocalPlaylistMenu(
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
 
-    val downloadMenuItem =
-        when (downloadState) {
-            Download.STATE_COMPLETED -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.remove_download)) },
-                    description = { Text(stringResource(R.string.remove_download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.offline),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.downloading)) },
-                    description = { Text(stringResource(R.string.download_in_progress_desc)) },
-                    icon = {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            else -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.action_download)) },
-                    description = { Text(stringResource(R.string.download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-        }
 
     val isYouTubePlaylist = playlist.playlist.browseId != null
 
     val menuItems =
         buildList {
-            add(downloadMenuItem)
+            add(playlistDownloadItem(onDownload, onDismiss))
+            playlistDownloadManagement(downloadState, onManage, onDismiss)?.let { add(it) }
             add(pinItem)
             if (songs.isNotEmpty()) {
                 add(Material3MenuItemData(
@@ -330,6 +304,7 @@ fun LocalPlaylistMenu(
 @Composable
 fun AutoPlaylistMenu(
     downloadState: Int,
+    onManage: () -> Unit,
     onQueue: () -> Unit,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
@@ -342,63 +317,12 @@ fun AutoPlaylistMenu(
 
     val (showExportDialog, setShowExportDialog) = remember { mutableStateOf(false) }
 
-    val downloadMenuItem =
-        when (downloadState) {
-            Download.STATE_COMPLETED -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.remove_download)) },
-                    description = { Text(stringResource(R.string.remove_download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.offline),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.downloading)) },
-                    description = { Text(stringResource(R.string.download_in_progress_desc)) },
-                    icon = {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            else -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.action_download)) },
-                    description = { Text(stringResource(R.string.download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-        }
 
     ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
+                playlistDownloadItem(onDownload, onDismiss),
+                playlistDownloadManagement(downloadState, onManage, onDismiss),
                 run {
                     Material3MenuItemData(
                         title = { Text(stringResource(R.string.add_to_queue)) },
@@ -429,7 +353,6 @@ fun AutoPlaylistMenu(
                 } else {
                     null
                 },
-                downloadMenuItem,
             ),
     )
 
@@ -513,68 +436,18 @@ fun AutoPlaylistMenu(
 @Composable
 fun TopPlaylistMenu(
     downloadState: Int,
+    onManage: () -> Unit,
     onQueue: () -> Unit,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
 
-    val downloadMenuItem =
-        when (downloadState) {
-            Download.STATE_COMPLETED -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.remove_download)) },
-                    description = { Text(stringResource(R.string.remove_download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.offline),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.downloading)) },
-                    description = { Text(stringResource(R.string.download_in_progress_desc)) },
-                    icon = {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            else -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.action_download)) },
-                    description = { Text(stringResource(R.string.download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-        }
 
     ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
+                playlistDownloadItem(onDownload, onDismiss),
+                playlistDownloadManagement(downloadState, onManage, onDismiss),
                 run {
                     Material3MenuItemData(
                         title = { Text(stringResource(R.string.add_to_queue)) },
@@ -591,7 +464,6 @@ fun TopPlaylistMenu(
                         },
                     )
                 },
-                downloadMenuItem,
             ),
     )
 }
@@ -672,69 +544,16 @@ fun ExportDialog(
  */
 @Composable
 fun CachePlaylistMenu(
-    downloadState: Int,
     onQueue: () -> Unit,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
 
-    val downloadMenuItem =
-        when (downloadState) {
-            Download.STATE_COMPLETED -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.remove_download)) },
-                    description = { Text(stringResource(R.string.remove_download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.offline),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.downloading)) },
-                    description = { Text(stringResource(R.string.download_in_progress_desc)) },
-                    icon = {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-
-            else -> {
-                Material3MenuItemData(
-                    title = { Text(stringResource(R.string.action_download)) },
-                    description = { Text(stringResource(R.string.download_playlist_desc)) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        onDownload()
-                        onDismiss()
-                    },
-                )
-            }
-        }
 
     ScrollableMediaMenuGroup(
         items =
             listOfNotNull(
+                playlistDownloadItem(onDownload, onDismiss),
                 run {
                     Material3MenuItemData(
                         title = { Text(stringResource(R.string.add_to_queue)) },
@@ -751,7 +570,6 @@ fun CachePlaylistMenu(
                         },
                     )
                 },
-                downloadMenuItem,
             ),
     )
 }

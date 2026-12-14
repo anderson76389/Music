@@ -5,6 +5,20 @@ import org.junit.Test
 import fr.makoff.music.models.toMediaMetadata
 
 class FolderAudioNameTest {
+    @Test fun batchKeepsOrderAndContinuesPastInvalidOrFailedTracks() = kotlinx.coroutines.runBlocking {
+        val tracks = listOf("abcdefghij1", "invalid", "abcdefghij2", "abcdefghij3").map {
+            fr.makoff.music.models.MediaMetadata(it, "Track", emptyList(), 1)
+        }
+        val positions = mutableListOf<Int>()
+        val counts = enqueueCollectionTracks(tracks) { index, _ ->
+            if (index == 2) error("queue unavailable")
+            positions.add(index)
+        }
+        assertEquals(2 to 2, counts)
+        assertEquals(listOf(0, 3), positions)
+        assertEquals(0 to 0, enqueueCollectionTracks(emptyList()) { _, _ -> fail() })
+    }
+
     @Test fun albumYearSurvivesPlayerAndDownloadMetadataConversions() {
         val song = fr.makoff.music.innertube.models.SongItem("BaW_jenozKc", "Title", emptyList(),
             album = fr.makoff.music.innertube.models.Album("Album", "album-id", 2023), thumbnail = "")

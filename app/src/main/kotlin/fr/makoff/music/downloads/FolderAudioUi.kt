@@ -195,25 +195,32 @@ fun FolderAudioHistory() {
 /** The exported document is also registered as the app's offline audio source. */
 @Composable
 fun rememberFolderCollectionItem(kind: String, title: String, id: String,
-    downloadInLiked: Boolean = false, load: suspend () -> List<MediaMetadata>): Material3MenuItemData {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    downloadInLiked: Boolean = false, fromPlayerCache: Boolean = false, load: suspend () -> List<MediaMetadata>): Material3MenuItemData {
+    val context = LocalContext.current.applicationContext
+    val scope = (context as fr.makoff.music.App).applicationScope
     var loading by remember { mutableStateOf(false) }
     fun enqueue(uri: Uri, format: DownloadAudioFormat) {
         if (loading) return
         loading = true
-        scope.launch {
+        // A confirmed batch must survive dismissal of the menu or recycling of the lazy header.
+        scope.launch(Dispatchers.Main.immediate) {
             try {
-                val tracks = withContext(Dispatchers.IO) { load() }
-                check(tracks.isNotEmpty())
-                require(tracks.all { it.id.matches(Regex("[A-Za-z0-9_-]{11}")) })
-                val folders = if (downloadInLiked) listOf(AutoLikedDownloads.FOLDER)
-                    else if (kind == "Sélections" && tracks.size == 1) emptyList()
-                    else collectionAudioFolders(kind, title, id)
-                withContext(Dispatchers.IO) {
-                    tracks.forEachIndexed { index, media -> FolderAudioDownloads.enqueue(context, media, uri, folders, index + 1, requestedFormat = format) }
+                val (queued, skipped) = withContext(Dispatchers.IO) {
+                    val tracks = load().toList()
+                    val folders = if (downloadInLiked) listOf(AutoLikedDownloads.FOLDER)
+                        else if (kind == "Sélections" && tracks.size == 1) emptyList()
+                        else collectionAudioFolders(kind, title, id)
+                    enqueueCollectionTracks(tracks) { index, media ->
+                        FolderAudioDownloads.enqueue(context, media, uri, folders, index + 1,
+                            requestedFormat = format, fromPlayerCache = fromPlayerCache)
+                    }
                 }
-                Toast.makeText(context, context.getString(R.string.folder_collection_queued, tracks.size), Toast.LENGTH_LONG).show()
+                val message = when {
+                    queued == 0 -> context.getString(R.string.folder_collection_empty)
+                    skipped > 0 -> context.getString(R.string.folder_collection_partial, queued, skipped)
+                    else -> context.getString(R.string.folder_collection_queued, queued)
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

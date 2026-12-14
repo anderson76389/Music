@@ -4,6 +4,8 @@
  */
 
 package fr.makoff.music.ui.screens.playlist
+import fr.makoff.music.innertube.YouTube
+import fr.makoff.music.innertube.utils.completed
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -495,6 +497,10 @@ private fun OnlinePlaylistHeader(
     val playerConnection = LocalPlayerConnection.current ?: return
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
+    val unifiedDownload = fr.makoff.music.downloads.rememberFolderCollectionItem("Playlists", playlist.title, playlist.id) {
+        if (continuation == null && songs.isNotEmpty()) songs.map { it.toMediaMetadata() }
+        else YouTube.playlist(playlist.id).completed().getOrThrow().songs.map { it.toMediaMetadata() }
+    }
     val syncUtils = LocalSyncUtils.current
 
     Column(
@@ -615,8 +621,8 @@ private fun OnlinePlaylistHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Like Button - Smaller secondary button
@@ -715,6 +721,13 @@ private fun OnlinePlaylistHeader(
                 }
             }
 
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
@@ -722,6 +735,7 @@ private fun OnlinePlaylistHeader(
                         YouTubePlaylistMenu(
                             playlist = playlist,
                             songs = songs,
+                            headerDownload = unifiedDownload,
                             coroutineScope = coroutineScope,
                             canSelect = songs.isNotEmpty(),
                             selectAction = onSelect,

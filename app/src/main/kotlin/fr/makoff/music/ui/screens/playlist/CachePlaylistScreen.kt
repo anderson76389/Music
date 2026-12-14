@@ -70,11 +70,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import fr.makoff.music.LocalDownloadUtil
 import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
@@ -477,8 +474,7 @@ private fun CachePlaylistHeader(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Playlists", "Cache", "Cache") { songs.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Playlists", "Cache", "Cache", fromPlayerCache = true) { songs.map { it.toMediaMetadata() } }
 
 
     Column(
@@ -536,8 +532,8 @@ private fun CachePlaylistHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Shuffle Button - Smaller secondary button
@@ -593,12 +589,18 @@ private fun CachePlaylistHeader(
                 }
             }
 
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
                     menuState.showCollectionActions {
                         CachePlaylistMenu(
-                            downloadState = Download.STATE_STOPPED,
                             onQueue = {
                                 playerConnection.addToQueue(
                                     songs.map { it.toMediaItem() }
@@ -622,7 +624,7 @@ private fun CachePlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                         modifier = Modifier.size(24.dp)
                     )
                 }

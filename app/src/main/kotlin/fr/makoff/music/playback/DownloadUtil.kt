@@ -263,14 +263,27 @@ constructor(
         val uri = externalAudioUri(songId)
         val size = download.contentLength.takeIf { it > 0 }
             ?: androidx.media3.datasource.cache.ContentMetadata.getContentLength(downloadCache.getContentMetadata(songId))
-        if (uri == null && (size <= 0 || !downloadCache.isCached(songId, 0, size))) return null
+        return stageAudio(songId, directory, downloadCache, size, uri)
+    }
+
+    internal fun cachedAudioLength(songId: String): Long {
+        val size = androidx.media3.datasource.cache.ContentMetadata.getContentLength(playerCache.getContentMetadata(songId))
+            .takeIf { it > 0 } ?: database.getSongByIdBlocking(songId)?.format?.contentLength ?: return 0L
+        return if (size > 0 && playerCache.isCached(songId, 0, size)) size else 0L
+    }
+
+    internal fun stagePlayerAudio(songId: String, directory: java.io.File): java.io.File? =
+        stageAudio(songId, directory, playerCache, cachedAudioLength(songId), null)
+
+    private fun stageAudio(songId: String, directory: java.io.File, cache: Cache, size: Long, uri: android.net.Uri?): java.io.File? {
+        if (uri == null && (size <= 0 || !cache.isCached(songId, 0, size))) return null
         directory.mkdirs()
         val staging = java.io.File(directory, "existing.audio")
         try {
             if (uri != null) {
                 requireNotNull(context.contentResolver.openInputStream(uri)).use { input -> staging.outputStream().use { input.copyTo(it) } }
             } else {
-                val source = CacheDataSource.Factory().setCache(downloadCache).setUpstreamDataSourceFactory(null).createDataSource()
+                val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null).createDataSource()
                 val spec = androidx.media3.datasource.DataSpec.Builder().setUri(songId).setKey(songId).setLength(size).build()
                 androidx.media3.datasource.DataSourceInputStream(source, spec).use { input -> staging.outputStream().use { input.copyTo(it) } }
             }

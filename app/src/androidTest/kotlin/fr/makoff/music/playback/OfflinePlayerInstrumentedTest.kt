@@ -152,6 +152,19 @@ class OfflinePlayerInstrumentedTest {
             service = active
             await("Production player not ready") { active.isPlayerReady.value }
             val audio = audioFixture()
+            val cacheId = "cacheTst123"
+            val staging = java.io.File(context.cacheDir, "cache-export-test")
+            try {
+                cacheAudio(active.playerCache, cacheId, audio)
+                val file = requireNotNull(active.downloadUtil.stagePlayerAudio(cacheId, staging))
+                assertEquals("m4a", file.extension)
+                assertTrue("Cached export keeps original bytes", audio.contentEquals(file.readBytes()))
+                active.playerCache.removeResource(cacheId)
+                assertTrue(active.downloadUtil.stagePlayerAudio(cacheId, staging) == null)
+            } finally {
+                active.playerCache.removeResource(cacheId)
+                staging.deleteRecursively()
+            }
             println("PLAYER_STAGE: caching AAC/M4A fixtures")
             val opus = android.util.Base64.decode(
                 instrumentation.context.assets.open("audio/player-opus.webm.base64").use { it.readBytes() }, android.util.Base64.DEFAULT)

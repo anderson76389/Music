@@ -838,6 +838,8 @@
     <string name="makoff_retry">Réessayer</string>
     <string name="folder_collection_action">Télécharger la collection dans un dossier</string>
     <string name="folder_collection_description">Fichiers avec pochettes (%1$s).</string>
+    <string name="folder_collection_empty">Aucun titre n’a pu être ajouté. Vérifie la liste et le dossier de téléchargement.</string>
+    <string name="folder_collection_partial">%1$d titres ajoutés, %2$d ignorés</string>
     <string name="folder_collection_queued">%1$d pistes ajoutées à la file d’export</string>
     <string name="folder_audio_internal_busy">Un téléchargement interne est encore en cours. Attendez sa fin, puis relancez l’export pour réutiliser le fichier.</string>
     <string name="download_quality_settings">Téléchargements</string>

@@ -39,26 +39,49 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+internal suspend fun enqueueCollectionTracks(
+    tracks: List<MediaMetadata>,
+    enqueue: (Int, MediaMetadata) -> Unit,
+): Pair<Int, Int> {
+    var queued = 0
+    tracks.forEachIndexed { index, media ->
+        currentCoroutineContext().ensureActive()
+        if (!FolderAudioDownloads.videoId.matches(media.id)) return@forEachIndexed
+        try {
+            enqueue(index, media)
+            queued++
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // One invalid document or oversized metadata entry must not abort the remaining tracks.
+        }
+    }
+    return queued to (tracks.size - queued)
+}
+
 object FolderAudioDownloads {
     const val TAG = "folder-audio"
     const val TITLE_TAG = "audio-title:"
     const val SONG_TAG = "audio-song:"
     internal fun downloadUtil(context: Context) = dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext,
         FolderDownloadDependencies::class.java).downloadUtil()
-    private val videoId = Regex("[A-Za-z0-9_-]{11}")
+    internal val videoId = Regex("[A-Za-z0-9_-]{11}")
 
     fun enqueue(context: Context, media: MediaMetadata, tree: Uri, folders: List<String> = emptyList(), track: Int = 0,
-        requestedFormat: DownloadAudioFormat? = null) {
+        requestedFormat: DownloadAudioFormat? = null, fromPlayerCache: Boolean = false) {
         require(videoId.matches(media.id)) { "Invalid YouTube video identifier" }
         val downloads = downloadUtil(context)
         val liked = downloads.database.getSongByIdBlocking(media.id)?.song?.liked == true
         val destination = audioDestinationFolders(folders, liked)
         val position = if (destination == listOf(AutoLikedDownloads.FOLDER) || destination == listOf("Audio")) 0 else track
         val format = requestedFormat ?: context.selectedDownloadFormat()
-        downloads.download(media, requestedFormat = format)
+        val cached = fromPlayerCache && downloads.downloadManager.downloadIndex.getDownload(media.id) == null &&
+            downloads.cachedAudioLength(media.id) > 0L
+        if (!cached) downloads.download(media, requestedFormat = format)
         val request = OneTimeWorkRequestBuilder<FolderAudioWorker>()
             .setInputData(workDataOf(
                 "videoId" to media.id,
+                "fromPlayerCache" to cached,
                 "format" to format.name,
                 "title" to media.title.take(200),
                 "artist" to media.artists.joinToString { it.name }.take(200),
@@ -74,7 +97,7 @@ object FolderAudioDownloads {
                 "folders" to destination.toTypedArray(),
                 "track" to position,
             ))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (downloadUtil(context).downloads.value[media.id]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) NetworkType.NOT_REQUIRED else NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (cached || downloads.downloads.value[media.id]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) NetworkType.NOT_REQUIRED else NetworkType.CONNECTED).build())
             .addTag(TAG)
             .addTag(SONG_TAG + media.id)
             .addTag("audio-created:${System.currentTimeMillis()}")
@@ -376,15 +399,30 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
             return slots.withPermit {
                 setProgress(workDataOf("percent" to 0))
                 setForeground(notification(title, 0))
-                awaitOfflineAudio({ downloads.downloadManager.downloadIndex.getDownload(videoId) })
                 val format = DownloadAudioFormat.parse(inputData.getString("format"))
-                val staged = downloads.stageExistingAudio(videoId, directory)
-                    ?: throw IOException("Completed offline audio is unavailable")
-                val raw = YtDlpAudioEngine.reuse(applicationContext, staged, format, directory, id.toString())
-                    ?: PlaybackAudioEngine.download(applicationContext, videoId, directory, id.toString(),
-                        applicationContext.dataStore.get(fr.makoff.music.constants.InnerTubeCookieKey, ""),
-                        format = format, isExplicit = media.explicit,
-                        progress = { })
+                val fromCache = inputData.getBoolean("fromPlayerCache", false)
+                val cachedAudio = if (fromCache) {
+                    try {
+                        val cached = downloads.stagePlayerAudio(videoId, directory)
+                        YtDlpAudioEngine.reuse(applicationContext, cached, format, directory, id.toString())
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+                val raw = cachedAudio ?: run {
+                    // A partial, evicted or incompatible stream still needs the requested original format.
+                    if (fromCache) downloads.download(media, requestedFormat = format)
+                    awaitOfflineAudio({ downloads.downloadManager.downloadIndex.getDownload(videoId) })
+                    val staged = downloads.stageExistingAudio(videoId, directory)
+                        ?: throw IOException("Completed offline audio is unavailable")
+                    YtDlpAudioEngine.reuse(applicationContext, staged, format, directory, id.toString())
+                        ?: PlaybackAudioEngine.download(applicationContext, videoId, directory, id.toString(),
+                            applicationContext.dataStore.get(fr.makoff.music.constants.InnerTubeCookieKey, ""),
+                            format = format, isExplicit = media.explicit,
+                            progress = { })
+                }
                 val albumId = media.album?.id
                 val year = media.album?.year ?: inputData.getInt("albumYear", 0).takeIf { it > 0 }
                     ?: albumId?.let { downloads.database.albumEntity(it)?.year }
@@ -400,7 +438,7 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                 val uri = saveAudioToTree(applicationContext, tree, source, name, inputData.getStringArray("folders")?.toList().orEmpty())
                 currentCoroutineContext().ensureActive()
                 // Removing a completed native download during export must not restore it.
-                if (downloads.downloadManager.downloadIndex.getDownload(videoId)?.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED)
+                if (cachedAudio == null && downloads.downloadManager.downloadIndex.getDownload(videoId)?.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED)
                     return@withPermit Result.failure(workDataOf("error" to "cancelled"))
                 downloads.registerExternalAudio(media, uri, source.length())
                 if (inputData.getStringArray("folders")?.toList() == listOf(AutoLikedDownloads.FOLDER)) {

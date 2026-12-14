@@ -637,6 +637,49 @@ class SettingsNavigationTest {
         }
     }
 
+    private fun verifyPlaylistDownloads() {
+        val direct = By.desc(label(R.string.action_download))
+        val chooser = By.text(label(R.string.download_choose_quality))
+        val overflow = By.desc(label(R.string.more_options))
+        val button = device.wait(Until.findObject(direct), 20000)
+        assertNotNull("Direct playlist download button", button)
+        button!!.click()
+        assertTrue("Direct download opens quality choices", device.wait(Until.hasObject(chooser), 8000))
+        device.pressBack()
+        assertTrue(device.wait(Until.gone(chooser), 5000))
+        device.waitForIdle(2000)
+        val menu = device.findObjects(overflow).minByOrNull { it.visibleBounds.centerY() }
+        assertNotNull("Playlist overflow", menu)
+        menu!!.click()
+        val action = device.wait(Until.findObject(By.text(label(R.string.action_download))), 8000)
+        assertNotNull("Download action in overflow", action)
+        action!!.click()
+        assertTrue("Closing overflow keeps the quality dialog open", device.wait(Until.hasObject(chooser), 8000))
+        device.pressBack()
+        assertTrue(device.wait(Until.gone(chooser), 5000))
+        device.waitForIdle(2000)
+    }
+
+    @Test(timeout = 90000) fun likedSongsHeaderOffersDownload() {
+        val song = SongEntity("likeTest123", "Liked menu test", liked = true, likedDate = java.time.LocalDateTime.now())
+        val db = fr.makoff.music.db.InternalDatabase.newInstance(context)
+        try {
+            db.insert(song)
+            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_OPEN_WIDGET_TARGET
+                putExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE, PlaylistWidgetReceiver.TARGET_TYPE_LIKED)
+                putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, "liked")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            })
+            verifyPlaylistDownloads()
+        } finally {
+            val activity = resumedMainActivity()
+            instrumentation.runOnMainSync { activity?.finish() }
+            db.delete(song)
+            db.close()
+        }
+    }
+
     @Test(timeout = 90000) fun playlistHeaderOffersActionsAndSelection() {
         val playlist = PlaylistEntity(name = "Playlist menu test", isLocal = true)
         val song = SongEntity(playlist.id, "Menu test track")
@@ -651,6 +694,7 @@ class SettingsNavigationTest {
                 putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, playlist.id)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             })
+            verifyPlaylistDownloads()
             assertNotNull(device.wait(Until.findObject(By.desc(label(R.string.more_options))), 20000))
             val more = device.findObjects(By.desc(label(R.string.more_options)))
                 .minByOrNull { it.visibleBounds.centerY() }
