@@ -1324,8 +1324,8 @@ fun LocalPlaylistHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Shuffle Button - Smaller secondary button
@@ -1381,6 +1381,13 @@ fun LocalPlaylistHeader(
                 }
             }
 
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
@@ -1406,14 +1413,17 @@ fun LocalPlaylistHeader(
                                 }
                             },
                             onDelete = onshowDeletePlaylistDialog,
-                            onDownload = {
+                            onDownload = { unifiedDownload.onClick?.invoke() },
+                            onManage = {
                                 when (downloadState) {
                                     Download.STATE_COMPLETED -> {
                                         onShowRemoveDownloadDialog()
                                     }
 
-                                    Download.STATE_DOWNLOADING -> {
+                                    Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
                                         songs.forEach { song ->
+                                            val state = downloadUtil.downloads.value[song.song.id]?.state
+                                            if (state != Download.STATE_QUEUED && state != Download.STATE_DOWNLOADING) return@forEach
                                             DownloadService.sendRemoveDownload(
                                                 context,
                                                 ExoDownloadService::class.java,
@@ -1423,9 +1433,7 @@ fun LocalPlaylistHeader(
                                         }
                                     }
 
-                                    else -> {
-                                        unifiedDownload.onClick?.invoke()
-                                    }
+                                    else -> Unit
                                 }
                             },
                             onQueue = {

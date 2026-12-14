@@ -119,6 +119,7 @@ import fr.makoff.music.ui.component.LocalMenuState
 import fr.makoff.music.ui.component.SongListItem
 import fr.makoff.music.ui.component.SortHeader
 import fr.makoff.music.ui.menu.AutoPlaylistMenu
+import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.utils.backToMain
@@ -532,7 +533,6 @@ fun AutoPlaylistScreen(
                                 likeLength = likeLength,
                                 downloadState = downloadState,
                                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                menuState = menuState,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -851,13 +851,12 @@ private fun AutoPlaylistHeader(
     likeLength: Int,
     downloadState: Int,
     onShowRemoveDownloadDialog: () -> Unit,
-    menuState: fr.makoff.music.ui.component.MenuState,
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
     val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Playlists", name, id) { songs.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Playlists", name, id, downloadInLiked = id == "liked") { songs.map { it.toMediaMetadata() } }
 
 
     Column(
@@ -925,8 +924,8 @@ private fun AutoPlaylistHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Shuffle Button - Smaller secondary button
@@ -982,59 +981,48 @@ private fun AutoPlaylistHeader(
                 }
             }
 
-            // Menu Button - Smaller secondary button
-            Surface(
-                onClick = {
-                    menuState.showCollectionActions {
-                        AutoPlaylistMenu(
-                            downloadState = downloadState,
-                            onQueue = {
-                                playerConnection.addToQueue(
-                                    songs.map { it.toMediaItem() },
-                                )
-                            },
-                            onDownload = {
-                                when (downloadState) {
-                                    Download.STATE_COMPLETED -> {
-                                        onShowRemoveDownloadDialog()
-                                    }
-
-                                    Download.STATE_DOWNLOADING -> {
-                                        songs.forEach { song ->
-                                            DownloadService.sendRemoveDownload(
-                                                context,
-                                                ExoDownloadService::class.java,
-                                                song.song.id,
-                                                false,
-                                            )
-                                        }
-                                    }
-
-                                    else -> {
-                                        unifiedDownload.onClick?.invoke()
-                                    }
-                                }
-                            },
-                            onDismiss = { menuState.dismiss() },
-                            songs = songs,
-                            playlistName = name,
-                        )
-                    }
-                },
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
                 modifier = Modifier.size(48.dp),
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
+            PlaylistOverflowButton { dismiss ->
+                AutoPlaylistMenu(
+                    downloadState = downloadState,
+                    onQueue = {
+                        playerConnection.addToQueue(
+                            songs.map { it.toMediaItem() },
+                        )
+                    },
+                    onDownload = { unifiedDownload.onClick?.invoke() },
+                    onManage = {
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> {
+                                onShowRemoveDownloadDialog()
+                            }
+
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                songs.forEach { song ->
+                                    val state = downloadUtil.downloads.value[song.id]?.state
+                                    if (state != Download.STATE_QUEUED && state != Download.STATE_DOWNLOADING) return@forEach
+                                    DownloadService.sendRemoveDownload(
+                                        context,
+                                        ExoDownloadService::class.java,
+                                        song.song.id,
+                                        false,
+                                    )
+                                }
+                            }
+
+                            else -> Unit
+                        }
+                    },
+                    onDismiss = dismiss,
+                    songs = songs,
+                    playlistName = name,
+                )
             }
         }
     }

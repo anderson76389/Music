@@ -70,11 +70,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import fr.makoff.music.LocalDownloadUtil
 import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
@@ -92,6 +89,7 @@ import fr.makoff.music.ui.component.LocalMenuState
 import fr.makoff.music.ui.component.SongListItem
 import fr.makoff.music.ui.component.SortHeader
 import fr.makoff.music.ui.menu.CachePlaylistMenu
+import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.utils.backToMain
@@ -220,7 +218,6 @@ fun CachePlaylistScreen(
                         CachePlaylistHeader(
                             songs = filteredSongs,
                             context = context,
-                            menuState = menuState,
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -473,12 +470,10 @@ fun CachePlaylistScreen(
 private fun CachePlaylistHeader(
     songs: List<Song>,
     context: android.content.Context,
-    menuState: fr.makoff.music.ui.component.MenuState,
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Playlists", "Cache", "Cache") { songs.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Playlists", "Cache", "Cache", fromPlayerCache = true) { songs.map { it.toMediaMetadata() } }
 
 
     Column(
@@ -536,8 +531,8 @@ private fun CachePlaylistHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Shuffle Button - Smaller secondary button
@@ -593,39 +588,26 @@ private fun CachePlaylistHeader(
                 }
             }
 
-            // Menu Button - Smaller secondary button
-            Surface(
-                onClick = {
-                    menuState.showCollectionActions {
-                        CachePlaylistMenu(
-                            downloadState = Download.STATE_STOPPED,
-                            onQueue = {
-                                playerConnection.addToQueue(
-                                    songs.map { it.toMediaItem() }
-                                )
-                            },
-                            onDownload = {
-                                // Download all cached songs
-                                unifiedDownload.onClick?.invoke()
-                            },
-                            onDismiss = { menuState.dismiss() }
-                        )
-                    }
-                },
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp)
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { unifiedDownload.onClick?.invoke() },
+                modifier = Modifier.size(48.dp),
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(painterResource(R.drawable.download), stringResource(R.string.action_download))
+            }
+
+            PlaylistOverflowButton { dismiss ->
+                CachePlaylistMenu(
+                    onQueue = {
+                        playerConnection.addToQueue(
+                            songs.map { it.toMediaItem() }
+                        )
+                    },
+                    onDownload = {
+                        // Download all cached songs
+                        unifiedDownload.onClick?.invoke()
+                    },
+                    onDismiss = dismiss
+                )
             }
         }
     }

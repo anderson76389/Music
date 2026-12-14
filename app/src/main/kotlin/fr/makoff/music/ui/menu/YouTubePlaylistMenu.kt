@@ -109,6 +109,7 @@ fun YouTubePlaylistMenu(
     onDismiss: () -> Unit,
     selectAction: () -> Unit = {},
     canSelect: Boolean = false,
+    headerDownload: Material3MenuItemData? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -302,7 +303,9 @@ fun YouTubePlaylistMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val folderCollection = rememberFolderCollectionItem("Playlists", playlist.title, playlist.id) { YouTube.playlist(playlist.id).completed().getOrThrow().songs.map { it.toMediaMetadata() } }
+    val folderCollection = headerDownload?.let { action ->
+        action.copy(onClick = { onDismiss(); action.onClick?.invoke() })
+    } ?: rememberFolderCollectionItem("Playlists", playlist.title, playlist.id) { YouTube.playlist(playlist.id).completed().getOrThrow().songs.map { it.toMediaMetadata() } }
 
     LazyColumn(
         contentPadding =
