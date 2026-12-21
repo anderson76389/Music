@@ -1,1 +1,1 @@
-- Téléchargements simplifiés. Les informations de compilation, de signature et les empreintes SHA-256 sont regroupées dans les notes de version. Les APK et leurs noms restent inchangés.
+- Un seul APK universel signé pour toutes les architectures. Le nom Metrolist.apk est conservé pour les mises à jour intégrées.

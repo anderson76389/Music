@@ -53,6 +53,10 @@ jobs:
             previous_apk=previous-apk/Metrolist.apk
           fi
           test -f "$previous_apk"
+          gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > previous-assets.txt
+          if grep -Fxq Apple.Music-x86_64.apk previous-assets.txt; then
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern Apple.Music-x86_64.apk --dir previous-apk
+          fi
           echo "PREVIOUS_APK=$previous_apk" >> "$GITHUB_ENV"
           python3 scripts/release_version.py --run-number "$GITHUB_RUN_NUMBER" --previous-apk "$previous_apk" --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt2" --github-env "$GITHUB_ENV"
           echo "SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -139,20 +143,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git archive --format=zip --output=dist/MAKOFF-Music-source.zip HEAD
           printf 'MUSIC_VERSION_CODE=%s\nMUSIC_VERSION_NAME=%s\nSOURCE_SHA=%s\n' "$MUSIC_VERSION_CODE" "$MUSIC_VERSION_NAME" "$SOURCE_SHA" > dist/BUILD.txt
-          (cd dist && sha256sum Apple.Music.apk Apple.Music-*.apk Metrolist.apk MAKOFF-Music-source.zip SIGNATURE.txt BUILD.txt > SHA256SUMS.txt)
+          (cd dist && sha256sum Metrolist.apk SIGNATURE.txt BUILD.txt > SHA256SUMS.txt)
           cat > notes.txt <<'NOTES'
           ## Apple Music pour Android
 
-          - **Apple.Music-arm64-v8a.apk** : APK allégé recommandé pour les téléphones Android modernes 64 bits, dont HONOR Magic V6.
-          - **Apple.Music-armeabi-v7a.apk**, **Apple.Music-x86.apk**, **Apple.Music-x86_64.apk** : APK allégés selon l'architecture de l'appareil.
-          - **Apple.Music.apk** : APK universel pour les appareils et anciennes versions qui ne sélectionnent pas encore les APK allégés.
-          - **Metrolist.apk** : copie identique de l'APK universel pour préserver les mises à jour des anciennes versions.
-          - Toutes les variantes ont le même identifiant Android et la même clé de signature ; la mise à jour remplace l'installation existante.
-          - Les APK par architecture sont vérifiés comme réellement plus petits que l'APK universel, et inclus aux sommes de contrôle SHA-256.
+          **Metrolist.apk** est l’APK universel signé d’Apple Music pour Android 8.0 et plus. Son nom historique permet aux anciennes versions de retrouver la mise à jour.
 
-          APK signés avec la clé privée du projet. Tests unitaires, installation/démarrage des deux APK et remplacement de l’APK précédent sur émulateur Android 11 réussis. Android 8.0 minimum. Les essais de lecture réelle, de connexion et de diffusion sur appareils restent distincts de ce contrôle automatisé.
+          Pour une installation manuelle, ouvre cet APK directement sur ton installation actuelle, sans désinstaller l’application.
           NOTES
           # Read changes compared with the last published signed release. An
           # unchanged CHANGEMENTS-VERSION.txt must never be shown again.
@@ -166,7 +164,8 @@ jobs:
         with:
           name: signed-release
           path: |
-            dist/
+            dist/Metrolist.apk
+            dist/*.txt
             notes.txt
           if-no-files-found: error
           retention-days: 1
@@ -198,8 +197,11 @@ jobs:
             printf '\n'
             cat dist/SIGNATURE.txt
             printf '\n'
-            grep -E '\.(apk|zip)$' dist/SHA256SUMS.txt
+            grep -F '  Metrolist.apk' dist/SHA256SUMS.txt
             printf '\n```\n\n</details>\n'
           } >> notes.txt
-          gh release upload "$RELEASE_TAG" dist/*.apk dist/MAKOFF-Music-source.zip --clobber
+          gh release upload "$RELEASE_TAG" dist/Metrolist.apk --clobber
+          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')" = Metrolist.apk
+          release_id=$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)
+          test "$(gh api "repos/$GH_REPO/releases/$release_id" --jq '.assets[0].digest')" = "sha256:$(sha256sum dist/Metrolist.apk | cut -d' ' -f1)"
           gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file notes.txt

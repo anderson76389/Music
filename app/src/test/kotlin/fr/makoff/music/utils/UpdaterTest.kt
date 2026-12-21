@@ -202,4 +202,14 @@ class UpdaterTest {
             assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("403"))
         } finally { client.close() }
     }
+
+    @Test fun singleLegacyNamedUniversalApkUpdatesAllArchitectures() {
+        val url = "https://github.com/anderson76389/Music/releases/download/v13.7.0.164/Metrolist.apk"
+        val assets = Updater.parseAssets(JSONArray("""[{"name":"Metrolist.apk","browser_download_url":"$url","size":224000000}]"""))
+        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64", "universal")) {
+            for (variant in listOf("gms", "foss")) {
+                assertEquals(url, Updater.selectUpdateAsset(assets, abi, variant)?.downloadUrl)
+            }
+        }
+    }
 }
