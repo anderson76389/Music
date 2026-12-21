@@ -192,5 +192,14 @@ jobs:
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" --draft --target "$SOURCE_SHA" --title "Apple Music $RELEASE_TAG" --notes-file notes.txt
           fi
-          gh release upload "$RELEASE_TAG" dist/* --clobber
+          {
+            printf '\n<details>\n<summary>Compilation, signature et empreintes SHA-256</summary>\n\n```text\n'
+            cat dist/BUILD.txt
+            printf '\n'
+            cat dist/SIGNATURE.txt
+            printf '\n'
+            grep -E '\.(apk|zip)$' dist/SHA256SUMS.txt
+            printf '\n```\n\n</details>\n'
+          } >> notes.txt
+          gh release upload "$RELEASE_TAG" dist/*.apk dist/MAKOFF-Music-source.zip --clobber
           gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file notes.txt
