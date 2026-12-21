@@ -143,7 +143,11 @@ actions = (r / ".github/workflows/music-release.yml").read_text()
 assert 'github.event.workflow_run.conclusion == ' in actions
 assert 'github.event.workflow_run.head_sha == github.sha' in actions
 assert 'apksigner" verify --verbose --print-certs' in actions
-assert 'gh release upload "$RELEASE_TAG" dist/* --clobber' in actions
+assert 'gh release upload "$RELEASE_TAG" dist/*.apk dist/MAKOFF-Music-source.zip --clobber' in actions
+assert 'gh release upload "$RELEASE_TAG" dist/* --clobber' not in actions
+for report in ('BUILD.txt', 'SIGNATURE.txt', 'SHA256SUMS.txt'):
+    assert 'dist/' + report in actions.split('  publish:', 1)[1]
+assert '--notes-file notes.txt' in actions.split('  publish:', 1)[1]
 git_files = subprocess.run(
     ["git", "ls-files", "--stage"], cwd=r, text=True, capture_output=True, check=True
 ).stdout
