@@ -382,7 +382,7 @@ class PlaybackClientStrategyTest {
     }
 
     @Test
-    fun legacyVisionosAutomaticSelectionIsLimitedToNormalAudio() {
+    fun legacyVisionosAutomaticSelectionIsLimitedToNormalAndExplicitAudio() {
         val strategy = ContentAwareFallbackStrategy()
         val request =
             ClientSelectionRequest(
@@ -412,10 +412,17 @@ class PlaybackClientStrategyTest {
                 ).candidates
                 .none { it.manifest?.id == "VISIONOS_0_1" },
         )
+        val explicitIds =
+            strategy
+                .selectClients(request, premiumHighQuality = false, visitorDataAvailable = true)
+                .candidates
+                .map { it.manifest?.id }
+        assertEquals("WEB_REMIX", explicitIds.first())
+        assertTrue("VISIONOS_0_1" in explicitIds)
         listOf(
-            ContentHints(isExplicit = true),
             ContentHints(isKidsContent = true),
             ContentHints(isAgeRestricted = true),
+            ContentHints(isExplicit = true, isAgeRestricted = true),
             ContentHints(isLive = true),
             ContentHints(isUploaded = true),
             ContentHints(wantVideo = true),

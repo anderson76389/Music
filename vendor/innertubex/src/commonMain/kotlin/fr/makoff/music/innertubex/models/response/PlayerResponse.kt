@@ -18,6 +18,8 @@ data class PlayerResponse(
     data class PlayabilityStatus(
         val status: String,
         val reason: String? = null,
+        /** Set on age-gated responses whatever the request language; [reason] is localized. */
+        val desktopLegacyAgeGateReason: Int? = null,
     )
 
     @Serializable

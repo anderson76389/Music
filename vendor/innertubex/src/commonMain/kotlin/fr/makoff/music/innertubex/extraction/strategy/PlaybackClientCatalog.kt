@@ -128,7 +128,8 @@ object PlaybackClientCatalog {
                         "UNPLAYABLE; the same requests with watch-config visitorData returned direct audio " +
                         "(one complete file, one initial range). One anonymous desktop normal sample passed " +
                         "90-second decoded playback with backward and forward seeks. Public selection stays probe-only " +
-                        "without visitor context; internal automatic extraction tries visitor-backed normal audio only. " +
+                        "without visitor context; internal automatic extraction tries visitor-backed normal and explicit audio. " +
+                        "December 2026 player probe: 7 of 8 explicit songs returned direct audio; an age-gated one was refused. " +
                         "Earlier HTTP 400 reports and other content remain unverified.",
             ),
             manifest(
