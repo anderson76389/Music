@@ -1262,6 +1262,49 @@ class InnerTubeExtractorTest {
         }
 
     @Test
+    fun localizedAgeGateIsReportedAsAgeRestricted() =
+        runBlocking {
+            val client =
+                jsonClient(
+                    "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"Connexion requise\",\"desktopLegacyAgeGateReason\":1}}",
+                )
+            val failure =
+                assertFailsWith<StreamResolveException> {
+                    extractor(client).extract("video", ContentHints())
+                }
+            assertEquals(StreamResolveException.Reason.AGE_RESTRICTED, failure.reason)
+            client.close()
+        }
+
+    @Test
+    fun signedInExplicitAudioFallsBackWhenAccountClientsCannotPlay() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val playable = request.headers["X-YouTube-Client-Name"] == YouTubeClient.VISIONOS_0_1.clientId
+                        respond(
+                            if (playable) DIRECT_RESPONSE else UNPLAYABLE_RESPONSE,
+                            HttpStatusCode.OK,
+                            headersOf("Content-Type", "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube =
+                InnerTube(client, retryDelay = {}).also {
+                    it.cookie = "SAPISID=session-cookie"
+                    it.visitorData = "visitor"
+                }
+            val stream =
+                makeExtractor(client, innerTube, CountingParser(), fallback = ContentAwareFallbackStrategy())
+                    .extract("video", ContentHints(isExplicit = true), excludedClients = setOf("VISIONOS_SABR"))
+            assertEquals("VISIONOS_0_1__nopo", assertNotNull(stream).profileId)
+            client.close()
+        }
+
+    @Test
     fun invalidPlayerResponseProducesBoundedFailure() =
         runBlocking {
             val client = jsonClient("{\"playabilityStatus\":{\"status\":\"UNPLAYABLE\",\"reason\":\"missing\"}}")

@@ -568,6 +568,7 @@ internal class PlayerClientDirector(
                     PlayabilityFailure(
                         status = response.playabilityStatus.status,
                         reason = response.playabilityStatus.reason,
+                        ageGated = response.playabilityStatus.desktopLegacyAgeGateReason != null,
                     ),
             )
         }
@@ -631,6 +632,7 @@ internal class PlayerClientDirector(
                 PlayabilityFailure(
                     status = initialStatus,
                     reason = initialResponse.playabilityStatus.reason,
+                    ageGated = initialResponse.playabilityStatus.desktopLegacyAgeGateReason != null,
                 )
             if (initialPlayable) {
                 if (!tokenPlan.tokenRequired || allowUntokenizedWebPoClient) {
@@ -817,6 +819,7 @@ internal class PlayerClientDirector(
                     PlayabilityFailure(
                         status = tokenizedStatus,
                         reason = tokenizedResponse.playabilityStatus.reason,
+                        ageGated = tokenizedResponse.playabilityStatus.desktopLegacyAgeGateReason != null,
                     ),
             )
         }

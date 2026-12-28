@@ -3553,13 +3553,15 @@ public final class fr/makoff/music/innertubex/models/response/PlayerResponse$Com
 
 public final class fr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus {
 	public static final field Companion Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;
-	public static synthetic fun copy$default (Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;
+	public static synthetic fun copy$default (Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lfr/makoff/music/innertubex/models/response/PlayerResponse$PlayabilityStatus;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesktopLegacyAgeGateReason ()Ljava/lang/Integer;
 	public final fun getReason ()Ljava/lang/String;
 	public final fun getStatus ()Ljava/lang/String;
 	public fun hashCode ()I
