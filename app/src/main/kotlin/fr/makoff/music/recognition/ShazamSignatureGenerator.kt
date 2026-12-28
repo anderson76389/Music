@@ -1,10 +1,10 @@
 package fr.makoff.music.recognition
 
-import android.util.Base64
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Base64
 import java.util.zip.CRC32
 import kotlin.math.PI
 import kotlin.math.cos
@@ -22,7 +22,7 @@ import kotlin.math.max
 internal object ShazamSignatureGenerator {
     private const val TAG = "ShazamSigGen"
 
-    private const val SAMPLE_RATE = 16_000
+    const val SAMPLE_RATE = 16_000
     private const val FFT_SIZE = 2048
     private const val FFT_OUTPUT_SIZE = FFT_SIZE / 2 + 1  // 1025
     private const val MAX_PEAKS = 255
@@ -47,18 +47,13 @@ internal object ShazamSignatureGenerator {
     }
 
     /**
-     * Generates a Shazam-compatible audio fingerprint from raw 16-bit PCM samples.
+     * Generates a Shazam-compatible audio fingerprint.
      *
-     * @param samples ByteArray of mono PCM audio (16-bit signed little-endian, 16kHz)
+     * @param pcm Mono 16-bit PCM samples at [SAMPLE_RATE]
      * @return Signature URI string (data:audio/vnd.shazam.sig;base64,...)
      */
-    fun fromI16(samples: ByteArray): String {
-        require(samples.size >= 2 && samples.size % 2 == 0) {
-            "samples must be a non-empty byte array with even length (16-bit PCM)"
-        }
-        val pcm = ShortArray(samples.size / 2)
-        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
-        Timber.tag(TAG).d("Generating fingerprint from %d bytes of PCM data", samples.size)
+    fun generate(pcm: ShortArray): String {
+        require(pcm.isNotEmpty()) { "pcm must not be empty" }
         return SignatureGeneratorState().process(pcm)
     }
 
@@ -290,7 +285,7 @@ internal object ShazamSignatureGenerator {
             fullBytes[6] = ((crc32Value shr 16) and 0xFF).toByte()
             fullBytes[7] = ((crc32Value shr 24) and 0xFF).toByte()
 
-            val base64 = Base64.encodeToString(fullBytes, Base64.NO_WRAP)
+            val base64 = Base64.getEncoder().encodeToString(fullBytes)
             return "data:audio/vnd.shazam.sig;base64,$base64"
         }
     }

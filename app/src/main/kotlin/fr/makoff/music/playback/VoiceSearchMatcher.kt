@@ -1,10 +1,12 @@
 package fr.makoff.music.playback
 
 import fr.makoff.music.db.entities.Song
+import java.text.Normalizer
 
 object VoiceSearchMatcher {
     const val STRONG_MATCH_THRESHOLD = 0.60
     private val PUNCTUATION_REGEX = Regex("[^\\p{L}\\p{N}\\s]")
+    private val ACCENT_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
     const val FUZZY_THRESHOLD = 0.85
 
     data class ScoredSong(
@@ -81,8 +83,12 @@ object VoiceSearchMatcher {
     }
 
 
+    // Speech recognition and song metadata rarely agree on accents ("deja vu" / "Déjà vu").
+    private fun stripAccents(text: String): String =
+        ACCENT_REGEX.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")
+
     internal fun tokenize(text: String): Set<String> =
-        PUNCTUATION_REGEX.replace(text.lowercase(), " ")
+        PUNCTUATION_REGEX.replace(stripAccents(text.lowercase()), " ")
             .split(" ")
             .filter { it.isNotBlank() }
             .toSet()

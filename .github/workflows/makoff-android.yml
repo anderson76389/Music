@@ -49,6 +49,11 @@ jobs:
           javac -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$RUNNER_TEMP/music-queue-probe" scripts/compat/QueueFormatProbe.java
           ./gradlew :innertubex:desktopApiDump
           ./gradlew :app:assembleFossDebug :app:assembleGmsDebug :app:testFossDebugUnitTest :innertube:testDebugUnitTest :app:assembleGmsDebugAndroidTest :innertubex:desktopTest :innertubex:apiCheck
+      # Real services answer to real requests here, but an outage or a blocked CI address must not stop a release.
+      - name: Vérifier Shazam et les autres services en ligne
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash scripts/check_online_services.sh
       - name: Conserver l’interface générée du moteur
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
