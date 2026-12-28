@@ -157,7 +157,6 @@ import fr.makoff.music.constants.MiniPlayerBottomSpacing
 import fr.makoff.music.constants.MiniPlayerHeight
 import fr.makoff.music.constants.NavigationBarAnimationSpec
 import fr.makoff.music.constants.NavigationBarHeight
-import fr.makoff.music.constants.PauseListenHistoryKey
 import fr.makoff.music.constants.PauseSearchHistoryKey
 import fr.makoff.music.constants.PureBlackKey
 import fr.makoff.music.constants.SYSTEM_DEFAULT
@@ -937,13 +936,6 @@ class MainActivity : FragmentActivity() {
 
                 var showAccountDialog by remember { mutableStateOf(false) }
 
-                val pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
-                val eventCount by database.eventCount().collectAsStateWithLifecycle(initialValue = 0)
-                val showHistoryButton =
-                    remember(pauseListenHistory, eventCount) {
-                        !(pauseListenHistory && eventCount == 0)
-                    }
-
                 val baseBg = if (LocalLiquidGlassEnabled.current) Color.Transparent else if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
                 val artistNameAliases by ArtistNameAliases.aliases.collectAsStateWithLifecycle()
 
@@ -993,35 +985,22 @@ class MainActivity : FragmentActivity() {
                                         actions = {
                                             val searchLabel = stringResource(R.string.search)
                                             val historyLabel = stringResource(R.string.history)
-                                            val statsLabel = stringResource(R.string.stats)
                                             val accountLabel = stringResource(R.string.account)
-                                            if (showHistoryButton) {
-                                                IconButton(
-                                                    modifier = Modifier.semantics { contentDescription = searchLabel },
-                                                    onClick = { navController.navigate(Screens.Search.route) },
-                                                ) {
-                                                    Icon(painterResource(R.drawable.search), contentDescription = null)
-                                                }
-                                                IconButton(
-                                                    modifier = Modifier.semantics { contentDescription = historyLabel },
-                                                    onClick = { navController.navigate("history") },
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.history),
-                                                        contentDescription = null,
-                                                    )
-                                                }
+                                            IconButton(
+                                                modifier = Modifier.semantics { contentDescription = searchLabel },
+                                                onClick = { navController.navigate(Screens.Search.route) },
+                                            ) {
+                                                Icon(painterResource(R.drawable.search), contentDescription = null)
                                             }
                                             IconButton(
-                                                modifier = Modifier.semantics { contentDescription = statsLabel },
-                                                onClick = { navController.navigate("stats") },
+                                                modifier = Modifier.semantics { contentDescription = historyLabel },
+                                                onClick = { navController.navigate("history") },
                                             ) {
                                                 Icon(
-                                                    painter = painterResource(R.drawable.stats),
+                                                    painter = painterResource(R.drawable.history),
                                                     contentDescription = null,
                                                 )
                                             }
-
                                             IconButton(
                                                 modifier = Modifier.semantics { contentDescription = accountLabel },
                                                 onClick = { showAccountDialog = true },

@@ -199,7 +199,7 @@ class HomeViewModel @Inject constructor(
                         title = song.title,
                         artists = song.artists.map { Artist(name = it.name, id = it.id) },
                         thumbnail = song.thumbnailUrl ?: "",
-                        explicit = false
+                        explicit = song.song.explicit
                     )
                 })
             }
@@ -212,7 +212,7 @@ class HomeViewModel @Inject constructor(
                             title = item.title,
                             artists = item.artists.map { Artist(name = it.name, id = it.id) },
                             thumbnail = item.thumbnailUrl ?: "",
-                            explicit = false
+                            explicit = item.song.explicit
                         ))
                         is Album -> otherSources.add(AlbumItem(
                             browseId = item.id,
@@ -220,7 +220,8 @@ class HomeViewModel @Inject constructor(
                             title = item.title,
                             artists = item.artists.map { Artist(name = it.name, id = it.id) },
                             year = item.album.year,
-                            thumbnail = item.thumbnailUrl ?: ""
+                            thumbnail = item.thumbnailUrl ?: "",
+                            explicit = item.album.explicit
                         ))
                         is fr.makoff.music.db.entities.Artist -> otherSources.add(ArtistItem(
                             id = item.id,

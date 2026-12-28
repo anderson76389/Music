@@ -81,7 +81,7 @@ fun SelectionSongMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(",")) { songSelection.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(","), onStarted = onDismiss) { songSelection.map { it.toMediaMetadata() } }
 
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -653,7 +653,7 @@ fun SelectionMediaMetadataMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(",")) { songSelection }
+    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(","), onStarted = onDismiss) { songSelection }
 
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return

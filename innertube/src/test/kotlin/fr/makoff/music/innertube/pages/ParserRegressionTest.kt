@@ -120,4 +120,15 @@ class ParserRegressionTest {
             assertEquals(Artist("Owner & Friends", null), (artist.items.single() as EpisodeItem).author)
         }
     }
+
+    @Test
+    fun `artist video tiles keep their explicit badge`() {
+        fun video(badges: String) = json.decodeFromString<MusicTwoRowItemRenderer>("""{
+            "title":{"runs":[{"text":"Title"}]}, "subtitle":{"runs":[{"text":"Artist"}]}, $badges
+            "navigationEndpoint":{"watchEndpoint":{"videoId":"video"}}, "thumbnailRenderer":$cover
+        }""")
+        val badge = """"subtitleBadges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"MUSIC_EXPLICIT_BADGE"}}}],"""
+        assertEquals(true, ArtistItemsPage.fromMusicTwoRowItemRenderer(video(badge))!!.explicit)
+        assertEquals(false, ArtistItemsPage.fromMusicTwoRowItemRenderer(video(""))!!.explicit)
+    }
 }

@@ -719,6 +719,28 @@ class SettingsNavigationTest {
         }
     }
 
+    @Test(timeout = 90000) fun historyScreenHostsStats() {
+        try {
+            context.startActivity(Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            val history = device.wait(Until.findObject(By.desc(label(R.string.history))), 20000)
+            assertNotNull("History button", history)
+            assertFalse("Stats no longer has its own header button", device.hasObject(By.desc(label(R.string.stats))))
+            history!!.click()
+            val stats = device.wait(Until.findObject(By.text(label(R.string.stats))), 10000)
+            assertNotNull("Stats tab inside history", stats)
+            assertTrue("History opens first", device.hasObject(By.text(label(R.string.local_history))))
+            stats!!.click()
+            assertTrue("Stats content opens", device.wait(Until.hasObject(By.text(label(R.string.continuous))), 10000))
+            device.executeShellCommand("screencap -p /data/local/tmp/history-stats.png")
+            device.findObject(By.text(label(R.string.history)))!!.click()
+            assertTrue("Back to history", device.wait(Until.hasObject(By.text(label(R.string.local_history))), 10000))
+        } finally {
+            val activity = resumedMainActivity()
+            instrumentation.runOnMainSync { activity?.finish() }
+        }
+    }
+
     @Test(timeout = 900000) fun settingsRoutesAndPlayerPreferences() {
         assertEquals("Apple Music", context.applicationInfo.loadLabel(context.packageManager).toString())
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

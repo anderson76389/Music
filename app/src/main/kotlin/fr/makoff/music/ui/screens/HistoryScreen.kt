@@ -90,6 +90,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun HistoryScreen(
     navController: NavController,
+    tabs: @Composable () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -234,6 +235,10 @@ fun HistoryScreen(
                     ),
                 ),
         ) {
+            if (!isSearching && !inSelectMode) {
+                item(key = "tabs") { tabs() }
+            }
+
             item(key = "chips_row") {
                 ChipsRow(
                     chips =

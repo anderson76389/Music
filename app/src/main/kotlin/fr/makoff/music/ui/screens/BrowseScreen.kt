@@ -8,7 +8,6 @@ package fr.makoff.music.ui.screens
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +31,7 @@ import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
 import fr.makoff.music.constants.GridItemSize
 import fr.makoff.music.constants.GridItemsSizeKey
-import fr.makoff.music.constants.GridThumbnailHeight
+import fr.makoff.music.ui.component.libraryGridCells
 import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.component.LocalMenuState
 import fr.makoff.music.ui.component.YouTubeGridItem
@@ -61,10 +60,10 @@ fun BrowseScreen(
     val items by viewModel.items.collectAsStateWithLifecycle()
 
     val coroutineScope = rememberCoroutineScope()
-    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.SMALL)
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp),
+        columns = libraryGridCells(gridItemSize),
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
     ) {
         items?.let { items ->

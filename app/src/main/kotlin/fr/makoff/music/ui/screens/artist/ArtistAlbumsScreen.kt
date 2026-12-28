@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -52,7 +51,7 @@ import fr.makoff.music.constants.CONTENT_TYPE_ALBUM
 import fr.makoff.music.constants.CONTENT_TYPE_HEADER
 import fr.makoff.music.constants.GridItemSize
 import fr.makoff.music.constants.GridItemsSizeKey
-import fr.makoff.music.constants.GridThumbnailHeight
+import fr.makoff.music.ui.component.libraryGridCells
 import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.component.LibraryAlbumGridItem
 import fr.makoff.music.ui.component.LocalMenuState
@@ -77,7 +76,7 @@ fun ArtistAlbumsScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val lazyGridState = rememberLazyGridState()
-    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.SMALL)
 
     var inSelectMode by rememberSaveable { mutableStateOf(false) }
     val selection =
@@ -103,7 +102,7 @@ fun ArtistAlbumsScreen(
     ) {
         LazyVerticalGrid(
             state = lazyGridState,
-            columns = GridCells.Adaptive(minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp),
+            columns = libraryGridCells(gridItemSize),
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
             item(

@@ -55,9 +55,13 @@ internal fun persistFolder(context: android.content.Context, uri: Uri) {
 }
 
 @Composable
-fun rememberFolderAudioItem(media: MediaMetadata, downloadInLiked: Boolean = false): Material3MenuItemData {
+fun rememberFolderAudioItem(
+    media: MediaMetadata,
+    downloadInLiked: Boolean = false,
+    onStarted: () -> Unit = {},
+): Material3MenuItemData {
     val context = LocalContext.current
-    val requestDownload = rememberAudioDownloadAction { uri, format ->
+    val requestDownload = rememberAudioDownloadAction(onStarted) { uri, format ->
         (context.applicationContext as fr.makoff.music.App).applicationScope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -195,7 +199,7 @@ fun FolderAudioHistory() {
 /** The exported document is also registered as the app's offline audio source. */
 @Composable
 fun rememberFolderCollectionItem(kind: String, title: String, id: String,
-    downloadInLiked: Boolean = false, fromPlayerCache: Boolean = false, load: suspend () -> List<MediaMetadata>): Material3MenuItemData {
+    downloadInLiked: Boolean = false, fromPlayerCache: Boolean = false, onStarted: () -> Unit = {}, load: suspend () -> List<MediaMetadata>): Material3MenuItemData {
     val context = LocalContext.current.applicationContext
     val scope = (context as fr.makoff.music.App).applicationScope
     var loading by remember { mutableStateOf(false) }
@@ -228,7 +232,7 @@ fun rememberFolderCollectionItem(kind: String, title: String, id: String,
             } finally { loading = false }
         }
     }
-    val requestDownload = rememberAudioDownloadAction { uri, format -> enqueue(uri, format) }
+    val requestDownload = rememberAudioDownloadAction(onStarted) { uri, format -> enqueue(uri, format) }
     return Material3MenuItemData(
         title = { Text(stringResource(if (loading) R.string.folder_audio_waiting else R.string.action_download)) },
         description = { Text(stringResource(R.string.folder_collection_description, kind, title)) },

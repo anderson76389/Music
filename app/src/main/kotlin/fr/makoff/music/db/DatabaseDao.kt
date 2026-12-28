@@ -1683,12 +1683,21 @@ interface DatabaseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(setVideoIdEntity: SetVideoIdEntity)
 
+    /**
+     * Some YouTube responses omit the explicit badge, so a song may be stored without it.
+     * Only ever raise the flag: a missing badge does not prove that a song is clean.
+     * Callers must keep [songIds] below SQLite's bound-variable limit.
+     */
+    @Query("UPDATE song SET explicit = 1 WHERE explicit = 0 AND id IN (:songIds)")
+    fun markSongsExplicit(songIds: List<String>)
+
     @Transaction
     fun insert(
         mediaMetadata: MediaMetadata,
         block: (SongEntity) -> SongEntity = { it },
     ) {
         val inserted = insert(mediaMetadata.toSongEntity().let(block)) != -1L
+        if (!inserted && mediaMetadata.explicit) markSongsExplicit(listOf(mediaMetadata.id))
         if (!inserted && songArtistMap(mediaMetadata.id).isNotEmpty()) return
 
         mediaMetadata.artists.forEachIndexed { index, artist ->
@@ -1780,6 +1789,7 @@ interface DatabaseDao {
                 thumbnailUrl = mediaMetadata.thumbnailUrl,
                 albumId = mediaMetadata.album?.id,
                 albumName = mediaMetadata.album?.title,
+                explicit = song.song.explicit || mediaMetadata.explicit,
                 libraryAddToken = mediaMetadata.libraryAddToken,
                 libraryRemoveToken = mediaMetadata.libraryRemoveToken
             ),
