@@ -149,9 +149,12 @@ class ContentAwareFallbackStrategy(
                 add("content type unsupported")
             }
             if (checkContentSupport && manifest.id == "VISIONOS_0_1" &&
-                (request.hints.wantVideo || contentSupport != CapabilitySupport.SUPPORTED)
+                (
+                    request.hints.wantVideo ||
+                        contentSupport !in setOf(CapabilitySupport.SUPPORTED, CapabilitySupport.LIMITED)
+                )
             ) {
-                add("legacy direct playback verified for normal audio only")
+                add("legacy direct playback verified for normal and explicit audio only")
             }
             if (manifest.id in setOf("VISIONOS_0_1", "VISIONOS_SABR") && request.hints.isExplicit == true && request.hints.wantVideo) {
                 add("explicit video playback unverified")

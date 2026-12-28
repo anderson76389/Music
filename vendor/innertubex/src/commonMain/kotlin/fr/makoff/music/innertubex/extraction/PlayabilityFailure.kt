@@ -5,6 +5,7 @@ import fr.makoff.music.innertubex.extraction.strategy.ClientFailureKind
 internal data class PlayabilityFailure(
     val status: String?,
     val reason: String?,
+    val ageGated: Boolean = false,
     val category: ClientFailureKind = classifyPlayabilityFailure(status, reason),
 )
 
@@ -28,7 +29,8 @@ internal fun classifyPlayabilityFailures(failures: List<PlayabilityFailure>): St
 private fun PlayabilityFailure.isAgeRestricted(): Boolean {
     val normalizedStatus = status.orEmpty().uppercase()
     val normalizedReason = reason.orEmpty().lowercase()
-    return normalizedStatus in setOf("AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED", "CONTENT_CHECK_REQUIRED") ||
+    return ageGated ||
+        normalizedStatus in setOf("AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED", "CONTENT_CHECK_REQUIRED") ||
         listOf("confirm your age", "age-restricted", "age restricted", "age verification")
             .any(normalizedReason::contains)
 }
