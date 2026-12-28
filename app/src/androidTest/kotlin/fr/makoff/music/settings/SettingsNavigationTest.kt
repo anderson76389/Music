@@ -22,7 +22,9 @@ import fr.makoff.music.BuildConfig
 import fr.makoff.music.R
 import fr.makoff.music.constants.*
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import fr.makoff.music.playback.audio.SoundEffect
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -196,7 +198,9 @@ class SettingsNavigationTest {
         }
         assertTrue("Control is below the app bar: ${label(id)}", title.top >= safeTop)
         val text = label(id)
-        val switchBounds = if (switchOnly) {
+        // The list can still be settling after a scroll, so locate the switch again for each attempt.
+        fun findSwitch(): android.graphics.Rect? = if (switchOnly) {
+            title = findText(id)
             val control = visibleControls().filter { it.checkable }.minByOrNull {
                 kotlin.math.abs(it.bounds.centerY() - title.centerY())
             }
@@ -205,6 +209,7 @@ class SettingsNavigationTest {
                 kotlin.math.abs(control!!.bounds.centerY() - title.centerY()) < 150)
             control.bounds
         } else null
+        var switchBounds: android.graphics.Rect? = null
         fun visit(node: android.view.accessibility.AccessibilityNodeInfo,
                   parentAction: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
             try {
@@ -229,6 +234,7 @@ class SettingsNavigationTest {
         var activated = false
         repeat(3) {
             if (!activated) {
+                switchBounds = findSwitch()
                 val root = instrumentation.uiAutomation.rootInActiveWindow
                 activated = root != null && visit(root, null)
                 if (!activated) SystemClock.sleep(300)
@@ -783,7 +789,7 @@ class SettingsNavigationTest {
             R.string.appearance to R.string.theme,
             R.string.settings_player_entry to R.string.player_video_mode_setting,
             R.string.settings_audio_entry to R.string.audio_quality,
-            R.string.audio_sources_title to R.string.soundproof_skip_ai_title,
+            R.string.audio_sources_title to R.string.sound_addons_title,
             R.string.content to R.string.content_language,
             R.string.storage to R.string.downloaded_songs,
             R.string.download_settings to R.string.folder_audio_recent,
@@ -943,6 +949,21 @@ class SettingsNavigationTest {
                     println("PLAYER_SECTIONS_OK: video mode, queue, shuffle, behavior and devices")
                 }
                 R.string.audio_sources_title -> {
+                    listOf(
+                        R.string.sound_bass_title to SoundEffect.BASS,
+                        R.string.sound_clarity_title to SoundEffect.CLARITY,
+                        R.string.sound_vocals_title to SoundEffect.VOCALS,
+                        R.string.sound_spatial_title to SoundEffect.SPATIAL,
+                        R.string.sound_headphones_title to SoundEffect.HEADPHONES,
+                        R.string.sound_night_title to SoundEffect.NIGHT,
+                        R.string.sound_mono_title to SoundEffect.MONO,
+                    ).forEach { (title, effect) ->
+                        toggleAndRestore(title, booleanPreferencesKey("soundAddon_${effect.name.lowercase()}"), false,
+                            clicker = { open(it, switchOnly = true) })
+                    }
+                    toggleAndRestore(R.string.sponsorblock_title, SponsorBlockEnabledKey, false,
+                        clicker = { open(it, switchOnly = true) })
+                    println("SOUND_ADDONS_OK: seven sound effects and SponsorBlock respond and persist")
                     // The real Addons screen owns the single SoundProof setting;
                     // exercise the Compose switch and verify DataStore persistence.
                     toggleAndRestore(R.string.soundproof_skip_ai_title, SoundProofSkipAiKey, false,
