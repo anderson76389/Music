@@ -39,7 +39,9 @@ class PodcastEnrichmentTest {
                         else -> """{"contents":{}}"""
                     }
                 }
-                request.url.host == "returnyoutubedislikeapi.com" -> "{}"
+                // The like counter being down must not hide the details that YouTube did return.
+                request.url.host == "returnyoutubedislikeapi.com" ->
+                    return@MockEngine respond("down", HttpStatusCode.ServiceUnavailable)
                 else -> error("Unexpected request: ${request.url.encodedPath}")
             }
             respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))

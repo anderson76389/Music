@@ -96,8 +96,12 @@ class MusicRecognizerWidgetReceiver : AppWidgetProvider() {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val currentState = prefs.getInt(PREF_STATE, STATE_IDLE)
 
-        // If active → stop
-        if (currentState == STATE_LISTENING || currentState == STATE_PROCESSING) {
+        // If active → stop. The saved state alone is not enough: it stays on LISTENING when Android kills the
+        // app mid-recognition, and the next tap would then stop nothing instead of starting.
+        if (
+            (currentState == STATE_LISTENING || currentState == STATE_PROCESSING) &&
+            MusicRecognitionService.isActive
+        ) {
             context.startService(
                 Intent(context, RecognitionForegroundService::class.java).apply {
                     action = RecognitionForegroundService.ACTION_STOP_WIDGET_RECOGNITION

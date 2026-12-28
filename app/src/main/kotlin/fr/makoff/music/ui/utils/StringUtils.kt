@@ -7,7 +7,7 @@ package fr.makoff.music.ui.utils
 
 import java.text.DecimalFormat
 
-fun numberFormatter(n: Int) =
+fun numberFormatter(n: Long) =
     DecimalFormat("#,###")
         .format(n)
         .replace(",", ".")

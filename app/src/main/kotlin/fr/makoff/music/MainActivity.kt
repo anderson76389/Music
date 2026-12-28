@@ -201,6 +201,9 @@ import fr.makoff.music.ui.utils.appBarScrollBehavior
 import fr.makoff.music.ui.utils.resetHeightOffset
 import fr.makoff.music.utils.ReleaseInfo
 import fr.makoff.music.utils.ReleaseNotesFormatter
+import fr.makoff.music.recognition.MusicRecognitionService
+import fr.makoff.music.recognition.RecognitionForegroundService
+import fr.makoff.music.shazamkit.models.RecognitionStatus
 import fr.makoff.music.utils.SearchRoutes
 import fr.makoff.music.utils.SyncUtils
 import fr.makoff.music.utils.ArtistNameAliases
@@ -1489,6 +1492,14 @@ class MainActivity : FragmentActivity() {
         val autoStart = intent.getBooleanExtra(EXTRA_AUTO_START_RECOGNITION, false)
         intent.action = null
         intent.removeExtra(EXTRA_AUTO_START_RECOGNITION)
+
+        // The notification can outlive the result kept in memory: search the song rather than show an empty screen.
+        val title = intent.getStringExtra(RecognitionForegroundService.EXTRA_RECOGNITION_TITLE)
+        if (title != null && MusicRecognitionService.recognitionStatus.value is RecognitionStatus.Ready) {
+            val artist = intent.getStringExtra(RecognitionForegroundService.EXTRA_RECOGNITION_ARTIST).orEmpty()
+            navController.navigate(SearchRoutes.resultRoute("$title $artist".trim()))
+            return
+        }
         navController.navigate(if (autoStart) "recognition?autoStart=true" else "recognition") {
             launchSingleTop = true
         }
