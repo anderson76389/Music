@@ -198,7 +198,9 @@ class SettingsNavigationTest {
         }
         assertTrue("Control is below the app bar: ${label(id)}", title.top >= safeTop)
         val text = label(id)
-        val switchBounds = if (switchOnly) {
+        // The list can still be settling after a scroll, so locate the switch again for each attempt.
+        fun findSwitch(): android.graphics.Rect? = if (switchOnly) {
+            title = findText(id)
             val control = visibleControls().filter { it.checkable }.minByOrNull {
                 kotlin.math.abs(it.bounds.centerY() - title.centerY())
             }
@@ -207,6 +209,7 @@ class SettingsNavigationTest {
                 kotlin.math.abs(control!!.bounds.centerY() - title.centerY()) < 150)
             control.bounds
         } else null
+        var switchBounds: android.graphics.Rect? = null
         fun visit(node: android.view.accessibility.AccessibilityNodeInfo,
                   parentAction: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
             try {
@@ -231,6 +234,7 @@ class SettingsNavigationTest {
         var activated = false
         repeat(3) {
             if (!activated) {
+                switchBounds = findSwitch()
                 val root = instrumentation.uiAutomation.rootInActiveWindow
                 activated = root != null && visit(root, null)
                 if (!activated) SystemClock.sleep(300)
@@ -785,7 +789,7 @@ class SettingsNavigationTest {
             R.string.appearance to R.string.theme,
             R.string.settings_player_entry to R.string.player_video_mode_setting,
             R.string.settings_audio_entry to R.string.audio_quality,
-            R.string.audio_sources_title to R.string.soundproof_skip_ai_title,
+            R.string.audio_sources_title to R.string.sound_addons_title,
             R.string.content to R.string.content_language,
             R.string.storage to R.string.downloaded_songs,
             R.string.download_settings to R.string.folder_audio_recent,
