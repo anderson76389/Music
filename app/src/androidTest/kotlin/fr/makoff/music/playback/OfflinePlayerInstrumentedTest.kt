@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import fr.makoff.music.FoldableDisplay
 import fr.makoff.music.MainActivity
 import fr.makoff.music.R
 import fr.makoff.music.constants.*
@@ -101,7 +102,7 @@ class OfflinePlayerInstrumentedTest {
         cache.applyContentMetadataMutations(id, metadata)
     }
 
-    @Test(timeout = 210000)
+    @Test(timeout = 270000)
     fun realCachedAudioPlayerControlsQueueAndQuality() = runBlocking {
         await("Offline test requires no active Android network", 20000) {
             context.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null
@@ -413,6 +414,44 @@ class OfflinePlayerInstrumentedTest {
             await("UI Previous failed") { main { active.player.currentMediaItem?.mediaId == tracks[0].id } }
             main { controller.pause() }
             println("PLAYER_TRANSPORT_OK: seek, restart, UI next and previous")
+
+            // Unfolding and folding again must neither restart the activity,
+            // nor close the expanded player, nor interrupt the audio.
+            try {
+                FoldableDisplay.fold()
+                val activity = FoldableDisplay.activity()
+                main { active.player.repeatMode = Player.REPEAT_MODE_ONE; controller.play() }
+                await("Playback before unfolding") { main { active.player.isPlaying } }
+                val interrupted = java.util.concurrent.atomic.AtomicBoolean(false)
+                val listener = object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isPlaying) interrupted.set(true)
+                    }
+                }
+                main { active.player.addListener(listener) }
+                try {
+                    FoldableDisplay.unfold()
+                    assertSame("Unfolding keeps the activity", activity, FoldableDisplay.activity())
+                    val unfoldedCover = requireNotNull(freshControlBounds(context.getString(R.string.player_cover_toggle)))
+                    val unfoldedPause = requireNotNull(freshControlBounds(context.getString(R.string.player_pause)))
+                    device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-unfolded.png")
+                    assertTrue("Controls sit beside the cover: $unfoldedCover / $unfoldedPause",
+                        unfoldedPause.centerX() > unfoldedCover.right)
+                    FoldableDisplay.fold()
+                    assertSame("Folding keeps the activity", activity, FoldableDisplay.activity())
+                    val foldedCover = requireNotNull(freshControlBounds(context.getString(R.string.player_cover_toggle)))
+                    val foldedPause = requireNotNull(freshControlBounds(context.getString(R.string.player_pause)))
+                    device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-folded.png")
+                    assertTrue("Controls are back under the cover", foldedPause.centerY() > foldedCover.bottom)
+                    assertFalse("Audio must not stop while folding", interrupted.get())
+                } finally {
+                    main { active.player.removeListener(listener); controller.pause(); active.player.repeatMode = Player.REPEAT_MODE_OFF }
+                }
+                println("FOLDABLE_PLAYER_OK: same activity, expanded player and uninterrupted audio")
+            } finally {
+                FoldableDisplay.reset()
+            }
+            main { controller.seekTo(0) }
 
             // Regression: selecting a single song from Home/Search used to
             // disable Suivant after the radio UI was removed. The explicit

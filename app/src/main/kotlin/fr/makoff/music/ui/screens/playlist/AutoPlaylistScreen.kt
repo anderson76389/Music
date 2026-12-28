@@ -122,7 +122,11 @@ import fr.makoff.music.ui.menu.AutoPlaylistMenu
 import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.ui.utils.isScrollingUp
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberEnumPreference
@@ -494,6 +498,19 @@ fun AutoPlaylistScreen(
     val fabBackdrop = rememberFloatingButtonBackdrop()
     val canRefresh = playlistType == PlaylistType.LIKE || playlistType == PlaylistType.UPLOADED
 
+    val headerPane = canShowHeaderPane() && !isSearching && !songs.isNullOrEmpty()
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        AutoPlaylistHeader(
+            name = playlist,
+            id = playlistId,
+            songs = songs!!,
+            likeLength = likeLength,
+            downloadState = downloadState,
+            onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
+            modifier = modifier,
+        )
+    }
+
     Box(
         modifier =
             Modifier
@@ -510,8 +527,10 @@ fun AutoPlaylistScreen(
                     },
                 ),
     ) {
+        KeepListTopWhenHeaderMoves(state, headerPane)
+        if (headerPane) HeaderPane { header(Modifier) }
         LazyColumn(
-            modifier = Modifier.floatingButtonSource(fabBackdrop),
+            modifier = Modifier.floatingButtonSource(fabBackdrop).besideHeaderPane(headerPane),
             state = state,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -524,17 +543,9 @@ fun AutoPlaylistScreen(
                         )
                     }
                 } else {
-                    if (!isSearching) {
+                    if (!isSearching && !headerPane) {
                         item(key = "playlist_header") {
-                            AutoPlaylistHeader(
-                                name = playlist,
-                                id = playlistId,
-                                songs = songs!!,
-                                likeLength = likeLength,
-                                downloadState = downloadState,
-                                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                modifier = Modifier.animateItem(),
-                            )
+                            header(Modifier.animateItem())
                         }
                     }
 
@@ -666,7 +677,7 @@ fun AutoPlaylistScreen(
                             .asPaddingValues(),
                     ).align(Alignment.CenterEnd),
             scrollState = state,
-            headerItems = 2,
+            headerItems = if (headerPane) 1 else 2,
         )
 
         if (canRefresh) {

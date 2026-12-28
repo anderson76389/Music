@@ -101,7 +101,11 @@ import fr.makoff.music.ui.component.YouTubeListItem
 import fr.makoff.music.ui.menu.YouTubePlaylistMenu
 import fr.makoff.music.ui.menu.YouTubeSelectionSongMenu
 import fr.makoff.music.ui.menu.YouTubeSongMenu
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberPreference
@@ -189,8 +193,27 @@ fun OnlinePlaylistScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
+    val headerPane = canShowHeaderPane() && !isSearching && playlist != null && songs.isNotEmpty()
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        playlist?.let { playlist ->
+            OnlinePlaylistHeader(
+                playlist = playlist,
+                onSelect = { inSelectMode = true },
+                songs = songs,
+                dbPlaylist = dbPlaylist,
+                coroutineScope = coroutineScope,
+                continuation = viewModel.continuation,
+                isPodcastPlaylist = isPodcastPlaylist,
+                modifier = modifier,
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
+        KeepListTopWhenHeaderMoves(lazyListState, headerPane)
+        if (headerPane) HeaderPane { header(Modifier) }
         LazyColumn(
+            modifier = Modifier.besideHeaderPane(headerPane),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
         ) {
@@ -246,18 +269,9 @@ fun OnlinePlaylistScreen(
                 }
             } else {
                 playlist?.let { playlist ->
-                    if (!isSearching) {
+                    if (!isSearching && !headerPane) {
                         item(key = "playlist_header") {
-                            OnlinePlaylistHeader(
-                                playlist = playlist,
-                                onSelect = { inSelectMode = true },
-                                songs = songs,
-                                dbPlaylist = dbPlaylist,
-                                coroutineScope = coroutineScope,
-                                continuation = viewModel.continuation,
-                                isPodcastPlaylist = isPodcastPlaylist,
-                                modifier = Modifier.animateItem(),
-                            )
+                            header(Modifier.animateItem())
                         }
                     }
 

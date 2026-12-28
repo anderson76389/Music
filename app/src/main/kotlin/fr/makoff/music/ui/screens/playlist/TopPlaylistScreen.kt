@@ -97,7 +97,11 @@ import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.menu.TopPlaylistMenu
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.viewmodels.TopPlaylistViewModel
 
@@ -245,10 +249,25 @@ fun TopPlaylistScreen(
 
     val state = rememberLazyListState()
 
+    val headerPane = canShowHeaderPane() && !isSearching && !songs.isNullOrEmpty()
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        TopPlaylistHeader(
+            name = name,
+            songs = songs!!,
+            likeLength = likeLength,
+            downloadState = downloadState,
+            onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
+            modifier = modifier
+        )
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
+        KeepListTopWhenHeaderMoves(state, headerPane)
+        if (headerPane) HeaderPane { header(Modifier) }
         LazyColumn(
+            modifier = Modifier.besideHeaderPane(headerPane),
             state = state,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -261,16 +280,9 @@ fun TopPlaylistScreen(
                         )
                     }
                 } else {
-                    if (!isSearching) {
+                    if (!isSearching && !headerPane) {
                         item(key = "playlist_header") {
-                            TopPlaylistHeader(
-                                name = name,
-                                songs = songs!!,
-                                likeLength = likeLength,
-                                downloadState = downloadState,
-                                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                modifier = Modifier.animateItem()
-                            )
+                            header(Modifier.animateItem())
                         }
                     }
 
@@ -404,7 +416,7 @@ fun TopPlaylistScreen(
                 )
                 .align(Alignment.CenterEnd),
             scrollState = state,
-            headerItems = 2
+            headerItems = if (headerPane) 1 else 2
         )
 
         TopAppBar(

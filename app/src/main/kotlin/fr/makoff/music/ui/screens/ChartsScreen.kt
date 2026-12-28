@@ -78,6 +78,7 @@ import fr.makoff.music.ui.component.shimmer.ShimmerHost
 import fr.makoff.music.ui.component.shimmer.TextPlaceholder
 import fr.makoff.music.ui.menu.YouTubeSongMenu
 import fr.makoff.music.ui.utils.SnapLayoutInfoProvider
+import fr.makoff.music.ui.utils.WideLayoutPolicy
 import fr.makoff.music.ui.utils.backToMain
 import fr.makoff.music.viewmodels.ChartsViewModel
 
@@ -144,7 +145,7 @@ fun ChartsScreen(
                                     .fillMaxWidth(0.5f),
                         )
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
+                            val horizontalLazyGridItemWidthFactor = WideLayoutPolicy.songColumnFraction(maxWidth)
                             val horizontalLazyGridItemWidth = maxWidth * horizontalLazyGridItemWidthFactor
 
                             LazyHorizontalGrid(
@@ -230,12 +231,12 @@ fun ChartsScreen(
                         }
                         item(key = "section_content_${section.title}") {
                             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
+                                val horizontalLazyGridItemWidthFactor = WideLayoutPolicy.songColumnFraction(maxWidth)
                                 val horizontalLazyGridItemWidth = maxWidth * horizontalLazyGridItemWidthFactor
 
                                 val lazyGridState = rememberLazyGridState()
                                 val snapLayoutInfoProvider =
-                                    remember(lazyGridState) {
+                                    remember(lazyGridState, horizontalLazyGridItemWidthFactor) {
                                         SnapLayoutInfoProvider(
                                             lazyGridState = lazyGridState,
                                             positionInLayout = { layoutSize, itemSize ->

@@ -151,16 +151,25 @@ PY
     adb logcat -c
     adb shell settings get global airplane_mode_on | tee smoke-results/offline-network-state.txt
     grep -q '^1' smoke-results/offline-network-state.txt
-    timeout 240s adb shell am instrument -w -r -e class fr.makoff.music.playback.OfflinePlayerInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/offline-player-tests.txt
+    timeout 300s adb shell am instrument -w -r -e class fr.makoff.music.playback.OfflinePlayerInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/offline-player-tests.txt
     adb pull /data/local/tmp/offline-player-failure.png smoke-results/ || true
     adb logcat -d > smoke-results/offline-player-logcat.txt
     adb exec-out screencap -p > smoke-results/offline-player.png
     adb pull /data/local/tmp/glass-mini-player.png smoke-results/ || true
     adb pull /data/local/tmp/glass-player.png smoke-results/ || true
     adb pull /data/local/tmp/glass-player-menu.png smoke-results/ || true
+    adb pull /data/local/tmp/foldable-player-unfolded.png smoke-results/ || true
+    adb pull /data/local/tmp/foldable-player-folded.png smoke-results/ || true
     adb shell cmd connectivity airplane-mode disable
     grep -Eq 'OK \(1 test\)' smoke-results/offline-player-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/offline-player-tests.txt
+    # Unfolding must keep the running activity and use the wide display.
+    timeout 150s adb shell am instrument -w -r -e class fr.makoff.music.FoldableLayoutInstrumentedTest,fr.makoff.music.playback.PlayerRotationManifestInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/foldable-layout-tests.txt
+    for capture in foldable-playlist-folded foldable-playlist-unfolded foldable-playlist-folded-back foldable-failure; do
+      adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
+    done
+    grep -Eq 'OK \(2 tests\)' smoke-results/foldable-layout-tests.txt
+    ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/foldable-layout-tests.txt
     # Prepare data, then trigger restore outside instrumentation through the real file picker.
     timeout 60s adb shell am instrument -w -r -e class fr.makoff.music.settings.BackupRestoreProbe#prepareAndRestore "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/restore-prepare.txt
     grep -Fq 'OK (1 test)' smoke-results/restore-prepare.txt
@@ -239,18 +248,20 @@ PY
     # Exercise configuration changes on a near-square unfolded 120Hz-style
     # display. This checks actual Activity recreation and theme animations
     # without pretending that an emulator is a physical HONOR Magic V6.
+    # Android caps "wm size" at twice the physical size (320x640 here), so a
+    # larger value would silently leave a narrow display.
     adb logcat -c
     echo "FOLDABLE_STAGE: switching to unfolded display"
-    adb_retry shell wm size 1440x1320
-    adb_retry shell wm density 320
+    adb_retry shell wm size 640x693
+    adb_retry shell wm density 141
     adb_retry shell am start -W -n "$package/fr.makoff.music.MainActivity" > smoke-results/foldable-unfolded-launch.txt
     sleep 5
     adb_retry exec-out screencap -p > smoke-results/foldable-unfolded.png
     adb_retry shell dumpsys activity activities > smoke-results/foldable-unfolded-activities.txt
     python3 scripts/check_resumed_activity.py "$package" smoke-results/foldable-unfolded-activities.txt
     echo "FOLDABLE_STAGE: switching to folded display"
-    adb_retry shell wm size 1080x2400
-    adb_retry shell wm density 420
+    adb_retry shell wm size 320x717
+    adb_retry shell wm density 142
     sleep 4
     adb_retry exec-out screencap -p > smoke-results/foldable-folded.png
     adb_retry shell dumpsys activity activities > smoke-results/foldable-folded-activities.txt

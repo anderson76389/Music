@@ -21,7 +21,9 @@ class PlayerRotationManifestInstrumentedTest {
         val expected = ActivityInfo.CONFIG_ORIENTATION or
             ActivityInfo.CONFIG_SCREEN_SIZE or
             ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
-            ActivityInfo.CONFIG_SCREEN_LAYOUT
+            ActivityInfo.CONFIG_SCREEN_LAYOUT or
+            ActivityInfo.CONFIG_DENSITY or
+            ActivityInfo.CONFIG_COLOR_MODE
         assertEquals(
             "Rotating a playing clip must not recreate MainActivity",
             expected,

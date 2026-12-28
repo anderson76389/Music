@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -80,6 +81,7 @@ import fr.makoff.music.R
 import fr.makoff.music.constants.HideExplicitKey
 import fr.makoff.music.constants.HideVideoSongsKey
 import fr.makoff.music.db.entities.Album
+import fr.makoff.music.db.entities.AlbumWithSongs
 import fr.makoff.music.playback.queues.LocalAlbumRadio
 import fr.makoff.music.ui.component.ClickableArtistText
 import fr.makoff.music.ui.component.IconButton
@@ -91,7 +93,11 @@ import fr.makoff.music.ui.menu.AlbumMenu
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.menu.YouTubeAlbumMenu
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberPreference
@@ -184,217 +190,227 @@ fun AlbumScreen(
         }
     }
 
+    val lazyListState = rememberLazyListState()
+    val headerPane = canShowHeaderPane() && !albumWithSongs?.songs.isNullOrEmpty()
+    val header: @Composable (AlbumWithSongs) -> Unit = { albumWithSongs ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Album Thumbnail - Large centered with shadow
+            Surface(
+                modifier =
+                    Modifier
+                        .size(240.dp)
+                        .shadow(
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(3.dp),
+                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                        ),
+                shape = RoundedCornerShape(3.dp),
+            ) {
+                AsyncImage(
+                    model = albumWithSongs.album.thumbnailUrl?.resize(1080, 1080),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Album Name
+            Text(
+                text = albumWithSongs.album.title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Artist Names - Below the album name
+            ClickableArtistText(
+                artists = albumWithSongs.artists,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                ),
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = Int.MAX_VALUE,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Metadata - Year first, then song count • duration
+            val totalDuration = albumWithSongs.songs.sumOf { it.song.duration }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // Year
+                if (albumWithSongs.album.year != null) {
+                    Text(
+                        text = albumWithSongs.album.year.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                }
+
+                // Song Count • Duration
+                Text(
+                    text =
+                        buildString {
+                            append(
+                                pluralStringResource(
+                                    R.plurals.n_song,
+                                    albumWithSongs.songs.size,
+                                    albumWithSongs.songs.size,
+                                ),
+                            )
+                            if (totalDuration > 0) {
+                                append(" ")
+                                append(makeTimeString(totalDuration * 1000L))
+                            }
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Action Buttons Row
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Like Button - Smaller secondary button
+                Surface(
+                    onClick = {
+                        val album = albumWithSongs.album
+                        syncUtils.bookmarkAlbum(
+                            albumId = album.id,
+                            remotePlaylistId = album.playlistId ?: playlistId.takeIf { it.isNotBlank() },
+                            liked = album.bookmarkedAt == null,
+                        )
+                        database.query {
+                            update(album.localToggleLike())
+                        }
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (albumWithSongs.album.bookmarkedAt !=
+                                        null
+                                    ) {
+                                        R.drawable.favorite
+                                    } else {
+                                        R.drawable.favorite_border
+                                    },
+                                ),
+                            contentDescription = null,
+                            tint =
+                                if (albumWithSongs.album.bookmarkedAt != null) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                // Play Button - Larger primary circular button
+                Surface(
+                    onClick = {
+                        run {
+                            playerConnection.service.getAutomix(playlistId)
+                            playerConnection.playQueue(
+                                LocalAlbumRadio(albumWithSongs),
+                            )
+                        }
+                    },
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.play),
+                            contentDescription = stringResource(R.string.play),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+
+                // Menu Button - Smaller secondary button
+                Surface(
+                    onClick = {
+                        menuState.showCollectionActions {
+                            AlbumMenu(
+                                originalAlbum =
+                                    Album(
+                                        albumWithSongs.album,
+                                        albumWithSongs.artists,
+                                    ),
+                                onDismiss = menuState::dismiss,
+                            )
+                        }
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.more_vert),
+                            contentDescription = stringResource(R.string.more_options),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    KeepListTopWhenHeaderMoves(lazyListState, headerPane)
+    if (headerPane) HeaderPane { albumWithSongs?.let { header(it) } }
     LazyColumn(
+        modifier = Modifier.besideHeaderPane(headerPane),
+        state = lazyListState,
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
     ) {
         val albumWithSongs = albumWithSongs
         if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
-            item(key = "album_header") {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Album Thumbnail - Large centered with shadow
-                    Surface(
-                        modifier =
-                            Modifier
-                                .size(240.dp)
-                                .shadow(
-                                    elevation = 24.dp,
-                                    shape = RoundedCornerShape(3.dp),
-                                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                ),
-                        shape = RoundedCornerShape(3.dp),
-                    ) {
-                        AsyncImage(
-                            model = albumWithSongs.album.thumbnailUrl?.resize(1080, 1080),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Album Name
-                    Text(
-                        text = albumWithSongs.album.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 32.dp),
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Artist Names - Below the album name
-                    ClickableArtistText(
-                        artists = albumWithSongs.artists,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                        ),
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = Int.MAX_VALUE,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Metadata - Year first, then song count • duration
-                    val totalDuration = albumWithSongs.songs.sumOf { it.song.duration }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        // Year
-                        if (albumWithSongs.album.year != null) {
-                            Text(
-                                text = albumWithSongs.album.year.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                            )
-                        }
-
-                        // Song Count • Duration
-                        Text(
-                            text =
-                                buildString {
-                                    append(
-                                        pluralStringResource(
-                                            R.plurals.n_song,
-                                            albumWithSongs.songs.size,
-                                            albumWithSongs.songs.size,
-                                        ),
-                                    )
-                                    if (totalDuration > 0) {
-                                        append(" ")
-                                        append(makeTimeString(totalDuration * 1000L))
-                                    }
-                                },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Action Buttons Row
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Like Button - Smaller secondary button
-                        Surface(
-                            onClick = {
-                                val album = albumWithSongs.album
-                                syncUtils.bookmarkAlbum(
-                                    albumId = album.id,
-                                    remotePlaylistId = album.playlistId ?: playlistId.takeIf { it.isNotBlank() },
-                                    liked = album.bookmarkedAt == null,
-                                )
-                                database.query {
-                                    update(album.localToggleLike())
-                                }
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            if (albumWithSongs.album.bookmarkedAt !=
-                                                null
-                                            ) {
-                                                R.drawable.favorite
-                                            } else {
-                                                R.drawable.favorite_border
-                                            },
-                                        ),
-                                    contentDescription = null,
-                                    tint =
-                                        if (albumWithSongs.album.bookmarkedAt != null) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-
-                        // Play Button - Larger primary circular button
-                        Surface(
-                            onClick = {
-                                run {
-                                    playerConnection.service.getAutomix(playlistId)
-                                    playerConnection.playQueue(
-                                        LocalAlbumRadio(albumWithSongs),
-                                    )
-                                }
-                            },
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = CircleShape,
-                            modifier = Modifier.size(72.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.play),
-                                    contentDescription = stringResource(R.string.play),
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            }
-                        }
-
-                        // Menu Button - Smaller secondary button
-                        Surface(
-                            onClick = {
-                                menuState.showCollectionActions {
-                                    AlbumMenu(
-                                        originalAlbum =
-                                            Album(
-                                                albumWithSongs.album,
-                                                albumWithSongs.artists,
-                                            ),
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = stringResource(R.string.more_options),
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+            if (!headerPane) {
+                item(key = "album_header") { header(albumWithSongs) }
             }
 
             if (filteredSongs.isNotEmpty()) {

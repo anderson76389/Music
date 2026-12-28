@@ -237,7 +237,7 @@ private fun NewMiniPlayer(
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val isTabletLandscape =
-        remember(windowInfo.containerSize.width, configuration.orientation) {
+        remember(windowInfo.containerSize.width, configuration.orientation, density) {
             (windowInfo.containerSize.width / density.density) >= 600f && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         }
 
@@ -698,7 +698,7 @@ private fun LegacyMiniPlayer(
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val isTabletLandscape =
-        remember(windowInfo.containerSize.width, configuration.orientation) {
+        remember(windowInfo.containerSize.width, configuration.orientation, density) {
             (windowInfo.containerSize.width / density.density) >= 600f && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         }
 

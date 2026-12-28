@@ -1,5 +1,7 @@
 package fr.makoff.music.ui.player
 
+import fr.makoff.music.ui.utils.WideLayoutPolicy
+
 /**
  * Folded phones keep the familiar compact vertical player. Unfolded foldables
  * and tablets with two usable dimensions receive the existing two-pane
@@ -11,8 +13,8 @@ internal object PlayerLayoutPolicy {
         isLandscape: Boolean,
         widthDp: Int,
         heightDp: Int,
-    ): Boolean = isLandscape || (widthDp >= 600 && heightDp >= 560)
+    ): Boolean = isLandscape || WideLayoutPolicy.isUnfolded(widthDp, heightDp)
 
     fun artworkBlurRadiusDp(widthDp: Int, heightDp: Int): Int =
-        if (widthDp >= 600 && heightDp >= 560) 64 else 96
+        if (WideLayoutPolicy.isUnfolded(widthDp, heightDp)) 64 else 96
 }

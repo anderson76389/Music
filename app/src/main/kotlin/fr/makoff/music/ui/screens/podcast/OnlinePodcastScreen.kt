@@ -68,6 +68,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.innertube.models.PodcastItem
 import timber.log.Timber
@@ -130,8 +134,29 @@ fun OnlinePodcastScreen(
         }
     }
 
+    val headerPane = canShowHeaderPane() && !isSearching && error == null && podcast != null
+    val header: @Composable () -> Unit = {
+        podcast?.let { podcastItem ->
+            PodcastHeader(
+                podcast = podcastItem,
+                episodeCount = episodes.size,
+                inLibrary = libraryPodcast?.inLibrary == true,
+                onLibraryClick = { viewModel.toggleLibrary() },
+                onViewChannelClick = {
+                    val channelId = podcastItem.channelId ?: podcastItem.author?.id
+                    if (channelId != null) {
+                        navController.navigate("artist/$channelId?isPodcastChannel=true")
+                    }
+                }
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
+        KeepListTopWhenHeaderMoves(lazyListState, headerPane)
+        if (headerPane) HeaderPane { header() }
         LazyColumn(
+            modifier = Modifier.besideHeaderPane(headerPane),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
         ) {
@@ -167,21 +192,9 @@ fun OnlinePodcastScreen(
                 }
             } else {
                 podcast?.let { podcastItem ->
-                    if (!isSearching) {
+                    if (!isSearching && !headerPane) {
                         item(key = "podcast_header") {
-                            val context = LocalContext.current
-                            PodcastHeader(
-                                podcast = podcastItem,
-                                episodeCount = episodes.size,
-                                inLibrary = libraryPodcast?.inLibrary == true,
-                                onLibraryClick = { viewModel.toggleLibrary() },
-                                onViewChannelClick = {
-                                    val channelId = podcastItem.channelId ?: podcastItem.author?.id
-                                    if (channelId != null) {
-                                        navController.navigate("artist/$channelId?isPodcastChannel=true")
-                                    }
-                                }
-                            )
+                            header()
                         }
                     }
 

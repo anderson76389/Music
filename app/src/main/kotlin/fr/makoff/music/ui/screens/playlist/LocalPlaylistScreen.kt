@@ -141,7 +141,11 @@ import fr.makoff.music.ui.menu.LocalPlaylistMenu
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
 import fr.makoff.music.ui.screens.settings.DarkMode
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberEnumPreference
 import fr.makoff.music.utils.rememberPreference
@@ -415,7 +419,10 @@ fun LocalPlaylistScreen(
         )
     }
 
-    val headerItems = 2
+    val headerPane =
+        canShowHeaderPane() && !isSearching &&
+            playlist?.let { it.songCount != 0 || it.playlist.remoteSongCount != 0 } == true
+    val headerItems = if (headerPane) 1 else 2
     val lazyListState = rememberLazyListState()
     var dragInfo by remember {
         mutableStateOf<Pair<Int, Int>?>(null)
@@ -474,10 +481,30 @@ fun LocalPlaylistScreen(
         }
     }
 
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        playlist?.let { playlist ->
+            LocalPlaylistHeader(
+                playlist = playlist,
+                onSelect = { inSelectMode = true },
+                songs = songs,
+                onlinePlaylist = onlinePlaylist,
+                onShowEditDialog = { showEditDialog = true },
+                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
+                onshowDeletePlaylistDialog = { showDeletePlaylistDialog = true },
+                onStartSearch = { isSearching = true },
+                snackbarHostState = snackbarHostState,
+                modifier = modifier,
+            )
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
+        KeepListTopWhenHeaderMoves(lazyListState, headerPane)
+        if (headerPane) HeaderPane { header(Modifier) }
         LazyColumn(
+            modifier = Modifier.besideHeaderPane(headerPane),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
         ) {
@@ -491,20 +518,9 @@ fun LocalPlaylistScreen(
                         )
                     }
                 } else {
-                    if (!isSearching) {
+                    if (!isSearching && !headerPane) {
                         item(key = "playlist_header") {
-                            LocalPlaylistHeader(
-                                playlist = playlist,
-                                onSelect = { inSelectMode = true },
-                                songs = songs,
-                                onlinePlaylist = onlinePlaylist,
-                                onShowEditDialog = { showEditDialog = true },
-                                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                onshowDeletePlaylistDialog = { showDeletePlaylistDialog = true },
-                                onStartSearch = { isSearching = true },
-                                snackbarHostState = snackbarHostState,
-                                modifier = Modifier.animateItem(),
-                            )
+                            header(Modifier.animateItem())
                         }
                     }
 
@@ -731,7 +747,7 @@ fun LocalPlaylistScreen(
                             .asPaddingValues(),
                     ).align(Alignment.CenterEnd),
             scrollState = lazyListState,
-            headerItems = 2,
+            headerItems = headerItems,
         )
 
         TopAppBar(
