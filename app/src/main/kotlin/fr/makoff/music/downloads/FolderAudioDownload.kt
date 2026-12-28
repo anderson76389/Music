@@ -354,26 +354,32 @@ internal suspend fun saveAudioToTree(context: Context, tree: Uri, source: File, 
         currentCoroutineContext().ensureActive()
         if (!document.renameTo(finalName)) throw IOException("Document provider cannot finalize file")
         // SAF writes do not always notify Android's audio index after the final rename.
-        if (document.uri.authority == "com.android.externalstorage.documents") runCatching {
-            val parts = android.provider.DocumentsContract.getDocumentId(document.uri).split(':', limit = 2)
-            if (parts.size == 2) {
-                val root = if (Build.VERSION.SDK_INT >= 30) {
-                    context.getSystemService(android.os.storage.StorageManager::class.java).storageVolumes
-                        .firstOrNull { (parts[0] == "primary" && it.isPrimary) || it.uuid.equals(parts[0], ignoreCase = true) }?.directory
-                } else if (parts[0] == "primary") android.os.Environment.getExternalStorageDirectory() else null
-                root?.canonicalFile?.let { volume ->
-                    val file = File(volume, parts[1]).canonicalFile
-                    if (file.path.startsWith(volume.path + File.separator)) {
-                        android.media.MediaScannerConnection.scanFile(context, arrayOf(file.path),
-                            arrayOf(audioMime(source.extension)), null)
-                    }
-                }
-            }
-        }
+        scanExportedAudio(context, document.uri, source.extension)
         document.uri
     } catch (error: Throwable) {
         runCatching { document.delete() }
         throw error
+    }
+}
+
+/** Ask Android's audio index, which other music apps read, to look at this document again. */
+internal fun scanExportedAudio(context: Context, uri: Uri, extension: String) {
+    if (uri.authority != "com.android.externalstorage.documents") return
+    runCatching {
+        val parts = android.provider.DocumentsContract.getDocumentId(uri).split(':', limit = 2)
+        if (parts.size == 2) {
+            val root = if (Build.VERSION.SDK_INT >= 30) {
+                context.getSystemService(android.os.storage.StorageManager::class.java).storageVolumes
+                    .firstOrNull { (parts[0] == "primary" && it.isPrimary) || it.uuid.equals(parts[0], ignoreCase = true) }?.directory
+            } else if (parts[0] == "primary") android.os.Environment.getExternalStorageDirectory() else null
+            root?.canonicalFile?.let { volume ->
+                val file = File(volume, parts[1]).canonicalFile
+                if (file.path.startsWith(volume.path + File.separator)) {
+                    android.media.MediaScannerConnection.scanFile(context, arrayOf(file.path),
+                        arrayOf(audioMime(extension)), null)
+                }
+            }
+        }
     }
 }
 

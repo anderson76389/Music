@@ -59,7 +59,13 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
     if (source.extension.lowercase() in setOf("m4a", "opus", "ogg") && artwork == null) {
         throw IOException("No usable cover image for ${media.title}; audio export was not published")
     }
-    return runInterruptible(Dispatchers.IO) {
+    return writeAudioTags(context, source, media, track, directory, releaseYear, sharedAlbum, artwork)
+}
+
+/** Remux [source] with exactly these tags and this cover; the audio packets are copied untouched. */
+internal suspend fun writeAudioTags(context: Context, source: File, media: MediaMetadata, track: Int, directory: File,
+    releaseYear: Int?, sharedAlbum: String?, artwork: Cover?): File =
+    runInterruptible(Dispatchers.IO) {
         try {
             YtDlpAudioEngine.initialize(context)
             com.yausername.ffmpeg.FFmpeg.getInstance().init(context.applicationContext)
@@ -130,9 +136,8 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
             if (process.isAlive) process.destroyForcibly()
         }
     }
-}
 
-private data class Cover(val bytes: ByteArray, val width: Int, val height: Int)
+internal class Cover(val bytes: ByteArray, val width: Int, val height: Int)
 internal const val SHARED_ALBUM_ARTIST = "Artistes variés"
 private const val MAX_COVER_BYTES = 2 * 1024 * 1024
 

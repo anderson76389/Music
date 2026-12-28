@@ -99,6 +99,22 @@ fun FolderAudioSettings() {
             }
         }
     }
+    val retagJobs by remember { WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(AlbumRetagWorker.NAME) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val retag = retagJobs.lastOrNull()
+    val retagStatus = when {
+        retag == null || retag.state == WorkInfo.State.CANCELLED -> stringResource(R.string.album_retag_description)
+        retag.state == WorkInfo.State.FAILED -> stringResource(R.string.album_retag_failed)
+        retag.state == WorkInfo.State.SUCCEEDED -> {
+            val result = retag.outputData
+            val changed = result.getInt("changed", 0)
+            val ready = result.getInt("ready", 0)
+            val untouched = result.getInt("untouched", 0)
+            if (untouched > 0) stringResource(R.string.album_retag_partial, changed, ready, untouched)
+            else stringResource(R.string.album_retag_done, changed, ready)
+        }
+        else -> stringResource(R.string.album_retag_running, retag.progress.getInt("done", 0), retag.progress.getInt("total", 0))
+    }
     DownloadFormatSettings(showHelp = false)
     Material3SettingsGroup(
         title = stringResource(R.string.folder_audio_settings),
@@ -107,6 +123,13 @@ fun FolderAudioSettings() {
                 icon = painterResource(R.drawable.storage),
                 title = { Text(stringResource(R.string.folder_audio_choose)) },
                 onClick = { picker.launch(tree.takeIf(String::isNotBlank)?.let(Uri::parse)) },
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.album),
+                title = { Text(stringResource(R.string.album_retag_title)) },
+                description = { Text(retagStatus) },
+                enabled = tree.isNotBlank() && retag?.state?.isFinished != false,
+                onClick = { AlbumRetagWorker.start(context, Uri.parse(tree)) },
             ),
         ),
     )

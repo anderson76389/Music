@@ -819,6 +819,12 @@
     <string name="folder_audio_description">Audio et pochette intégrée.</string>
     <string name="folder_audio_settings">Fichiers audio — yt-dlp</string>
     <string name="folder_audio_choose">Choisir le dossier de destination</string>
+    <string name="album_retag_title">Ranger les sons déjà téléchargés</string>
+    <string name="album_retag_description">Sons seuls dans l’album « Album », sons likés dans « J’aime »</string>
+    <string name="album_retag_running">Rangement : %1$d sur %2$d</string>
+    <string name="album_retag_done">Rangés : %1$d · Déjà en ordre : %2$d</string>
+    <string name="album_retag_partial">Rangés : %1$d · Déjà en ordre : %2$d · Laissés tels quels : %3$d</string>
+    <string name="album_retag_failed">Le dossier de téléchargement n’est pas accessible</string>
     <string name="folder_audio_choose_hint">Créez ou choisissez un sous-dossier, par exemple Téléchargements/Apple Music.</string>
     <string name="folder_audio_ready">Dossier autorisé pour les prochains fichiers</string>
     <string name="folder_audio_queued">Ajouté aux téléchargements de fichiers</string>
