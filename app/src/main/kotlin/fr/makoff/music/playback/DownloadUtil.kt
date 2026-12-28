@@ -256,6 +256,19 @@ constructor(
         removeFromPlayerCache(media.id)
     }
 
+    /** The same document was rewritten with other tags: keep its download date, update only what changed. */
+    internal fun updateExternalAudio(songId: String, uri: android.net.Uri, size: Long) {
+        val current = downloads.value[songId] ?: return
+        if (current.state != Download.STATE_COMPLETED || current.request.uri.scheme != "content") return
+        val request = DownloadRequest.Builder(songId, uri).setCustomCacheKey(songId).setData(current.request.data).build()
+        val progress = androidx.media3.exoplayer.offline.DownloadProgress().apply { bytesDownloaded = size; percentDownloaded = 100f }
+        val updated = Download(request, Download.STATE_COMPLETED, current.startTimeMs, System.currentTimeMillis(), size, 0, 0, progress)
+        (downloadManager.downloadIndex as androidx.media3.exoplayer.offline.WritableDownloadIndex).putDownload(updated)
+        downloads.update { it + (songId to updated) }
+        database.getSongByIdBlocking(songId)?.format?.let { database.upsert(it.copy(contentLength = size)) }
+        songUrlCache.invalidate(songId)
+    }
+
     /** Copy a completed local source to temporary staging without accessing YouTube. */
     fun stageExistingAudio(songId: String, directory: java.io.File): java.io.File? {
         val download = downloads.value[songId] ?: return null

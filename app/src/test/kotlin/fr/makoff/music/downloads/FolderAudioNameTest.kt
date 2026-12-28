@@ -40,6 +40,24 @@ class FolderAudioNameTest {
         assertEquals(listOf("Playlists", "My playlist"), collectionAudioFolders("Playlists", "My playlist", "private-custom"))
     }
 
+    @Test fun soloSongsShareOneAlbumAndLikedSongsAnother() {
+        assertEquals("Album", sharedAlbumTitle(audioDestinationFolders(emptyList(), liked = false)))
+        assertEquals("Album", sharedAlbumTitle(audioDestinationFolders(listOf("Sélections", "Titres"), liked = false)))
+        assertEquals("J'aime", sharedAlbumTitle(audioDestinationFolders(emptyList(), liked = true)))
+        assertEquals("J'aime", sharedAlbumTitle(collectionAudioFolders("Playlists", "Localized likes title", "LM")))
+        assertNull(sharedAlbumTitle(collectionAudioFolders("Playlists", "My playlist", "private-custom")))
+        assertNull(sharedAlbumTitle(collectionAudioFolders("Albums", "Audio", "album-id")))
+    }
+
+    @Test fun onlyFilesNamedAfterTheirTitleCountAsExports() {
+        assertTrue(isExportedName("Mon titre.m4a", "Mon titre"))
+        assertTrue(isExportedName("Mon titre (2).opus", "Mon titre"))
+        assertTrue(isExportedName("Intro (2).m4a", "Intro (2)"))
+        assertTrue(isExportedName(audioFileName("AC/DC: live?", "m4a"), "AC/DC: live?"))
+        assertFalse(isExportedName("01 - Mon titre.m4a", "Mon titre"))
+        assertFalse(isExportedName("Mon titre.m4a", null))
+    }
+
     @org.junit.Test fun exportArtworkUsesUncroppedSourcesWithoutChangingOtherHosts() {
         org.junit.Assert.assertEquals("https://lh3.googleusercontent.com/image=w1024",
             exportArtworkUrls("https://lh3.googleusercontent.com/image=w544-h544-l90-rj", "BaW_jenozKc").first())

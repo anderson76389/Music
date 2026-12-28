@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 
 /** Write portable tags and cover art without decoding/re-encoding the audio packets. */
 internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMetadata, track: Int, directory: File,
-    releaseYear: Int? = media.album?.year): File {
+    releaseYear: Int? = media.album?.year, sharedAlbum: String? = null): File {
     val thumbnailUrls = exportArtworkUrls(media.thumbnailUrl, media.id)
     var cover: Cover? = null
     for (url in thumbnailUrls) {
@@ -59,7 +59,13 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
     if (source.extension.lowercase() in setOf("m4a", "opus", "ogg") && artwork == null) {
         throw IOException("No usable cover image for ${media.title}; audio export was not published")
     }
-    return runInterruptible(Dispatchers.IO) {
+    return writeAudioTags(context, source, media, track, directory, releaseYear, sharedAlbum, artwork)
+}
+
+/** Remux [source] with exactly these tags and this cover; the audio packets are copied untouched. */
+internal suspend fun writeAudioTags(context: Context, source: File, media: MediaMetadata, track: Int, directory: File,
+    releaseYear: Int?, sharedAlbum: String?, artwork: Cover?): File =
+    runInterruptible(Dispatchers.IO) {
         try {
             YtDlpAudioEngine.initialize(context)
             com.yausername.ffmpeg.FFmpeg.getInstance().init(context.applicationContext)
@@ -92,6 +98,8 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
             args += listOf("-f", "ffmetadata", "-i", metadata.absolutePath)
         }
         args += listOf("-map", "0:a:0", "-c:a", "copy", "-map_metadata", if (artwork != null && ogg) "1" else "-1")
+        // Ogg keeps its tags on the audio stream, where old values would win over the new ones.
+        if (ogg) args += listOf("-map_metadata:s:a:0", "-1")
         if (artwork != null && !ogg && source.extension.lowercase() != "aac")
             args += listOf("-map", "1:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic")
         fun tag(key: String, value: String?) {
@@ -99,7 +107,12 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
         }
         tag("title", media.title)
         tag("artist", media.artists.joinToString { it.name })
-        tag("album", media.album?.title)
+        tag("album", sharedAlbum ?: media.album?.title)
+        if (sharedAlbum != null) {
+            // Players group by album AND album artist: without a common one, each artist gets a separate album.
+            tag("album_artist", SHARED_ALBUM_ARTIST)
+            tag("compilation", "1")
+        }
         releaseYear?.takeIf { it in 1..9999 }?.let {
             val year = it.toString().padStart(4, '0')
             tag("date", year)
@@ -125,9 +138,9 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
             if (process.isAlive) process.destroyForcibly()
         }
     }
-}
 
-private data class Cover(val bytes: ByteArray, val width: Int, val height: Int)
+internal class Cover(val bytes: ByteArray, val width: Int, val height: Int)
+internal const val SHARED_ALBUM_ARTIST = "Artistes variés"
 private const val MAX_COVER_BYTES = 2 * 1024 * 1024
 
 internal fun exportArtworkUrls(thumbnail: String?, videoId: String): List<String> = buildList {

@@ -197,6 +197,11 @@ class FolderAudioInstrumentedTest {
                 val tags = android.media.MediaMetadataRetriever()
                 try {
                     tags.setDataSource(context, uri)
+                    val solo = index != 3 && index != 5
+                    assertEquals("Only solo songs lose their own album", if (solo) "Album" else albumTitle,
+                        tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    if (solo) assertEquals("One album artist keeps solo songs in a single album", SHARED_ALBUM_ARTIST,
+                        tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
                     if (format == DownloadAudioFormat.M4A) assertEquals(
                         "Release year survives the actual M4A export", "2023",
                         tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR),
@@ -275,6 +280,88 @@ class FolderAudioInstrumentedTest {
                 println("AUDIO_TAGS_OK: ${tagged.extension}; title, artist, album, full-resolution 1024px artwork above 64 KB, both edges, letterbox and unchanged audio")
             }
         } finally { root.deleteRecursively() }
+    }
+
+    @Test(timeout = 90000) fun existingSoloFilesMoveToTheSharedAlbumWithoutTouchingAudioOrOtherFolders() = runBlocking {
+        val downloads = FolderAudioDownloads.downloadUtil(context)
+        val work = File(context.cacheDir, "retag-${UUID.randomUUID()}").apply { mkdirs() }
+        val cover = File(work, "cover.jpg")
+        val bitmap = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.GREEN)
+        cover.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        bitmap.recycle()
+        val likedId = UUID.randomUUID().toString().replace("-", "").take(11)
+        val token = likedId.take(6)
+        class Exported(val uri: android.net.Uri, val file: File, val title: String)
+        suspend fun export(title: String, format: DownloadAudioFormat, folders: List<String>, fileName: String? = null): Exported {
+            val dir = File(work, UUID.randomUUID().toString()).apply { mkdirs() }
+            val asset = if (format == DownloadAudioFormat.OPUS) "opus.webm" else "aac.m4a"
+            val source = File(dir, asset).apply { writeBytes(android.util.Base64.decode(
+                instrumentation.context.assets.open("audio/$asset.base64").use { it.readBytes() }, android.util.Base64.DEFAULT)) }
+            val raw = YtDlpAudioEngine.reuse(context, source, format, dir, "retag-$token")!!
+            val media = fr.makoff.music.models.MediaMetadata("BaW_jenozKc", title,
+                listOf(fr.makoff.music.models.MediaMetadata.Artist("test", "Retag artist")), 1,
+                thumbnailUrl = android.net.Uri.fromFile(cover).toString(),
+                album = fr.makoff.music.models.MediaMetadata.Album("old", "Old album", 2021))
+            val tagged = tagAudioFile(context, raw, media, 0, dir)
+            return Exported(saveAudioToTree(context, tree, tagged, fileName ?: audioFileName(title, tagged.extension), folders), tagged, title)
+        }
+        val exports = mutableListOf<Exported>()
+        fun read(export: Exported) = File(work, "read-${UUID.randomUUID()}.${export.file.extension}").apply {
+            writeBytes(context.contentResolver.openInputStream(export.uri)!!.use { it.readBytes() })
+        }
+        try {
+            val solo = DownloadAudioFormat.portableChoices.map { export("Retag solo $token ${it.name}", it, listOf("Audio")) }
+            val likedLater = export("Retag liked $token", DownloadAudioFormat.M4A, listOf("Audio"))
+            val liked = export("Retag folder $token", DownloadAudioFormat.M4A, listOf(AutoLikedDownloads.FOLDER))
+            val fullAlbum = export("Retag album $token", DownloadAudioFormat.M4A, listOf("Albums", "Retag $token"))
+            val personal = export("Retag personal $token", DownloadAudioFormat.M4A, listOf("Audio"), "01 - personal $token.m4a")
+            exports += solo + likedLater + liked + fullAlbum + personal
+            downloads.registerExternalAudio(fr.makoff.music.models.MediaMetadata(likedId, likedLater.title, emptyList(), 1),
+                likedLater.uri, likedLater.file.length())
+            downloads.database.update(requireNotNull(downloads.database.songEntity(likedId)).toggleLike(syncToYouTube = false))
+
+            val first = retagExportedAlbums(context, tree, File(work, "staging"))
+            assertTrue("Solo and liked files are rewritten: $first", first.changed >= solo.size + 2)
+            for ((export, album) in solo.map { it to "Album" } + listOf(likedLater to "J'aime", liked to "J'aime")) {
+                val file = read(export)
+                val tags = android.media.MediaMetadataRetriever()
+                try {
+                    tags.setDataSource(file.absolutePath)
+                    assertEquals(export.title, album, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    assertEquals(SHARED_ALBUM_ARTIST, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
+                    assertEquals(export.title, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertEquals("Retag artist", tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST))
+                    assertEquals("2021", tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR))
+                    val before = android.media.MediaMetadataRetriever()
+                    try {
+                        before.setDataSource(export.file.absolutePath)
+                        assertArrayEquals("The cover is kept byte for byte", before.embeddedPicture, tags.embeddedPicture)
+                    } finally { before.release() }
+                } finally { tags.release() }
+                assertArrayEquals("The music itself is unchanged", audioPackets(export.file), audioPackets(file))
+            }
+            assertArrayEquals("A full album is untouched", fullAlbum.file.readBytes(), read(fullAlbum).readBytes())
+            assertArrayEquals("A personal file is untouched", personal.file.readBytes(), read(personal).readBytes())
+            assertEquals("The rewritten file is still the offline source", likedLater.uri, downloads.externalAudioUri(likedId))
+            assertEquals(read(likedLater).length(), downloads.downloads.value[likedId]?.contentLength)
+            assertTrue("No temporary file remains", DocumentFile.fromTreeUri(context, tree)!!.findFile("Audio")!!.listFiles()
+                .none { it.name.orEmpty().contains(".makoff-") })
+
+            // An interruption between the two renames leaves only the ".makoff-old" original.
+            assertNotNull(DocumentsContract.renameDocument(context.contentResolver, solo.first().uri,
+                "${audioFileName(solo.first().title, solo.first().file.extension)}.makoff-old"))
+            val second = retagExportedAlbums(context, tree, File(work, "staging"))
+            assertEquals("A second run changes nothing", 0, second.changed)
+            assertTrue("An interrupted original is put back", read(solo.first()).length() > 0)
+            println("ALBUM_RETAG_OK: solo files to Album, liked files to J'aime, same audio and cover; albums and personal files untouched")
+        } finally {
+            (downloads.downloadManager.downloadIndex as androidx.media3.exoplayer.offline.WritableDownloadIndex).removeDownload(likedId)
+            downloads.downloads.value = downloads.downloads.value - likedId
+            downloads.database.songEntity(likedId)?.let { downloads.database.delete(it) }
+            exports.forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it.uri) } }
+            work.deleteRecursively()
+        }
     }
 
     @Test(timeout = 60000) fun clearDownloadsRemovesNativeAndSharedEntriesAndHonorsPublicFileChoice() = runBlocking {
@@ -676,6 +763,8 @@ class FolderAudioInstrumentedTest {
                 try {
                     tags.setDataSource(taggedLiked.absolutePath)
                     assertEquals(media.title, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertEquals("J'aime", tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    assertEquals(SHARED_ALBUM_ARTIST, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
                 } finally { tags.release() }
             } finally { taggedLiked.delete() }
             val likedFolder = requireNotNull(DocumentFile.fromTreeUri(context, tree)?.findFile(AutoLikedDownloads.FOLDER))
