@@ -187,7 +187,7 @@ internal class SoundProofRepository(private val context: Context) {
         const val DUMP_URL = "https://raw.githubusercontent.com/NuclearBlox/SoundProof-Dumps/main/data/artists.json"
         const val REFRESH_AFTER_MS = 24L * 60 * 60 * 1000
         const val RETRY_AFTER_MS = 60L * 60 * 1000
-        const val MAX_DOWNLOAD_BYTES = 8L * 1024 * 1024
+        const val MAX_DOWNLOAD_BYTES = 32L * 1024 * 1024
     }
 }
 

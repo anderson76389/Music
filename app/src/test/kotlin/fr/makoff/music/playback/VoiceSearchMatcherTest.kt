@@ -47,6 +47,13 @@ class VoiceSearchMatcherTest {
         )
     }
 
+    @Test
+    fun `accents do not prevent a match`() {
+        val songs = listOf(song("Ça ira", "Joyce"), song("Été", "Zoé"))
+        assertEquals("Ça ira", VoiceSearchMatcher.findBest("ca ira", songs)?.song?.title)
+        assertEquals("Été", VoiceSearchMatcher.findBest("ete zoe", songs)?.song?.title)
+    }
+
     // Ranking
     @Test
     fun `exact match scores 1 and is order-independent`() {
