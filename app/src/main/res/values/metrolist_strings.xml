@@ -618,6 +618,8 @@
     <string name="no_match_found">No match found</string>
     <string name="recognition_error">Recognition error</string>
     <string name="try_again">Try again</string>
+    <string name="recognition_no_match_hint">Rapprochez le téléphone de la musique, puis réessayez.</string>
+    <string name="recognition_microphone_unavailable">Le micro ne capte aucun son. Vérifiez qu\'il est autorisé dans les réglages Android et qu\'aucune autre application ne l\'utilise.</string>
     <string name="recognition_history">Recognition history</string>
     <string name="clear_recognition_history">Clear recognition history</string>
     <string name="clear_recognition_history_confirm">Are you sure you want to clear all recognition history?</string>

@@ -1,102 +1,46 @@
 package fr.makoff.music.recognition
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import timber.log.Timber
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Data class representing decoded audio data with its properties.
+ * Windowed-sinc resampler for mono 16-bit PCM.
+ *
+ * The low-pass is what matters here: without it everything above 8 kHz folds back into the
+ * 250-5500 Hz bands that Shazam fingerprints and creates peaks that do not exist in the song.
  */
-data class DecodedAudio(
-    val data: ByteArray,
-    val channelCount: Int,
-    val sampleRate: Int,
-    val pcmEncoding: Int,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-        other as DecodedAudio
-        return data.contentEquals(other.data) &&
-                channelCount == other.channelCount &&
-                sampleRate == other.sampleRate &&
-                pcmEncoding == other.pcmEncoding
-    }
+internal object AudioResampler {
+    private const val ZERO_CROSSINGS = 16
 
-    override fun hashCode(): Int {
-        var result = data.contentHashCode()
-        result = 31 * result + channelCount
-        result = 31 * result + sampleRate
-        result = 31 * result + pcmEncoding
-        return result
-    }
-}
+    fun resample(
+        input: ShortArray,
+        inputRate: Int,
+        outputRate: Int,
+    ): ShortArray {
+        if (inputRate == outputRate) return input
 
-/**
- * Audio resampler using linear interpolation.
- * Resamples mono 16-bit PCM audio to the required sample rate for fingerprinting.
- */
-object AudioResampler {
-    private const val TAG = "AudioResampler"
+        val step = inputRate.toDouble() / outputRate
+        val cutoff = min(1.0, 1.0 / step) * 0.95
+        val halfWidth = ZERO_CROSSINGS / cutoff
 
-    suspend fun resample(
-        decodedAudio: DecodedAudio,
-        outputSampleRate: Int
-    ): Result<DecodedAudio> = withContext(Dispatchers.Default) {
-        if (decodedAudio.sampleRate == outputSampleRate) {
-            Timber.tag(TAG).d("Sample rate already matches (%dHz), skipping resample", outputSampleRate)
-            return@withContext Result.success(decodedAudio)
-        }
-
-        try {
-            Timber.tag(TAG).d("Resampling: %dHz → %dHz, %d bytes input", decodedAudio.sampleRate, outputSampleRate, decodedAudio.data.size)
-
-            val inputSamples = shortArrayFromByteArray(decodedAudio.data)
-            val ratio = outputSampleRate.toDouble() / decodedAudio.sampleRate
-            val outputLength = (inputSamples.size * ratio).toInt()
-            val outputSamples = ShortArray(outputLength)
-
-            for (i in 0 until outputLength) {
-                ensureActive()
-                val srcPos = i / ratio
-                val srcIndex = srcPos.toInt()
-                val fraction = srcPos - srcIndex
-                val sample = if (srcIndex + 1 < inputSamples.size) {
-                    (inputSamples[srcIndex] * (1.0 - fraction) + inputSamples[srcIndex + 1] * fraction).toInt().toShort()
-                } else {
-                    inputSamples[srcIndex]
-                }
-                outputSamples[i] = sample
+        return ShortArray((input.size / step).toInt()) { index ->
+            val center = index * step
+            val first = (center - halfWidth).toInt().coerceAtLeast(0)
+            val last = (center + halfWidth).toInt().coerceAtMost(input.lastIndex)
+            var sum = 0.0
+            var weights = 0.0
+            for (position in first..last) {
+                val distance = position - center
+                val x = PI * distance * cutoff
+                val sinc = if (x == 0.0) 1.0 else sin(x) / x
+                val weight = sinc * (0.5 + 0.5 * cos(PI * distance / halfWidth))
+                sum += input[position] * weight
+                weights += weight
             }
-
-            val resampledData = byteArrayFromShortArray(outputSamples)
-            Timber.tag(TAG).d("Resampling complete: %d bytes output, %dHz, %d channels", resampledData.size, outputSampleRate, decodedAudio.channelCount)
-
-            Result.success(DecodedAudio(
-                data = resampledData,
-                channelCount = decodedAudio.channelCount,
-                sampleRate = outputSampleRate,
-                pcmEncoding = decodedAudio.pcmEncoding,
-            ))
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Audio resampling failed")
-            ensureActive()
-            Result.failure(e)
+            (sum / weights).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
-    }
-
-    private fun shortArrayFromByteArray(data: ByteArray): ShortArray {
-        val shorts = ShortArray(data.size / 2)
-        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shorts)
-        return shorts
-    }
-
-    private fun byteArrayFromShortArray(shorts: ShortArray): ByteArray {
-        val bytes = ByteArray(shorts.size * 2)
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(shorts)
-        return bytes
     }
 }

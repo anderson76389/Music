@@ -6,7 +6,9 @@
 package fr.makoff.music.ui.screens.recognition
 
 import android.Manifest
-import android.content.pm.PackageManager
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -59,8 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,20 +78,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import fr.makoff.music.LocalDatabase
 import fr.makoff.music.R
-import fr.makoff.music.db.entities.RecognitionHistory
+import fr.makoff.music.recognition.MusicRecognitionService
 import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.utils.backToMain
 import fr.makoff.music.utils.SearchRoutes
 import fr.makoff.music.shazamkit.models.RecognitionResult
 import fr.makoff.music.shazamkit.models.RecognitionStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,103 +95,48 @@ fun RecognitionScreen(
     autoStart: Boolean = false,
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
-    val coroutineScope = rememberCoroutineScope()
 
-    // Only reset in Ready state: Listening/Processing belong to a running widget-service
-    // recognition that must not be cancelled; Success/NoMatch/Error are results pending
-    // display and history saving.
-    LaunchedEffect(Unit) {
-        if (fr.makoff.music.recognition.MusicRecognitionService.recognitionStatus.value
-                is RecognitionStatus.Ready
-        ) {
-            fr.makoff.music.recognition.MusicRecognitionService
-                .reset()
-        }
-    }
+    // Recognition started here, as opposed to the widget or the tile, whose service outlives this screen.
+    var startedHere by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
-            fr.makoff.music.recognition.MusicRecognitionService
-                .reset()
+            // Unfolding the phone may recreate the activity: keep listening and keep the result.
+            if (!context.isChangingConfigurations()) {
+                if (startedHere) MusicRecognitionService.cancel() else MusicRecognitionService.reset()
+            }
         }
     }
 
     // Observe recognition status from service for real-time updates (Listening -> Processing -> Result)
-    val recognitionStatus by fr.makoff.music.recognition.MusicRecognitionService.recognitionStatus
-        .collectAsStateWithLifecycle()
+    val recognitionStatus by MusicRecognitionService.recognitionStatus.collectAsStateWithLifecycle()
 
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                == PackageManager.PERMISSION_GRANTED,
-        )
+    fun launchRecognition() {
+        startedHere = !MusicRecognitionService.isActive
+        MusicRecognitionService.start(context)
     }
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
         ) { isGranted ->
-            hasPermission = isGranted
-            if (isGranted) {
-                coroutineScope.launch {
-                    fr.makoff.music.recognition.MusicRecognitionService
-                        .recognize(context)
-                }
-            }
+            if (isGranted) launchRecognition()
         }
 
     fun startRecognition() {
-        if (hasPermission) {
-            coroutineScope.launch {
-                fr.makoff.music.recognition.MusicRecognitionService
-                    .recognize(context)
-            }
+        if (MusicRecognitionService.hasRecordPermission(context)) {
+            launchRecognition()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
+    var autoStartPending by rememberSaveable { mutableStateOf(autoStart) }
     LaunchedEffect(Unit) {
-        if (autoStart &&
-            fr.makoff.music.recognition.MusicRecognitionService.recognitionStatus.value
-                is RecognitionStatus.Ready
-        ) {
+        if (autoStartPending && MusicRecognitionService.recognitionStatus.value is RecognitionStatus.Ready) {
             startRecognition()
         }
-    }
-
-    fun resetToReady() {
-        fr.makoff.music.recognition.MusicRecognitionService
-            .reset()
-    }
-
-    fun saveToHistory(result: RecognitionResult) {
-        // Skip if the widget service already persisted this result to avoid a duplicate entry
-        if (fr.makoff.music.recognition.MusicRecognitionService.resultSavedExternally) return
-        coroutineScope.launch(Dispatchers.IO) {
-            database.query {
-                insert(
-                    RecognitionHistory(
-                        trackId = result.trackId,
-                        title = result.title,
-                        artist = result.artist,
-                        album = result.album,
-                        coverArtUrl = result.coverArtUrl,
-                        coverArtHqUrl = result.coverArtHqUrl,
-                        genre = result.genre,
-                        releaseDate = result.releaseDate,
-                        label = result.label,
-                        shazamUrl = result.shazamUrl,
-                        appleMusicUrl = result.appleMusicUrl,
-                        spotifyUrl = result.spotifyUrl,
-                        isrc = result.isrc,
-                        youtubeVideoId = result.youtubeVideoId,
-                        recognizedAt = LocalDateTime.now(),
-                    ),
-                )
-            }
-        }
+        autoStartPending = false
     }
 
     Scaffold(
@@ -247,10 +188,7 @@ fun RecognitionScreen(
 
                     is RecognitionStatus.Listening -> {
                         ListeningState(
-                            onCancel = {
-                                fr.makoff.music.recognition.MusicRecognitionService
-                                    .reset()
-                            },
+                            onCancel = MusicRecognitionService::cancel,
                         )
                     }
 
@@ -269,8 +207,7 @@ fun RecognitionScreen(
                             onTryAgain = {
                                 startRecognition()
                             },
-                            onClose = ::resetToReady,
-                            onSaveToHistory = ::saveToHistory,
+                            onClose = MusicRecognitionService::reset,
                         )
                     }
 
@@ -296,6 +233,13 @@ fun RecognitionScreen(
         }
     }
 }
+
+private tailrec fun Context.isChangingConfigurations(): Boolean =
+    when (this) {
+        is Activity -> isChangingConfigurations
+        is ContextWrapper -> baseContext.isChangingConfigurations()
+        else -> false
+    }
 
 @Composable
 private fun ReadyState(onStartRecognition: () -> Unit) {
@@ -484,13 +428,7 @@ private fun SuccessState(
     onPlayOnApp: (RecognitionResult) -> Unit,
     onTryAgain: () -> Unit,
     onClose: () -> Unit,
-    onSaveToHistory: (RecognitionResult) -> Unit,
 ) {
-    // Save to history when success is shown
-    LaunchedEffect(result) {
-        onSaveToHistory(result)
-    }
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),

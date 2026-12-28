@@ -24,13 +24,11 @@ import coil3.toBitmap
 import fr.makoff.music.MainActivity
 import fr.makoff.music.R
 import fr.makoff.music.db.DatabaseDao
-import fr.makoff.music.db.entities.RecognitionHistory
 import fr.makoff.music.widget.MusicRecognizerWidgetReceiver
 import fr.makoff.music.shazamkit.models.RecognitionResult
 import fr.makoff.music.shazamkit.models.RecognitionStatus
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +44,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
-import java.time.LocalDateTime
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -98,6 +95,8 @@ class RecognitionForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        // Android cuts the microphone once the service is gone, so the recognition cannot go on without it.
+        if (recognitionJob?.isActive == true) MusicRecognitionService.cancel()
         recognitionJob?.cancel()
         statusJob?.cancel()
         pulseJob?.cancel()
@@ -185,18 +184,15 @@ class RecognitionForegroundService : Service() {
         statusJob =
             serviceScope.launch {
                 MusicRecognitionService.recognitionStatus.collect { status ->
-                    if (status !is RecognitionStatus.Ready) renderStatus(status)
+                    // The outcome comes from recognize(): the screen may clear it before it is collected here.
+                    if (status is RecognitionStatus.Processing) renderStatus(status)
                 }
             }
         recognitionJob =
             serviceScope.launch {
                 val result = MusicRecognitionService.recognize(this@RecognitionForegroundService)
-                if (
-                    result is RecognitionStatus.Error &&
-                    MusicRecognitionService.recognitionStatus.value !is RecognitionStatus.Error
-                ) {
-                    renderStatus(result)
-                }
+                statusJob?.cancel()
+                renderStatus(result)
             }
     }
 
@@ -228,8 +224,10 @@ class RecognitionForegroundService : Service() {
                 finishWithMessage(R.string.recognition_notification_failed)
             }
 
+            // Cancelled from the recognition screen
             is RecognitionStatus.Ready -> {
-                return
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
             }
         }
     }
@@ -339,34 +337,6 @@ class RecognitionForegroundService : Service() {
             .putString(PREF_COVER_ART_PATH, artPath)
             .putInt(PREF_PULSE_FRAME, 0)
             .apply()
-
-        runCatching {
-            EntryPointAccessors
-                .fromApplication(
-                    applicationContext,
-                    RecognitionEntryPoint::class.java,
-                ).databaseDao()
-                .insert(
-                    RecognitionHistory(
-                        trackId = result.trackId,
-                        title = result.title,
-                        artist = result.artist,
-                        album = result.album,
-                        coverArtUrl = result.coverArtUrl,
-                        coverArtHqUrl = result.coverArtHqUrl,
-                        genre = result.genre,
-                        releaseDate = result.releaseDate,
-                        label = result.label,
-                        shazamUrl = result.shazamUrl,
-                        appleMusicUrl = result.appleMusicUrl,
-                        spotifyUrl = result.spotifyUrl,
-                        isrc = result.isrc,
-                        youtubeVideoId = result.youtubeVideoId,
-                        recognizedAt = LocalDateTime.now(),
-                    ),
-                )
-            MusicRecognitionService.resultSavedExternally = true
-        }.onFailure { Timber.e(it, "Failed to save recognition result") }
     }
 
     private fun saveWidgetFailure(
@@ -383,6 +353,7 @@ class RecognitionForegroundService : Service() {
     }
 
     private fun stopWidgetRecognition() {
+        MusicRecognitionService.cancel()
         recognitionJob?.cancel()
         pulseJob?.cancel()
         saveWidgetState(STATE_IDLE)
