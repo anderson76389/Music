@@ -9,15 +9,16 @@ import androidx.test.uiautomator.UiDevice
 
 /**
  * Same dp sizes as the HONOR Magic V6 displays (2172 x 2352 inside, 1080 x 2420
- * outside, at 480 dpi), rendered at half resolution for software emulators.
+ * outside, at 480 dpi). Android silently caps `wm size` at twice the physical
+ * size, 320 x 640 on the CI emulators, hence the low resolution and density.
  */
 internal object FoldableDisplay {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
 
-    fun unfold() = apply(1086, 1176, 240) { it in 700..740 }
+    fun unfold() = apply(640, 693, 141) { it in 700..740 }
 
-    fun fold() = apply(540, 1210, 240) { it in 340..380 }
+    fun fold() = apply(320, 717, 142) { it in 340..380 }
 
     fun reset() {
         device.executeShellCommand("wm size reset")

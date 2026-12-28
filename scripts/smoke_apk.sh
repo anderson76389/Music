@@ -248,18 +248,20 @@ PY
     # Exercise configuration changes on a near-square unfolded 120Hz-style
     # display. This checks actual Activity recreation and theme animations
     # without pretending that an emulator is a physical HONOR Magic V6.
+    # Android caps "wm size" at twice the physical size (320x640 here), so a
+    # larger value would silently leave a narrow display.
     adb logcat -c
     echo "FOLDABLE_STAGE: switching to unfolded display"
-    adb_retry shell wm size 1440x1320
-    adb_retry shell wm density 320
+    adb_retry shell wm size 640x693
+    adb_retry shell wm density 141
     adb_retry shell am start -W -n "$package/fr.makoff.music.MainActivity" > smoke-results/foldable-unfolded-launch.txt
     sleep 5
     adb_retry exec-out screencap -p > smoke-results/foldable-unfolded.png
     adb_retry shell dumpsys activity activities > smoke-results/foldable-unfolded-activities.txt
     python3 scripts/check_resumed_activity.py "$package" smoke-results/foldable-unfolded-activities.txt
     echo "FOLDABLE_STAGE: switching to folded display"
-    adb_retry shell wm size 1080x2400
-    adb_retry shell wm density 420
+    adb_retry shell wm size 320x717
+    adb_retry shell wm density 142
     sleep 4
     adb_retry exec-out screencap -p > smoke-results/foldable-folded.png
     adb_retry shell dumpsys activity activities > smoke-results/foldable-folded-activities.txt
