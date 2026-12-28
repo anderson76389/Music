@@ -168,6 +168,8 @@ PY
     for capture in foldable-playlist-folded foldable-playlist-unfolded foldable-playlist-folded-back foldable-failure; do
       adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
     done
+    # TEMPORARY visual review, removed before merging.
+    for shot in smoke-results/foldable-p*.png; do echo "SHOT_BEGIN $shot"; base64 -w 3000 "$shot"; echo "SHOT_END"; done
     grep -Eq 'OK \(2 tests\)' smoke-results/foldable-layout-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/foldable-layout-tests.txt
     # Prepare data, then trigger restore outside instrumentation through the real file picker.
