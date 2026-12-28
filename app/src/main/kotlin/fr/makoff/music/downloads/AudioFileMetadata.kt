@@ -98,6 +98,8 @@ internal suspend fun writeAudioTags(context: Context, source: File, media: Media
             args += listOf("-f", "ffmetadata", "-i", metadata.absolutePath)
         }
         args += listOf("-map", "0:a:0", "-c:a", "copy", "-map_metadata", if (artwork != null && ogg) "1" else "-1")
+        // Ogg keeps its tags on the audio stream, where old values would win over the new ones.
+        if (ogg) args += listOf("-map_metadata:s:a:0", "-1")
         if (artwork != null && !ogg && source.extension.lowercase() != "aac")
             args += listOf("-map", "1:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic")
         fun tag(key: String, value: String?) {
