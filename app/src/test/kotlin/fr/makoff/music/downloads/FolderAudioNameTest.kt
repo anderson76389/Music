@@ -40,6 +40,15 @@ class FolderAudioNameTest {
         assertEquals(listOf("Playlists", "My playlist"), collectionAudioFolders("Playlists", "My playlist", "private-custom"))
     }
 
+    @Test fun soloSongsShareOneAlbumAndLikedSongsAnother() {
+        assertEquals("Album", sharedAlbumTitle(audioDestinationFolders(emptyList(), liked = false)))
+        assertEquals("Album", sharedAlbumTitle(audioDestinationFolders(listOf("Sélections", "Titres"), liked = false)))
+        assertEquals("J'aime", sharedAlbumTitle(audioDestinationFolders(emptyList(), liked = true)))
+        assertEquals("J'aime", sharedAlbumTitle(collectionAudioFolders("Playlists", "Localized likes title", "LM")))
+        assertNull(sharedAlbumTitle(collectionAudioFolders("Playlists", "My playlist", "private-custom")))
+        assertNull(sharedAlbumTitle(collectionAudioFolders("Albums", "Audio", "album-id")))
+    }
+
     @org.junit.Test fun exportArtworkUsesUncroppedSourcesWithoutChangingOtherHosts() {
         org.junit.Assert.assertEquals("https://lh3.googleusercontent.com/image=w1024",
             exportArtworkUrls("https://lh3.googleusercontent.com/image=w544-h544-l90-rj", "BaW_jenozKc").first())

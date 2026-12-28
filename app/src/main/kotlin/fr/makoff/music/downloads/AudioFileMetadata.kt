@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 
 /** Write portable tags and cover art without decoding/re-encoding the audio packets. */
 internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMetadata, track: Int, directory: File,
-    releaseYear: Int? = media.album?.year): File {
+    releaseYear: Int? = media.album?.year, sharedAlbum: String? = null): File {
     val thumbnailUrls = exportArtworkUrls(media.thumbnailUrl, media.id)
     var cover: Cover? = null
     for (url in thumbnailUrls) {
@@ -99,7 +99,12 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
         }
         tag("title", media.title)
         tag("artist", media.artists.joinToString { it.name })
-        tag("album", media.album?.title)
+        tag("album", sharedAlbum ?: media.album?.title)
+        if (sharedAlbum != null) {
+            // Players group by album AND album artist: without a common one, each artist gets a separate album.
+            tag("album_artist", SHARED_ALBUM_ARTIST)
+            tag("compilation", "1")
+        }
         releaseYear?.takeIf { it in 1..9999 }?.let {
             val year = it.toString().padStart(4, '0')
             tag("date", year)
@@ -128,6 +133,7 @@ internal suspend fun tagAudioFile(context: Context, source: File, media: MediaMe
 }
 
 private data class Cover(val bytes: ByteArray, val width: Int, val height: Int)
+internal const val SHARED_ALBUM_ARTIST = "Artistes variés"
 private const val MAX_COVER_BYTES = 2 * 1024 * 1024
 
 internal fun exportArtworkUrls(thumbnail: String?, videoId: String): List<String> = buildList {

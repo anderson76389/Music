@@ -197,6 +197,11 @@ class FolderAudioInstrumentedTest {
                 val tags = android.media.MediaMetadataRetriever()
                 try {
                     tags.setDataSource(context, uri)
+                    val solo = index != 3 && index != 5
+                    assertEquals("Only solo songs lose their own album", if (solo) "Album" else albumTitle,
+                        tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    if (solo) assertEquals("One album artist keeps solo songs in a single album", SHARED_ALBUM_ARTIST,
+                        tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
                     if (format == DownloadAudioFormat.M4A) assertEquals(
                         "Release year survives the actual M4A export", "2023",
                         tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR),
@@ -676,6 +681,8 @@ class FolderAudioInstrumentedTest {
                 try {
                     tags.setDataSource(taggedLiked.absolutePath)
                     assertEquals(media.title, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertEquals("J'aime", tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    assertEquals(SHARED_ALBUM_ARTIST, tags.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
                 } finally { tags.release() }
             } finally { taggedLiked.delete() }
             val likedFolder = requireNotNull(DocumentFile.fromTreeUri(context, tree)?.findFile(AutoLikedDownloads.FOLDER))

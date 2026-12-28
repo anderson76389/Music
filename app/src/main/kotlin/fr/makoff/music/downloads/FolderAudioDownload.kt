@@ -431,17 +431,21 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                             fr.makoff.music.innertube.YouTube.album(it, withSongs = false).getOrNull()?.album?.year
                         }
                     }
-                val source = tagAudioFile(applicationContext, raw, media, inputData.getInt("track", 0), directory, year)
+                val folders = inputData.getStringArray("folders")?.toList().orEmpty()
+                val sharedAlbum = sharedAlbumTitle(folders)
+                // A selection's order is not a track number inside the album shared by every solo song.
+                val track = if (sharedAlbum != null) 0 else inputData.getInt("track", 0)
+                val source = tagAudioFile(applicationContext, raw, media, track, directory, year, sharedAlbum)
                 exporting = true
                 setProgress(workDataOf("copying" to true))
                 val name = audioFileName(title, source.extension)
-                val uri = saveAudioToTree(applicationContext, tree, source, name, inputData.getStringArray("folders")?.toList().orEmpty())
+                val uri = saveAudioToTree(applicationContext, tree, source, name, folders)
                 currentCoroutineContext().ensureActive()
                 // Removing a completed native download during export must not restore it.
                 if (cachedAudio == null && downloads.downloadManager.downloadIndex.getDownload(videoId)?.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED)
                     return@withPermit Result.failure(workDataOf("error" to "cancelled"))
                 downloads.registerExternalAudio(media, uri, source.length())
-                if (inputData.getStringArray("folders")?.toList() == listOf(AutoLikedDownloads.FOLDER)) {
+                if (folders == listOf(AutoLikedDownloads.FOLDER)) {
                     applicationContext.dataStore.edit {
                         it[AutoLikedDownloads.documentKey(tree.toString(), videoId)] = uri.toString()
                     }
@@ -552,6 +556,13 @@ internal fun isLikedPlaylist(id: String): Boolean = id in setOf("liked", "LM", "
 internal fun collectionAudioFolders(kind: String, title: String, id: String): List<String> =
     if (kind == "Playlists" && isLikedPlaylist(id)) listOf(AutoLikedDownloads.FOLDER)
     else listOf(kind, collectionFolder(title, id))
+
+/** Album shown by other music apps, or null when the song keeps its own (full albums and playlists). */
+internal fun sharedAlbumTitle(folders: List<String>): String? = when {
+    folders == listOf(AutoLikedDownloads.FOLDER) -> AutoLikedDownloads.FOLDER
+    folders.isEmpty() || folders == listOf("Audio") || folders.first() == "Sélections" -> "Album"
+    else -> null
+}
 
 internal fun audioDestinationFolders(folders: List<String>, liked: Boolean): List<String> = when {
     folders == listOf(AutoLikedDownloads.FOLDER) -> folders
