@@ -973,4 +973,24 @@
     <string name="soundproof_settings_section">Filtrage des artistes IA</string>
     <string name="audio_sources_manifest_hint">URL HTTPS du manifest.json compatible. Un compte peut être requis.</string>
     <string name="online_search_hint">@string/search</string>
+    <string name="sound_addons_title">Sound quality</string>
+    <string name="sound_addons_note">Applied live on this device, not while casting. Everything off: original sound.</string>
+    <string name="sound_bass_title">Deep bass</string>
+    <string name="sound_bass_description">Boosts lows, with protection against distortion.</string>
+    <string name="sound_clarity_title">Treble clarity</string>
+    <string name="sound_clarity_description">Rebuilds highs weakened by compression.</string>
+    <string name="sound_vocals_title">Clear vocals</string>
+    <string name="sound_vocals_description">Brings the singer forward.</string>
+    <string name="sound_spatial_title">Wide stereo</string>
+    <string name="sound_spatial_description">Widens the sound. Best on the phone speakers.</string>
+    <string name="sound_headphones_title">Headphone comfort</string>
+    <string name="sound_headphones_description">Softens hard left/right separation, like real speakers. Replaces wide stereo.</string>
+    <string name="sound_night_title">Night mode</string>
+    <string name="sound_night_description">Raises quiet parts and lowers loud ones.</string>
+    <string name="sound_mono_title">Mono sound</string>
+    <string name="sound_mono_description">Same sound in both ears, for a single earbud or speaker.</string>
+    <string name="sponsorblock_section">Music videos</string>
+    <string name="sponsorblock_title">SponsorBlock: skip non-music parts</string>
+    <string name="sponsorblock_description">Skips intros, talking and ads reported by the community.</string>
+    <string name="sponsorblock_source">SponsorBlock data (sponsor.ajay.app)</string>
 </resources>

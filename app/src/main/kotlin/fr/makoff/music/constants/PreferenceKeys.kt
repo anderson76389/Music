@@ -98,6 +98,8 @@ val HideYoutubeShortsKey = booleanPreferencesKey("hideYoutubeShorts")
 val SoundProofSkipAiKey = booleanPreferencesKey("soundProofSkipAiArtists")
 /** Notifies the audio service after Settings has successfully refreshed SoundProof. */
 val SoundProofRefreshGenerationKey = longPreferencesKey("soundProofRefreshGeneration")
+/** Opt-in: skip the parts of music videos that the SponsorBlock community marked as not music. */
+val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val ShowArtistDescriptionKey = booleanPreferencesKey("showArtistDescription")
 val ShowArtistSubscriberCountKey = booleanPreferencesKey("showArtistSubscriberCount")
 val ShowMonthlyListenersKey = booleanPreferencesKey("showMonthlyListeners")

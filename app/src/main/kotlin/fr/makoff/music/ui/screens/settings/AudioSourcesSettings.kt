@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -46,13 +47,20 @@ import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.R
 import fr.makoff.music.playback.addons.AudioAddon
 import fr.makoff.music.playback.addons.AudioAddons
+import fr.makoff.music.playback.addons.SponsorBlock
+import fr.makoff.music.playback.addons.enabledSoundEffects
+import fr.makoff.music.playback.addons.setSoundEffect
+import fr.makoff.music.playback.audio.SoundEffect
 import fr.makoff.music.playback.SoundProofRepository
 import fr.makoff.music.constants.SoundProofSkipAiKey
 import fr.makoff.music.constants.SoundProofRefreshGenerationKey
+import fr.makoff.music.constants.SponsorBlockEnabledKey
+import fr.makoff.music.utils.dataStore
 import fr.makoff.music.utils.rememberPreference
 import fr.makoff.music.utils.safeDataStoreEdit
 import android.content.Intent
 import android.net.Uri
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +71,9 @@ fun AudioSourcesSettings(navController: NavController) {
     val sources by remember(context) { AudioAddons.sources(context) }.collectAsStateWithLifecycle(emptyList())
     var adding by remember { mutableStateOf(false) }
     var savingError by remember { mutableStateOf(false) }
+    val soundEffects by remember(context) { context.dataStore.data.map { it.enabledSoundEffects() } }
+        .collectAsStateWithLifecycle(emptySet())
+    val (sponsorBlock, onSponsorBlockChange) = rememberPreference(SponsorBlockEnabledKey, false)
     // This is the single SoundProof switch in the app. MusicService observes
     // this preference and the refresh generation and applies it to playback.
     val (soundProofSkipAi, onSoundProofSkipAiChange) = rememberPreference(SoundProofSkipAiKey, false)
@@ -126,6 +137,48 @@ fun AudioSourcesSettings(navController: NavController) {
             LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         ),
     ) {
+        item(key = "sound_addons_title") {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                Text(stringResource(R.string.sound_addons_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sound_addons_note), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(SoundEffect.entries, key = { "sound_${it.name}" }) { effect ->
+            val (icon, title, description) = effect.presentation()
+            AddonSwitch(icon, title, description, checked = effect in soundEffects) { enabled ->
+                scope.launch { context.safeDataStoreEdit { it.setSoundEffect(effect, enabled) } }
+            }
+        }
+        item(key = "sponsorblock_title") {
+            Text(
+                stringResource(R.string.sponsorblock_section),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+            )
+        }
+        item(key = "sponsorblock_toggle") {
+            AddonSwitch(
+                R.drawable.fast_forward,
+                R.string.sponsorblock_title,
+                R.string.sponsorblock_description,
+                checked = sponsorBlock,
+                onCheckedChange = onSponsorBlockChange,
+            )
+        }
+        item(key = "sponsorblock_source") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.sponsorblock_source)) },
+                leadingContent = { Icon(painterResource(R.drawable.info), contentDescription = null) },
+                trailingContent = {
+                    SourceAction(R.drawable.link, R.string.sponsorblock_source) {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SponsorBlock.WEBSITE))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                },
+            )
+        }
         // SoundProof is a playback filtering addon, not an audio stream provider.
         item(key = "soundproof_title") {
             Text(
@@ -255,6 +308,40 @@ private fun SourceAction(icon: Int, label: Int, enabled: Boolean = true, onClick
     IconButton(enabled = enabled, onClick = onClick) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
     }
+}
+
+private fun SoundEffect.presentation(): Triple<Int, Int, Int> = when (this) {
+    SoundEffect.BASS -> Triple(R.drawable.equalizer, R.string.sound_bass_title, R.string.sound_bass_description)
+    SoundEffect.CLARITY -> Triple(R.drawable.graphic_eq, R.string.sound_clarity_title, R.string.sound_clarity_description)
+    SoundEffect.VOCALS -> Triple(R.drawable.mic, R.string.sound_vocals_title, R.string.sound_vocals_description)
+    SoundEffect.SPATIAL -> Triple(R.drawable.volume_up, R.string.sound_spatial_title, R.string.sound_spatial_description)
+    SoundEffect.HEADPHONES ->
+        Triple(R.drawable.player_audio_mode, R.string.sound_headphones_title, R.string.sound_headphones_description)
+    SoundEffect.NIGHT -> Triple(R.drawable.bedtime, R.string.sound_night_title, R.string.sound_night_description)
+    SoundEffect.MONO -> Triple(R.drawable.linear_scale, R.string.sound_mono_title, R.string.sound_mono_description)
+}
+
+@Composable
+private fun AddonSwitch(
+    icon: Int,
+    title: Int,
+    description: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val label = stringResource(title)
+    ListItem(
+        headlineContent = { Text(label) },
+        supportingContent = { Text(stringResource(description)) },
+        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.semantics { contentDescription = label },
+            )
+        },
+    )
 }
 
 @Composable

@@ -16,4 +16,24 @@
     <string name="audio_sources_restricted">Cette extension exige une autorisation que Music ne peut pas fournir.</string>
     <string name="audio_sources_unavailable">Cette extension est temporairement indisponible.</string>
     <string name="audio_sources_save_error">Impossible d’enregistrer les sources audio. Réessaie.</string>
+    <string name="sound_addons_title">Qualité sonore</string>
+    <string name="sound_addons_note">Appliqué en direct sur cet appareil, pas pendant la diffusion Cast. Tout désactivé : son d’origine.</string>
+    <string name="sound_bass_title">Basses profondes</string>
+    <string name="sound_bass_description">Renforce les graves, avec protection contre la saturation.</string>
+    <string name="sound_clarity_title">Clarté des aigus</string>
+    <string name="sound_clarity_description">Reconstruit les aigus affaiblis par la compression.</string>
+    <string name="sound_vocals_title">Voix claires</string>
+    <string name="sound_vocals_description">Fait ressortir le chant.</string>
+    <string name="sound_spatial_title">Stéréo élargie</string>
+    <string name="sound_spatial_description">Élargit le son. Idéal sur les haut-parleurs du téléphone.</string>
+    <string name="sound_headphones_title">Confort casque</string>
+    <string name="sound_headphones_description">Adoucit la séparation gauche/droite, comme de vraies enceintes. Remplace la stéréo élargie.</string>
+    <string name="sound_night_title">Mode nuit</string>
+    <string name="sound_night_description">Remonte les passages faibles et baisse les passages forts.</string>
+    <string name="sound_mono_title">Son mono</string>
+    <string name="sound_mono_description">Même son dans les deux oreilles, pour un seul écouteur ou une seule enceinte.</string>
+    <string name="sponsorblock_section">Clips</string>
+    <string name="sponsorblock_title">SponsorBlock : sauter le hors-musique</string>
+    <string name="sponsorblock_description">Saute les intros, paroles et pubs signalées par la communauté.</string>
+    <string name="sponsorblock_source">Données SponsorBlock (sponsor.ajay.app)</string>
 </resources>

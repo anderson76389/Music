@@ -11,6 +11,8 @@ import fr.makoff.music.eq.audio.CustomEqualizerAudioProcessor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -28,6 +30,28 @@ class AudioProcessorBufferReuseTest {
     @Test
     fun `custom equalizer reuses its direct output buffer`() {
         assertOutputBufferIsReused(CustomEqualizerAudioProcessor())
+    }
+
+    @Test
+    fun `sound enhancer reuses its direct output buffer`() {
+        assertOutputBufferIsReused(SoundEnhancerAudioProcessor { emptySet() })
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `sound enhancer applies effects and steps aside for multichannel audio`() {
+        val processor = SoundEnhancerAudioProcessor { setOf(SoundEffect.NIGHT) }
+        assertEquals(INPUT_FORMAT, processor.configure(INPUT_FORMAT))
+        processor.flush()
+        val input = inputBuffer()
+        val original = ByteArray(input.remaining()).also { input.duplicate().get(it) }
+        processor.queueInput(input)
+        val output = processor.output.let { ByteArray(it.remaining()).also(it::get) }
+        assertEquals(original.size, output.size)
+        assertFalse(original.contentEquals(output))
+
+        processor.configure(AudioProcessor.AudioFormat(48_000, 6, C.ENCODING_PCM_16BIT))
+        assertFalse(processor.isActive)
     }
 
     @Suppress("DEPRECATION")

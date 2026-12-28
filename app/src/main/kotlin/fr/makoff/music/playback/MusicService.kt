@@ -25,6 +25,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import fr.makoff.music.playback.addons.AudioAddon
 import fr.makoff.music.playback.addons.AudioAddons
+import fr.makoff.music.playback.addons.SponsorBlock
+import fr.makoff.music.playback.addons.enabledSoundEffects
 import fr.makoff.music.playback.audio.VolumeNormalizationAudioProcessor
 import fr.makoff.music.utils.safeDataStoreEdit
 import android.net.ConnectivityManager
@@ -125,6 +127,7 @@ import fr.makoff.music.constants.EnableSongCacheKey
 import fr.makoff.music.constants.HideExplicitKey
 import fr.makoff.music.constants.SoundProofSkipAiKey
 import fr.makoff.music.constants.SoundProofRefreshGenerationKey
+import fr.makoff.music.constants.SponsorBlockEnabledKey
 import fr.makoff.music.constants.HideVideoSongsKey
 import fr.makoff.music.constants.HistoryDuration
 import fr.makoff.music.constants.MediaSessionConstants
@@ -178,6 +181,8 @@ import fr.makoff.music.models.PersistPlayerState
 import fr.makoff.music.models.PersistQueue
 import fr.makoff.music.models.toMediaMetadata
 import fr.makoff.music.playback.audio.SilenceDetectorAudioProcessor
+import fr.makoff.music.playback.audio.SoundEffect
+import fr.makoff.music.playback.audio.SoundEnhancerAudioProcessor
 import fr.makoff.music.playback.queues.EmptyQueue
 import fr.makoff.music.playback.queues.ListQueue
 import fr.makoff.music.playback.queues.Queue
@@ -462,6 +467,9 @@ class MusicService :
     private val activeAddonStreams = LruCache<String, AudioAddons.Stream>(32)
     private val addonFailures = LruCache<String, Long>(32)
     @Volatile private var audioAddons: List<AudioAddon> = emptyList()
+    @Volatile private var soundEffects: Set<SoundEffect> = emptySet()
+    private var sponsorBlockEnabled = false
+    private var sponsorBlockJob: Job? = null
 
     private fun markAddonFailed(mediaId: String): Boolean {
         if (activeAddonStreams.remove(mediaId) == null) return false
@@ -906,6 +914,14 @@ class MusicService :
             }
         }
 
+        dataStore.data
+            .map { it[SponsorBlockEnabledKey] ?: false }
+            .distinctUntilChanged()
+            .collect(scope) { enabled ->
+                sponsorBlockEnabled = enabled
+                watchSponsorBlockSegments(player.currentMediaItem)
+            }
+
         // Community database downloads happen only after explicit opt-in.
         // The dump is cached on device; no artist or track name is sent online.
         dataStore.data
@@ -977,9 +993,11 @@ class MusicService :
         combine(
             dataStore.data.map { it[AudioOffload] ?: false },
             dataStore.data.map { it[CrossfadeEnabledKey] ?: false },
-        ) { offloadPref, crossfadeEnabled ->
-            // Force disable offload if crossfade is enabled to prevent volume ramp issues
-            if (crossfadeEnabled) false else offloadPref
+            dataStore.data.map { it.enabledSoundEffects() }.distinctUntilChanged(),
+        ) { offloadPref, crossfadeEnabled, effects ->
+            soundEffects = effects
+            // Crossfade needs volume ramps, and offloaded audio bypasses the sound add-ons.
+            offloadPref && !crossfadeEnabled && effects.isEmpty()
         }.distinctUntilChanged()
             .collectLatest(scope) { useOffload ->
                 player.setOffloadEnabled(useOffload)
@@ -1197,9 +1215,11 @@ class MusicService :
         val normalizationProcessor = VolumeNormalizationAudioProcessor()
         val eqProcessor = CustomEqualizerAudioProcessor()
 
+        val enhancerProcessor = SoundEnhancerAudioProcessor { soundEffects }
         val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
         // Set initial state — use pre-read prefs when available, otherwise fall back to DataStore
+        prefs?.let { soundEffects = it.enabledSoundEffects() }
         val useAudioTrackPlaybackParams = if (prefs != null) {
             val skipSilence = prefs[SkipSilenceKey] ?: false
             val instantSkip = prefs[SkipSilenceInstantKey] ?: false
@@ -1221,7 +1241,7 @@ class MusicService :
                 .setMediaSourceFactory(
                     createMediaSourceFactory(normalizationProcessor) { createdPlayer },
                 )
-                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, silenceProcessor, useAudioTrackPlaybackParams))
+                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, enhancerProcessor, silenceProcessor, useAudioTrackPlaybackParams))
                 .setLoadControl(
                     // Start playback once ~750ms is buffered (media3's default is 1000ms) so first
                     // audio is audible a touch sooner. min/max/after-rebuffer match the media3 1.x
@@ -1254,14 +1274,14 @@ class MusicService :
         if (prefs != null) {
             val offload = prefs[AudioOffload] ?: false
             val crossfade = prefs[CrossfadeEnabledKey] ?: false
-            player.setOffloadEnabled(if (crossfade) false else offload)
+            player.setOffloadEnabled(offload && !crossfade && soundEffects.isEmpty())
             player.skipSilenceEnabled = prefs[SkipSilenceKey] ?: false
         } else {
             player.apply {
                 runBlocking {
                     val offload = dataStore.get(AudioOffload, false)
                     val crossfade = dataStore.get(CrossfadeEnabledKey, false)
-                    setOffloadEnabled(if (crossfade) false else offload)
+                    setOffloadEnabled(offload && !crossfade && soundEffects.isEmpty())
                     skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
                 }
             }
@@ -2597,6 +2617,30 @@ class MusicService :
 
     }
 
+    /** Skips each reported segment once, so that seeking back into it still plays it. */
+    private fun watchSponsorBlockSegments(mediaItem: MediaItem?) {
+        sponsorBlockJob?.cancel()
+        val mediaId = mediaItem?.mediaId
+        if (!sponsorBlockEnabled || mediaId == null) return
+        sponsorBlockJob = scope.launch {
+            val pending = SponsorBlock.segments(mediaId).toMutableList()
+            while (pending.isNotEmpty() && player.currentMediaItem?.mediaId == mediaId) {
+                // An add-on source plays another recording, whose timing can differ from the video.
+                if (player.isPlaying && activeAddonStreams.get(mediaId) == null &&
+                    castConnectionHandler?.isCasting?.value != true
+                ) {
+                    val position = player.currentPosition
+                    val duration = player.duration
+                    pending.firstOrNull { SponsorBlock.skipTarget(it, position, duration) != null }?.let { segment ->
+                        pending.remove(segment)
+                        SponsorBlock.skipTarget(segment, position, duration)?.let { player.seekTo(it) }
+                    }
+                }
+                delay(if (player.isPlaying) 500 else 2_000)
+            }
+        }
+    }
+
     /** Called on both track transitions and when SoundProof is enabled/refreshed.
      * The database lookup runs off the main thread, never holds a network lock,
      * and the playback action is guarded against stale asynchronous results.
@@ -2746,6 +2790,7 @@ class MusicService :
         prefetchNextAudioStream()
 
         checkSoundProofForCurrent(mediaItem)
+        watchSponsorBlockSegments(mediaItem)
 
         // Skip if this change was triggered by Cast sync (to prevent loops)
         if (castConnectionHandler?.isCasting?.value == true &&
@@ -4023,6 +4068,7 @@ class MusicService :
     private fun createRenderersFactory(
         normalizationProcessor: VolumeNormalizationAudioProcessor,
         eqProcessor: CustomEqualizerAudioProcessor,
+        enhancerProcessor: SoundEnhancerAudioProcessor,
         silenceProcessor: SilenceDetectorAudioProcessor,
         useAudioTrackPlaybackParams: Boolean,
     ) = object : DefaultRenderersFactory(this) {
@@ -4083,6 +4129,7 @@ class MusicService :
                     arrayOf(
                         normalizationProcessor,
                         eqProcessor,
+                        enhancerProcessor,
                         silenceProcessor,
                     ),
                     SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
