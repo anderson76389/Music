@@ -128,12 +128,13 @@ class FolderAudioInstrumentedTest {
                 documents += original
                 downloads.registerExternalAudio(media, original, source.length())
                 val collection = index >= 3
+                val started = java.util.concurrent.atomic.AtomicInteger()
                 instrumentation.runOnMainSync {
                     activity!!.setContent {
                         androidx.compose.material3.MaterialTheme {
                             val item = if (collection) rememberFolderCollectionItem(when (index) { 4 -> "Sélections"; 5 -> "Albums"; else -> "Playlists" },
-                                if (index == 5) albumTitle else "Popup playlist $id", id) { listOf(media) }
-                                else rememberFolderAudioItem(media)
+                                if (index == 5) albumTitle else "Popup playlist $id", id, onStarted = { started.incrementAndGet() }) { listOf(media) }
+                                else rememberFolderAudioItem(media, onStarted = { started.incrementAndGet() })
                             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(32.dp)) {
                                 androidx.compose.material3.TextButton(onClick = { item.onClick?.invoke() }) { item.title() }
                             }
@@ -153,6 +154,7 @@ class FolderAudioInstrumentedTest {
                     click(fr.makoff.music.R.string.action_download)
                 }
                 click(format.label)
+                assertEquals("The menu stays open until the download is confirmed", 0, started.get())
                 click(fr.makoff.music.R.string.action_download)
                 // Change the default immediately: the confirmed request must retain its own choice.
                 context.dataStore.edit { it[fr.makoff.music.constants.UnifiedDownloadFormatKey] =
@@ -164,6 +166,7 @@ class FolderAudioInstrumentedTest {
                         .get().firstOrNull { it.state.isFinished }
                     kotlinx.coroutines.delay(100)
                 }
+                assertEquals("Confirming closes the menu once", 1, started.get())
                 assertEquals("Confirmed format exports successfully", androidx.work.WorkInfo.State.SUCCEEDED, completed?.state)
                 val uri = android.net.Uri.parse(requireNotNull(completed!!.outputData.getString("uri")))
                 documents += uri

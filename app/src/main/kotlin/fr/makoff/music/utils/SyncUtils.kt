@@ -940,6 +940,7 @@ class SyncUtils @Inject constructor(
                         }
                     val songIdsWithoutArtists = findSongIdsWithoutArtists(remoteIds)
                     val now = LocalDateTime.now()
+                    storeExplicitBadges(remoteSongs.filter { it.explicit }.map { it.id })
 
                     database.withTransaction {
                         removed.forEach { id -> songEntity(id)?.let { update(it.copy(liked = false, likedDate = null)) } }
@@ -981,6 +982,11 @@ class SyncUtils @Inject constructor(
         }
     }
 
+    private suspend fun storeExplicitBadges(songIds: List<String>) {
+        if (songIds.isEmpty()) return
+        database.withTransaction { songIds.chunked(500).forEach(::markSongsExplicit) }
+    }
+
     private suspend fun executeSyncLibrarySongs() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) {
             Timber.w("Skipping syncLibrarySongs - user not logged in")
@@ -1004,6 +1010,7 @@ class SyncUtils @Inject constructor(
                         }
                     val songIdsWithoutArtists = findSongIdsWithoutArtists(remoteIds)
                     val now = LocalDateTime.now()
+                    storeExplicitBadges(remoteSongs.filter { it.explicit }.map { it.id })
 
                     database.withTransaction {
                         removed.forEach { id -> songEntity(id)?.let { update(it.withLibraryMembership(isInLibrary = false)) } }
@@ -1752,6 +1759,8 @@ class SyncUtils @Inject constructor(
                         Timber.w("syncPlaylist: Empty fetch but remote advertises songs, skipping sync")
                         return@onSuccess
                     }
+
+                    storeExplicitBadges(songs.filter { it.explicit }.map { it.id })
 
                     val remoteIds = songs.map { it.id }
                     val localSongs = database.playlistSongMaps(playlistId, from = 0)

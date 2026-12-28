@@ -42,9 +42,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun rememberAudioDownloadAction(onDownload: (Uri, DownloadAudioFormat) -> Unit): () -> Unit {
+internal fun rememberAudioDownloadAction(
+    onStarted: () -> Unit = {},
+    onDownload: (Uri, DownloadAudioFormat) -> Unit,
+): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // onStarted may close the menu hosting this composable, which cancels [scope]
+    // and unregisters [picker]: only call it once neither is needed any more.
+    fun start(uri: Uri, format: DownloadAudioFormat) {
+        onDownload(uri, format)
+        onStarted()
+    }
     val preferences by context.dataStore.data.collectAsState(initial = emptyPreferences())
     var choosing by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(DownloadAudioFormat.M4A) }
@@ -53,7 +62,7 @@ internal fun rememberAudioDownloadAction(onDownload: (Uri, DownloadAudioFormat) 
         if (uri != null) scope.launch {
             try {
                 withContext(Dispatchers.IO) { persistFolder(context, uri) }
-                if (context.safeDataStoreEdit { it[FolderAudioTreeKey] = uri.toString() }) onDownload(uri, pending)
+                if (context.safeDataStoreEdit { it[FolderAudioTreeKey] = uri.toString() }) start(uri, pending)
                 else Toast.makeText(context, R.string.folder_audio_access_error, Toast.LENGTH_LONG).show()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -77,7 +86,7 @@ internal fun rememberAudioDownloadAction(onDownload: (Uri, DownloadAudioFormat) 
                         val permitted = withContext(Dispatchers.IO) {
                             uri != null && runCatching { DocumentFile.fromTreeUri(context, uri)?.canWrite() == true }.getOrDefault(false)
                         }
-                        if (permitted) onDownload(requireNotNull(uri), format) else picker.launch(uri)
+                        if (permitted) start(requireNotNull(uri), format) else picker.launch(uri)
                     }
                 }) { Text(stringResource(R.string.action_download)) }
             },

@@ -106,6 +106,9 @@ data class ArtistItemsPage(
                         duration = null,
                         musicVideoType = renderer.musicVideoType,
                         thumbnail = renderer.thumbnailRenderer.getThumbnailUrl() ?: return null,
+                        explicit = renderer.subtitleBadges?.any {
+                            it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
+                        } == true,
                         endpoint = renderer.navigationEndpoint.watchEndpoint
                     )
                 }

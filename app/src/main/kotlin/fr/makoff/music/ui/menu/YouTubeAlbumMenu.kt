@@ -243,7 +243,7 @@ fun YouTubeAlbumMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val folderCollection = rememberFolderCollectionItem("Albums", albumItem.title, albumItem.id) { YouTube.album(albumItem.id).getOrThrow().songs.map { it.toMediaMetadata() } }
+    val folderCollection = rememberFolderCollectionItem("Albums", albumItem.title, albumItem.id, onStarted = onDismiss) { YouTube.album(albumItem.id).getOrThrow().songs.map { it.toMediaMetadata() } }
 
     LazyColumn(
         contentPadding =

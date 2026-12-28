@@ -305,7 +305,7 @@ fun YouTubePlaylistMenu(
 
     val folderCollection = headerDownload?.let { action ->
         action.copy(onClick = { onDismiss(); action.onClick?.invoke() })
-    } ?: rememberFolderCollectionItem("Playlists", playlist.title, playlist.id) { YouTube.playlist(playlist.id).completed().getOrThrow().songs.map { it.toMediaMetadata() } }
+    } ?: rememberFolderCollectionItem("Playlists", playlist.title, playlist.id, onStarted = onDismiss) { YouTube.playlist(playlist.id).completed().getOrThrow().songs.map { it.toMediaMetadata() } }
 
     LazyColumn(
         contentPadding =

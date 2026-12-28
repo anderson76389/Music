@@ -133,7 +133,7 @@ fun PlayerMenu(
     val librarySong by database.song(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
     val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
-    val folderAudioItem = rememberFolderAudioItem(mediaMetadata)
+    val folderAudioItem = rememberFolderAudioItem(mediaMetadata, onStarted = onDismiss)
     val downloadUtil = LocalDownloadUtil.current
 
     val download by downloadUtil

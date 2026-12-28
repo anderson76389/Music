@@ -80,6 +80,7 @@ import fr.makoff.music.ui.component.ArtistListItem
 import fr.makoff.music.ui.component.ChoiceChipsRow
 import fr.makoff.music.ui.component.EmptyPlaceholder
 import fr.makoff.music.ui.component.HideOnScrollFAB
+import fr.makoff.music.ui.component.Icon as ItemBadge
 import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.component.LocalAlbumsGrid
 import fr.makoff.music.ui.component.LocalArtistsGrid
@@ -103,6 +104,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun StatsScreen(
     navController: NavController,
+    tabs: @Composable () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val sArtists = viewModel.selectedArtists // SnapshotStateList<Artist>
@@ -325,6 +327,10 @@ fun StatsScreen(
                         artist.name.contains(query.text, ignoreCase = true)
                     }
 
+            if (!isSearching && !inSelectMode) {
+                item(key = "tabs") { tabs() }
+            }
+
             item(key = "choice_chips") {
                 ChoiceChipsRow(
                     chips =
@@ -470,6 +476,9 @@ fun StatsScreen(
                                         ),
                                         makeTimeString(song.timeListened),
                                     ),
+                                badges = {
+                                    if (mostPlayedSongs.any { it.id == song.id && it.song.explicit }) ItemBadge.Explicit()
+                                },
                                 thumbnailUrl = song.thumbnailUrl,
                                 isActive = song.id == mediaMetadata?.id,
                                 isPlaying = isPlaying,

@@ -309,7 +309,7 @@ fun PlaylistMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val folderCollection = rememberFolderCollectionItem("Playlists", playlist.playlist.name, playlist.id) { songs.map { it.toMediaMetadata() } }
+    val folderCollection = rememberFolderCollectionItem("Playlists", playlist.playlist.name, playlist.id, onStarted = onDismiss) { songs.map { it.toMediaMetadata() } }
 
     LazyColumn(
         contentPadding =

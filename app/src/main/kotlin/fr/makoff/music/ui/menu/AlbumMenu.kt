@@ -265,7 +265,7 @@ fun AlbumMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val folderCollection = rememberFolderCollectionItem("Albums", album.title, album.id) { songs.map { it.toMediaMetadata() } }
+    val folderCollection = rememberFolderCollectionItem("Albums", album.title, album.id, onStarted = onDismiss) { songs.map { it.toMediaMetadata() } }
 
     LazyColumn(
         contentPadding =

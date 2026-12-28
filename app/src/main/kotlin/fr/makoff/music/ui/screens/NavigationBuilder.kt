@@ -96,11 +96,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("history") {
-        HistoryScreen(navController)
-    }
-
-    composable("stats") {
-        StatsScreen(navController)
+        HistoryAndStatsScreen(navController)
     }
 
     composable("mood_and_genres") {

@@ -62,7 +62,7 @@ fun YouTubeSelectionSongMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
-    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(","), downloadInLiked = downloadInLiked) { songSelection.map { it.toMediaMetadata() } }
+    val unifiedDownload = rememberFolderCollectionItem("Sélections", "Titres", songSelection.map { it.id }.sorted().joinToString(","), downloadInLiked = downloadInLiked, onStarted = onDismiss) { songSelection.map { it.toMediaMetadata() } }
 
     val playerConnection = LocalPlayerConnection.current ?: return
     val coroutineScope = rememberCoroutineScope()

@@ -121,7 +121,7 @@ fun SongMenu(
     val songState = database.song(originalSong.id).collectAsStateWithLifecycle(initialValue = originalSong)
     val song = songState.value ?: originalSong
     val folderAudioItem = rememberFolderAudioItem(song.toMediaMetadata(),
-        downloadInLiked = fr.makoff.music.downloads.isLikedPlaylist(playlistBrowseId.orEmpty()))
+        downloadInLiked = fr.makoff.music.downloads.isLikedPlaylist(playlistBrowseId.orEmpty()), onStarted = onDismiss)
     val downloadUtil = LocalDownloadUtil.current
     val download by downloadUtil
         .getDownload(originalSong.id)

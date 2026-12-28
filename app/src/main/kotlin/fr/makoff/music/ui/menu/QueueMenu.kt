@@ -96,7 +96,7 @@ fun QueueMenu(
     val coroutineScope = rememberCoroutineScope()
     val syncUtils = LocalSyncUtils.current
 
-    val folderAudioItem = rememberFolderAudioItem(mediaMetadata)
+    val folderAudioItem = rememberFolderAudioItem(mediaMetadata, onStarted = onDismiss)
     val downloadUtil = LocalDownloadUtil.current
     val librarySong by database.song(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = null)
     val download by downloadUtil.getDownload(mediaMetadata.id)

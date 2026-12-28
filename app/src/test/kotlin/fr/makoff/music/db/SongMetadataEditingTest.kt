@@ -238,4 +238,27 @@ class SongMetadataEditingTest {
             )
             assertEquals("Original artist", database.dao.getArtistById(originalArtist.id)?.name)
         }
+
+    @Test
+    fun `explicit badge reaches songs that were stored without it`() =
+        runBlocking {
+            fun metadata(id: String, explicit: Boolean) =
+                MediaMetadata(id = id, title = "Title", artists = emptyList(), duration = 100, explicit = explicit)
+
+            database.dao.insert(SongEntity(id = "replayed", title = "Edited title"))
+            database.dao.insert(metadata("replayed", explicit = true))
+            val replayed = database.dao.song("replayed").first()!!
+            assertEquals(true, replayed.song.explicit)
+            assertEquals("Edited title", replayed.song.title)
+
+            database.dao.insert(metadata("replayed", explicit = false))
+            database.dao.update(replayed, metadata("replayed", explicit = false))
+            assertEquals(true, database.dao.song("replayed").first()!!.song.explicit)
+
+            database.dao.insert(SongEntity(id = "synced", title = "Synced"))
+            database.dao.insert(SongEntity(id = "clean", title = "Clean"))
+            database.dao.markSongsExplicit(listOf("synced"))
+            assertEquals(true, database.dao.song("synced").first()!!.song.explicit)
+            assertEquals(false, database.dao.song("clean").first()!!.song.explicit)
+        }
 }

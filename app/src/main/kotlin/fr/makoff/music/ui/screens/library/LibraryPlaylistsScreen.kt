@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -65,7 +64,7 @@ import fr.makoff.music.constants.CONTENT_TYPE_HEADER
 import fr.makoff.music.constants.CONTENT_TYPE_PLAYLIST
 import fr.makoff.music.constants.GridItemSize
 import fr.makoff.music.constants.GridItemsSizeKey
-import fr.makoff.music.constants.GridThumbnailHeight
+import fr.makoff.music.ui.component.libraryGridCells
 import fr.makoff.music.constants.InnerTubeCookieKey
 import fr.makoff.music.constants.LibraryViewType
 import fr.makoff.music.constants.PlaylistSortDescendingKey
@@ -128,7 +127,7 @@ fun LibraryPlaylistsScreen(
         PlaylistSortDescendingKey,
         true
     )
-    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.SMALL)
 
     val playlists by viewModel.allPlaylists.collectAsStateWithLifecycle()
 
@@ -455,9 +454,7 @@ fun LibraryPlaylistsScreen(
                     modifier = Modifier.floatingButtonSource(fabBackdrop),
                     state = lazyGridState,
                     columns =
-                    GridCells.Adaptive(
-                        minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                    ),
+                    libraryGridCells(gridItemSize),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(
