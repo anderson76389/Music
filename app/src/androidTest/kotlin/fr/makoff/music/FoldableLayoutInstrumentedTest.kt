@@ -1,9 +1,11 @@
 package fr.makoff.music
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -31,6 +33,19 @@ class FoldableLayoutInstrumentedTest {
         if (found == null) screenshot("foldable-failure")
         assertNotNull("Visible text: $value", found)
         return found!!
+    }
+
+    /** Titles from top to bottom; a list that is still settling invalidates the nodes. */
+    private fun visibleRows(): List<String> {
+        repeat(20) {
+            try {
+                val found = device.findObjects(rows).map { it.visibleBounds.top to it.text }
+                if (found.isNotEmpty()) return found.sortedBy { it.first }.map { it.second }
+            } catch (_: StaleObjectException) {
+            }
+            SystemClock.sleep(250)
+        }
+        error("No stable row in the list")
     }
 
     private fun screenshot(name: String) {
@@ -72,9 +87,9 @@ class FoldableLayoutInstrumentedTest {
             device.waitForIdle(2_500L)
             val pinnedTitle = text(name).visibleBounds
             assertEquals("The cover pane stays in place while the titles scroll", title, pinnedTitle)
-            val visible = device.findObjects(rows).sortedBy { it.visibleBounds.top }
-            assertTrue("The titles scrolled", visible.first().text != "Fold track 10")
-            val middle = visible[visible.size / 2].text
+            val visible = visibleRows()
+            assertTrue("The titles scrolled", visible.first() != "Fold track 10")
+            val middle = visible[visible.size / 2]
 
             FoldableDisplay.fold()
             assertSame("Folding keeps the running activity", activity, FoldableDisplay.activity())
