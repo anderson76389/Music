@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ fun DraggableScrollbar(
     minScrollRangeForDrag: Int = 5,
     headerItems: Int = 0
 ) {
+    val currentHeaderItems by rememberUpdatedState(headerItems)
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     var isDragging by remember { mutableStateOf(false) }
@@ -72,7 +74,7 @@ fun DraggableScrollbar(
             val layoutInfo = scrollState.layoutInfo
             val total = layoutInfo.totalItemsCount
             val visible = layoutInfo.visibleItemsInfo.size
-            val contentCount = total - headerItems
+            val contentCount = total - currentHeaderItems
             contentCount > minItemCountForScroll && contentCount > visible
         }
     }
@@ -112,7 +114,7 @@ fun DraggableScrollbar(
                     val targetThumbY = (change.position.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
                     
                     val layoutInfo = scrollState.layoutInfo
-                    val totalContentItems = layoutInfo.totalItemsCount - headerItems
+                    val totalContentItems = layoutInfo.totalItemsCount - currentHeaderItems
                     
                     val thumbSmoothingFactor = when {
                         totalContentItems < 20 -> 0.1f
@@ -142,8 +144,8 @@ fun DraggableScrollbar(
                         smoothedY = smoothedY * (1f - listSmoothingFactor) + touchProgress * listSmoothingFactor
                         
                         val targetFractionalIndex = smoothedY * maxScrollIndex
-                        val targetIndex = (headerItems + targetFractionalIndex.toInt())
-                            .coerceIn(headerItems, layoutInfo.totalItemsCount - 1)
+                        val targetIndex = (currentHeaderItems + targetFractionalIndex.toInt())
+                            .coerceIn(currentHeaderItems, layoutInfo.totalItemsCount - 1)
 
                         if (abs(targetIndex - lastTargetIndex) >= 1) {
                             lastTargetIndex = targetIndex
@@ -164,17 +166,17 @@ fun DraggableScrollbar(
         val viewportHeight = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
         val constThumbHeight = with(density) { thumbHeight.toPx() }
 
-        val targetThumbY by remember {
+        val targetThumbY by remember(viewportHeight, constThumbHeight) {
             derivedStateOf {
                 val layoutInfo = scrollState.layoutInfo
                 val visibleItems = layoutInfo.visibleItemsInfo
                 if (visibleItems.isEmpty()) return@derivedStateOf lastThumbPosition
 
-                val totalContentItems = layoutInfo.totalItemsCount - headerItems
+                val totalContentItems = layoutInfo.totalItemsCount - currentHeaderItems
                 val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
                 if (maxScrollIndex <= minScrollRangeForDrag) return@derivedStateOf lastThumbPosition
 
-                val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
+                val rawIndex = (scrollState.firstVisibleItemIndex - currentHeaderItems).coerceAtLeast(0)
 
                 val scrollProgress = if (totalContentItems < 30) {
 
@@ -196,7 +198,7 @@ fun DraggableScrollbar(
 
         LaunchedEffect(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) {
             val layoutInfo = scrollState.layoutInfo
-            val totalContentItems = layoutInfo.totalItemsCount - headerItems
+            val totalContentItems = layoutInfo.totalItemsCount - currentHeaderItems
             
             when {
                 isDragging -> {

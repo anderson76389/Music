@@ -156,6 +156,8 @@ import fr.makoff.music.ui.menu.YouTubeArtistMenu
 import fr.makoff.music.ui.menu.YouTubePlaylistMenu
 import fr.makoff.music.ui.menu.YouTubeSongMenu
 import fr.makoff.music.ui.utils.SnapLayoutInfoProvider
+import fr.makoff.music.ui.utils.WideLayoutPolicy
+import fr.makoff.music.ui.utils.isUnfoldedWindow
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.utils.joinByBullet
 import fr.makoff.music.utils.joinToArtistString
@@ -1131,10 +1133,10 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopStart,
         ) {
-            val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
+            val horizontalLazyGridItemWidthFactor = WideLayoutPolicy.songColumnFraction(maxWidth)
             val horizontalLazyGridItemWidth = maxWidth * horizontalLazyGridItemWidthFactor
             val quickPicksSnapLayoutInfoProvider =
-                remember(quickPicksLazyGridState) {
+                remember(quickPicksLazyGridState, horizontalLazyGridItemWidthFactor) {
                     SnapLayoutInfoProvider(
                         lazyGridState = quickPicksLazyGridState,
                         positionInLayout = { layoutSize, itemSize ->
@@ -1143,7 +1145,7 @@ fun HomeScreen(
                     )
                 }
             val forgottenFavoritesSnapLayoutInfoProvider =
-                remember(forgottenFavoritesLazyGridState) {
+                remember(forgottenFavoritesLazyGridState, horizontalLazyGridItemWidthFactor) {
                     SnapLayoutInfoProvider(
                         lazyGridState = forgottenFavoritesLazyGridState,
                         positionInLayout = { layoutSize, itemSize ->
@@ -1414,7 +1416,7 @@ fun HomeScreen(
                                 }
 
                                 item(key = "speed_dial_list") {
-                                    val targetItemSize = 160.dp
+                                    val targetItemSize = if (isUnfoldedWindow()) 140.dp else 160.dp
                                     val availableWidth = maxWidth - 32.dp
                                     val columns = (availableWidth / targetItemSize).toInt().coerceAtLeast(3)
                                     val rows =

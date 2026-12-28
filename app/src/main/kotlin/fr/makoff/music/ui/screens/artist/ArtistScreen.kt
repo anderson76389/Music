@@ -5,6 +5,7 @@
 
 package fr.makoff.music.ui.screens.artist
 
+import androidx.compose.ui.platform.LocalConfiguration
 import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
 import fr.makoff.music.ui.component.floatingButtonSource
 import fr.makoff.music.ui.component.FloatingMusicButton
@@ -123,9 +124,11 @@ import fr.makoff.music.ui.menu.YouTubeAlbumMenu
 import fr.makoff.music.ui.menu.YouTubeArtistMenu
 import fr.makoff.music.ui.menu.YouTubePlaylistMenu
 import fr.makoff.music.ui.menu.YouTubeSongMenu
+import fr.makoff.music.ui.utils.WideLayoutPolicy
 import fr.makoff.music.ui.utils.backToMain
 import fr.makoff.music.ui.utils.fadingEdge
 import fr.makoff.music.ui.utils.isScrollingUp
+import fr.makoff.music.ui.utils.isUnfoldedWindow
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.utils.ArtistNameAliases
 import fr.makoff.music.utils.rememberPreference
@@ -178,6 +181,11 @@ fun ArtistScreen(
             -(systemBarsTopPadding + AppBarHeight).roundToPx()
         }
 
+    val configuration = LocalConfiguration.current
+    val unfolded = isUnfoldedWindow()
+    val unfoldedImageHeight =
+        WideLayoutPolicy.artistImageHeight(configuration.screenWidthDp.dp, configuration.screenHeightDp)
+
     val transparentAppBar by remember {
         derivedStateOf {
             lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 100
@@ -217,7 +225,9 @@ fun ArtistScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(1.1f),
+                                    .then(
+                                        if (unfolded) Modifier.height(unfoldedImageHeight) else Modifier.aspectRatio(1.1f),
+                                    ),
                         ) {
                             Spacer(
                                 modifier =
@@ -306,7 +316,9 @@ fun ArtistScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(1f)
+                                        .then(
+                                            if (unfolded) Modifier.height(unfoldedImageHeight) else Modifier.aspectRatio(1f),
+                                        )
                                         .offset {
                                             IntOffset(x = 0, y = headerOffset)
                                         },
@@ -317,7 +329,7 @@ fun ArtistScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
+                                            .then(if (unfolded) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                                             .align(Alignment.TopCenter)
                                             .fadingEdge(
                                                 bottom = 200.dp,
@@ -333,7 +345,9 @@ fun ArtistScreen(
                                     .fillMaxWidth()
                                     .padding(
                                         top =
-                                            if (thumbnail != null) {
+                                            if (thumbnail != null && unfolded) {
+                                                unfoldedImageHeight - systemBarsTopPadding - AppBarHeight - 40.dp
+                                            } else if (thumbnail != null) {
                                                 // Position content at the bottom part of the image
                                                 // Using screen width to calculate aspect ratio height minus overlap
                                                 LocalResources.current.displayMetrics.widthPixels.let { screenWidth ->

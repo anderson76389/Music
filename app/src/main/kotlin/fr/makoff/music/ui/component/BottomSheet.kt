@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import fr.makoff.music.constants.NavigationBarAnimationSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
@@ -346,8 +347,9 @@ fun rememberBottomSheetState(
     val animatable = remember {
         Animatable(0.dp, Dp.VectorConverter)
     }
+    val lastExpandedBound = remember { arrayOf(expandedBound) }
 
-    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
+    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope, density) {
         val initialValue = when (previousAnchor) {
             expandedAnchor -> expandedBound
             collapsedAnchor -> collapsedBound
@@ -355,9 +357,16 @@ fun rememberBottomSheetState(
             else -> error("Unknown BottomSheet anchor")
         }
 
+        val windowResized = lastExpandedBound[0] != expandedBound
+        lastExpandedBound[0] = expandedBound
         animatable.updateBounds(dismissedBound.coerceAtMost(expandedBound), expandedBound)
-        coroutineScope.launch {
-            animatable.animateTo(initialValue, NavigationBarAnimationSpec)
+        // Folding or unfolding must not replay the opening animation of the sheet.
+        coroutineScope.launch(start = if (windowResized) CoroutineStart.UNDISPATCHED else CoroutineStart.DEFAULT) {
+            if (windowResized) {
+                animatable.snapTo(initialValue)
+            } else {
+                animatable.animateTo(initialValue, NavigationBarAnimationSpec)
+            }
         }
 
         BottomSheetState(

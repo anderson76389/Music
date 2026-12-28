@@ -92,7 +92,11 @@ import fr.makoff.music.ui.menu.CachePlaylistMenu
 import fr.makoff.music.ui.menu.PlaylistOverflowButton
 import fr.makoff.music.ui.menu.SelectionSongMenu
 import fr.makoff.music.ui.menu.SongMenu
+import fr.makoff.music.ui.utils.HeaderPane
+import fr.makoff.music.ui.utils.KeepListTopWhenHeaderMoves
 import fr.makoff.music.ui.utils.backToMain
+import fr.makoff.music.ui.utils.besideHeaderPane
+import fr.makoff.music.ui.utils.canShowHeaderPane
 import fr.makoff.music.utils.rememberEnumPreference
 import fr.makoff.music.utils.rememberPreference
 import fr.makoff.music.viewmodels.CachePlaylistViewModel
@@ -187,10 +191,22 @@ fun CachePlaylistScreen(
         }
     }
 
+    val headerPane = canShowHeaderPane() && !isSearching && filteredSongs.isNotEmpty()
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        CachePlaylistHeader(
+            songs = filteredSongs,
+            context = context,
+            modifier = modifier
+        )
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
+        KeepListTopWhenHeaderMoves(lazyListState, headerPane)
+        if (headerPane) HeaderPane { header(Modifier) }
         LazyColumn(
+            modifier = Modifier.besideHeaderPane(headerPane),
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
@@ -213,13 +229,9 @@ fun CachePlaylistScreen(
                     )
                 }
             } else {
-                if (filteredSongs.isNotEmpty() && !isSearching) {
+                if (filteredSongs.isNotEmpty() && !isSearching && !headerPane) {
                     item(key = "playlist_header") {
-                        CachePlaylistHeader(
-                            songs = filteredSongs,
-                            context = context,
-                            modifier = Modifier.animateItem()
-                        )
+                        header(Modifier.animateItem())
                     }
                 }
 
@@ -346,7 +358,7 @@ fun CachePlaylistScreen(
                 )
                 .align(Alignment.CenterEnd),
             scrollState = lazyListState,
-            headerItems = 2
+            headerItems = if (headerPane) 1 else 2
         )
 
         TopAppBar(

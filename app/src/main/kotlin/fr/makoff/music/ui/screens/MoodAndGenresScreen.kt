@@ -41,6 +41,7 @@ import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.component.NavigationTitle
 import fr.makoff.music.ui.component.shimmer.ListItemPlaceHolder
 import fr.makoff.music.ui.component.shimmer.ShimmerHost
+import fr.makoff.music.ui.utils.WideLayoutPolicy
 import fr.makoff.music.ui.utils.backToMain
 import fr.makoff.music.viewmodels.MoodAndGenresViewModel
 
@@ -51,7 +52,11 @@ fun MoodAndGenresScreen(
     viewModel: MoodAndGenresViewModel = hiltViewModel(),
 ) {
     val localConfiguration = LocalConfiguration.current
-    val itemsPerRow = if (localConfiguration.orientation == ORIENTATION_LANDSCAPE) 3 else 2
+    val itemsPerRow =
+        WideLayoutPolicy.moodColumns(
+            widthDp = localConfiguration.screenWidthDp,
+            isLandscape = localConfiguration.orientation == ORIENTATION_LANDSCAPE,
+        )
 
     val moodAndGenresList by viewModel.moodAndGenres.collectAsStateWithLifecycle()
 
