@@ -160,6 +160,9 @@ PY
     adb pull /data/local/tmp/glass-player-menu.png smoke-results/ || true
     adb pull /data/local/tmp/foldable-player-unfolded.png smoke-results/ || true
     adb pull /data/local/tmp/foldable-player-folded.png smoke-results/ || true
+    for capture in player-menu-light-unfolded player-menu-light-folded player-menu-dark-folded; do
+      adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
+    done
     adb shell cmd connectivity airplane-mode disable
     grep -Eq 'OK \(1 test\)' smoke-results/offline-player-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/offline-player-tests.txt

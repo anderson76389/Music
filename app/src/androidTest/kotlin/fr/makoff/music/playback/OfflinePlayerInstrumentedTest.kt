@@ -23,6 +23,7 @@ import fr.makoff.music.extensions.toMediaItem
 import fr.makoff.music.extensions.toggleRepeatMode
 import fr.makoff.music.models.MediaMetadata
 import fr.makoff.music.playback.queues.ListQueue
+import fr.makoff.music.ui.screens.settings.DarkMode
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -83,6 +84,25 @@ class OfflinePlayerInstrumentedTest {
         }
         val target = requireNotNull(bounds)
         assertTrue("UI click: $label", device.click(target.centerX(), target.centerY()))
+    }
+
+    /** Average brightness, from 0 to 1, of the row that shows the given menu entry. */
+    private fun playerMenuBrightness(capture: String): Float {
+        clickDescription(R.string.more_options)
+        val label = By.text(context.getString(R.string.action_download))
+        assertNotNull("Player menu opens", device.wait(Until.findObject(label), 5000))
+        SystemClock.sleep(1200)
+        device.executeShellCommand("screencap -p /data/local/tmp/$capture.png")
+        val row = requireNotNull(device.findObject(label)).visibleBounds
+        val screen = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            .copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        val brightness = (row.top until row.bottom).flatMap { y ->
+            (row.left until row.right).map { x -> android.graphics.Color.luminance(screen.getPixel(x, y)) }
+        }.average().toFloat()
+        device.pressBack()
+        assertTrue("Player menu closes", device.wait(Until.gone(label), 5000))
+        await("Back to the expanded player") { freshControlBounds(context.getString(R.string.next)) != null }
+        return brightness
     }
 
     private fun audioFixture(): ByteArray = android.util.Base64.decode(
@@ -435,6 +455,11 @@ class OfflinePlayerInstrumentedTest {
                     val unfoldedCover = requireNotNull(freshControlBounds(context.getString(R.string.player_cover_toggle)))
                     val unfoldedPause = requireNotNull(freshControlBounds(context.getString(R.string.player_pause)))
                     device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-unfolded.png")
+                    assertTrue("The cover fills its half: $unfoldedCover",
+                        unfoldedCover.width() > device.displayWidth * 0.45f)
+                    context.dataStore.edit { it[DarkModeKey] = DarkMode.OFF.name }
+                    val lightUnfolded = playerMenuBrightness("player-menu-light-unfolded")
+                    assertTrue("Light menu once unfolded: $lightUnfolded", lightUnfolded > 0.5f)
                     assertTrue("Controls sit beside the cover: $unfoldedCover / $unfoldedPause",
                         unfoldedPause.centerX() > unfoldedCover.right)
                     FoldableDisplay.fold()
@@ -443,12 +468,20 @@ class OfflinePlayerInstrumentedTest {
                     val foldedPause = requireNotNull(freshControlBounds(context.getString(R.string.player_pause)))
                     device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-folded.png")
                     assertTrue("Controls are back under the cover", foldedPause.centerY() > foldedCover.bottom)
+                    val lightFolded = playerMenuBrightness("player-menu-light-folded")
+                    assertTrue("Light menu once folded: $lightFolded", lightFolded > 0.5f)
+                    context.dataStore.edit { it[DarkModeKey] = DarkMode.ON.name }
+                    val darkFolded = playerMenuBrightness("player-menu-dark-folded")
+                    assertTrue("Dark menu in dark mode: $darkFolded", darkFolded < 0.4f)
                     assertFalse("Audio must not stop while folding", interrupted.get())
                 } finally {
                     main { active.player.removeListener(listener); controller.pause(); active.player.repeatMode = Player.REPEAT_MODE_OFF }
                 }
                 println("FOLDABLE_PLAYER_OK: same activity, expanded player and uninterrupted audio")
             } finally {
+                context.dataStore.edit { prefs ->
+                    before[DarkModeKey]?.let { prefs[DarkModeKey] = it } ?: prefs.remove(DarkModeKey)
+                }
                 FoldableDisplay.reset()
             }
             main { controller.seekTo(0) }
