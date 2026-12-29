@@ -194,6 +194,10 @@ class FolderAudioInstrumentedTest {
                     assertEquals(if (format == DownloadAudioFormat.OPUS) "audio/opus" else "audio/mp4a-latm", actual)
                 } finally { extractor.release() }
                 assertEquals("Export also remains the actual offline source", uri, downloads.externalAudioUri(id))
+                val logged = DownloadDiagnostics.attempts.value.orEmpty().single { it.songId == id }
+                assertEquals("The diagnostics keep the result", DownloadOutcome.SUCCESS, logged.outcome)
+                assertEquals("The diagnostics keep the real file size",
+                    context.contentResolver.openAssetFileDescriptor(uri, "r")!!.use { it.length }, logged.bytes)
                 val tags = android.media.MediaMetadataRetriever()
                 try {
                     tags.setDataSource(context, uri)

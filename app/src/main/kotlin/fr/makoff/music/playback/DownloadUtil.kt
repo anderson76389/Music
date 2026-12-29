@@ -29,6 +29,8 @@ import fr.makoff.music.innertubex.extraction.ContentHints
 import fr.makoff.music.constants.AudioQuality
 import fr.makoff.music.downloads.selectedDownloadFormat
 import fr.makoff.music.downloads.DownloadAudioFormat
+import fr.makoff.music.downloads.DownloadDiagnostics
+import fr.makoff.music.downloads.downloadEngine
 import fr.makoff.music.db.MusicDatabase
 import fr.makoff.music.db.entities.AlbumEntity
 import fr.makoff.music.db.entities.FormatEntity
@@ -162,6 +164,7 @@ constructor(
                                 else -> {
                                 }
                             }
+                            DownloadDiagnostics.recordTransfer(context, download, finalException)
                         }
                     }
 
@@ -343,6 +346,7 @@ constructor(
             val saved = marker.takeIf { it.exists() }?.readText()?.takeIf { it.matches(Regex("(?:resolved/|converted/|remuxed/|opus-remux/)?audio\\.[a-z0-9]{1,8}")) }
                 ?.let { java.io.File(directory, it) }?.takeIf { it.isFile && it.length() > 0 }
             saved ?: try {
+                DownloadDiagnostics.beginTransfer(mediaId, format)
                 directory.deleteRecursively()
                 val song = database.songEntity(mediaId)
                 val result = fr.makoff.music.downloads.PlaybackAudioEngine.download(context,
@@ -351,13 +355,16 @@ constructor(
                     isExplicit = song?.explicit, isUploaded = song?.isUploaded,
                     audioQuality = AudioQuality.HIGH) { }
                 marker.writeText(result.relativeTo(directory).invariantSeparatorsPath)
+                DownloadDiagnostics.transferDone(mediaId, downloadEngine(result))
                 result
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (unavailable: fr.makoff.music.downloads.AudioUnavailableException) {
                 unavailableSongs += mediaId
+                DownloadDiagnostics.transferFailed(mediaId, unavailable)
                 throw unavailable
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                DownloadDiagnostics.transferFailed(mediaId, failure)
                 throw IOException("Requested audio format unavailable; check your YouTube session and retry")
             }
         }
@@ -375,8 +382,10 @@ constructor(
                 audio.getInteger(android.media.MediaFormat.KEY_BIT_RATE)
             else if (durationUs > 0) (file.length() * 8_000_000L / durationUs).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             else 0
+            val sampleRate = if (audio.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) audio.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE) else null
+            DownloadDiagnostics.audioDetails(mediaId, sourceMime, bitrate, sampleRate ?: 0)
             database.upsert(FormatEntity(mediaId, -1, sourceMime,
-                "", bitrate, if (audio.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) audio.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE) else null,
+                "", bitrate, sampleRate,
                 file.length(), null, playbackUrl = null))
         } finally { extractor.release() }
         return file
