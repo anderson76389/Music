@@ -22,8 +22,6 @@ for name in "$@"; do
   adb logcat -d > "crawl-results/$name-logcat.txt" || true
   echo "=== $name"
   adb pull "/sdcard/Android/data/$package/files/screens" crawl-results/ 2>/dev/null
-  # TEMPORARY visual review, removed before merging.
-  for shot in crawl-results/screens/*.webp; do [ -f "$shot" ] && { echo "SHOT_BEGIN $shot"; base64 -w 3000 "$shot"; echo "SHOT_END"; }; done
   grep -F ' ButtonCrawl' "crawl-results/$name-logcat.txt" | sed 's/^.* ButtonCrawl *: //'
   grep -F 'home() ' "crawl-results/$name-logcat.txt" | cut -c1-200 | head -20
   if ! grep -Eq 'OK \(1 test\)' "crawl-results/$name.txt"; then
