@@ -64,7 +64,8 @@ assert '"--ignore-config"' in downloader and '"--fixup", "never"' in downloader
 assert '"--enable-file-urls"' in downloader
 assert "ENGINE_SHA256" in downloader and "checksum mismatch" in downloader
 assert "if (format == DownloadAudioFormat.OPUS)" in playback
-assert "return YtDlpAudioEngine.download(" in playback
+assert "return extract(context, videoId, directory, processId, cookie, format, progress)" in playback
+assert "YtDlpAudioEngine.download(" in playback.split("private suspend fun extract(", 1)[1]
 assert "PlaybackAudioEngine.download(" in (src / "downloads/FolderAudioDownload.kt").read_text()
 assert "Never publish a new M4A or Opus export without an embedded cover" in metadata
 assert "No usable cover image" in metadata

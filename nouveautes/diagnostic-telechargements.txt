@@ -1,0 +1,3 @@
+- Téléchargement : nouvel onglet Diagnostic avec les réussites, les échecs et leur cause, la taille des fichiers et l'historique détaillé.
+- Téléchargement : un test complet vérifie la connexion, YouTube, le dossier, l'espace libre, le moteur et les fichiers.
+- Téléchargement : les échecs se relancent en un bouton, et le rapport se partage.

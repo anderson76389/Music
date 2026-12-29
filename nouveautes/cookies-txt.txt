@@ -1,0 +1,3 @@
+- Paramètres > Téléchargements : nouvelle section « Sons -18 (cookies.txt) », facultative, pour télécharger les sons -18 que YouTube bloque. Un tuto y explique comment obtenir le fichier.
+- Le fichier cookies.txt reste privé sur le téléphone. La connexion au compte dans l'application marche toujours sans lui.
+- Moteur de téléchargement yt-dlp mis à jour, pour lire à nouveau le lecteur YouTube actuel.
