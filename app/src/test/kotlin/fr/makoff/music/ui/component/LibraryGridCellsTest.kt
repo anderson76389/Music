@@ -2,6 +2,7 @@ package fr.makoff.music.ui.component
 
 import androidx.compose.ui.unit.Density
 import fr.makoff.music.constants.GridItemSize
+import fr.makoff.music.constants.LibraryViewType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,7 +29,17 @@ class LibraryGridCellsTest {
 
     @Test
     fun `big grid keeps two cells on phones`() {
-        assertEquals(2, columns(GridItemSize.BIG, 360))
-        assertEquals(2, columns(GridItemSize.BIG, 411))
+        listOf(300, 320, 360, 411, 479).forEach { width ->
+            assertEquals("$width dp", 2, columns(GridItemSize.BIG, width))
+        }
+    }
+
+    @Test
+    fun `layout button cycles through list, three and two per row`() {
+        val three = nextLibraryLayout(LibraryViewType.LIST, GridItemSize.BIG)
+        assertEquals(LibraryViewType.GRID to GridItemSize.SMALL, three)
+        val two = nextLibraryLayout(three.first, three.second)
+        assertEquals(LibraryViewType.GRID to GridItemSize.BIG, two)
+        assertEquals(LibraryViewType.LIST, nextLibraryLayout(two.first, two.second).first)
     }
 }

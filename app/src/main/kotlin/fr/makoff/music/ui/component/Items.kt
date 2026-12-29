@@ -89,6 +89,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
 import androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
+import androidx.media3.exoplayer.offline.Download.STATE_FAILED
 import androidx.media3.exoplayer.offline.Download.STATE_QUEUED
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -1972,6 +1973,14 @@ object Icon {
                 strokeWidth = 2.dp,
                 modifier = Modifier
                     .size(16.dp)
+                    .padding(end = 2.dp)
+            )
+            STATE_FAILED -> Icon(
+                painter = painterResource(R.drawable.error),
+                contentDescription = stringResource(R.string.download_failed),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .size(18.dp)
                     .padding(end = 2.dp)
             )
             else -> { /* no icon */ }

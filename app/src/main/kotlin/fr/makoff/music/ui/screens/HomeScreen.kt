@@ -799,7 +799,7 @@ fun HomeScreen(
                                         if (it.id == mediaMetadata?.id) {
                                             playerConnection.togglePlayPause()
                                         } else {
-                                            playerConnection.playQueue(
+                                            playerConnection.playFromPage(
                                                 ListQueue(
                                                     title = it.title,
                                                     items = allLocalItems.filterIsInstance<Song>()
@@ -898,7 +898,7 @@ fun HomeScreen(
                             when (item) {
                                 is SongItem -> {
                                     run {
-                                        playerConnection.playQueue(
+                                        playerConnection.playFromPage(
                                             ListQueue(
                                                 title = item.title,
                                                 items = allYtItems.filterIsInstance<SongItem>()
@@ -1559,7 +1559,7 @@ fun HomeScreen(
                                                                                         when (item) {
                                                                                             is SongItem -> {
                                                                                                 run {
-                                                                                                    playerConnection.playQueue(
+                                                                                                    playerConnection.playFromPage(
                                                                                                         ListQueue(
                                                                                                             title = item.title,
                                                                                                             items = (listOf(item) + speedDialItems.filterIsInstance<SongItem>().filter { it.id != item.id }).distinctBy { it.id }.map { it.toMediaItem() }
@@ -1789,7 +1789,7 @@ fun HomeScreen(
                                                                     if (song.id == mediaMetadata?.id) {
                                                                         playerConnection.togglePlayPause()
                                                                     } else {
-                                                                        playerConnection.playQueue(
+                                                                        playerConnection.playFromPage(
                                                                             ListQueue(
                                                                                 title = song.title,
                                                                                 items = (listOf(song) + quickPicks.filter { it.id != song.id }).distinctBy { it.id }.map { it.toMediaItem() }
@@ -1902,7 +1902,7 @@ fun HomeScreen(
                                                         val song = item.recommendation as? SongItem
                                                         val mediaMetadata = song?.toMediaMetadata()
                                                         if (mediaMetadata != null) {
-                                                            playerConnection.playQueue(
+                                                            playerConnection.playFromPage(
                                                                 ListQueue(
                                                                     title = song.title,
                                                                     items = (listOf(song) + discoverList.mapNotNull { it.recommendation as? SongItem }.filter { it.id != song.id }).distinctBy { it.id }.map { it.toMediaItem() }
@@ -2098,7 +2098,7 @@ fun HomeScreen(
                                                                     if (song.id == mediaMetadata?.id) {
                                                                         playerConnection.togglePlayPause()
                                                                     } else {
-                                                                        playerConnection.playQueue(
+                                                                        playerConnection.playFromPage(
                                                                             ListQueue(
                                                                                 title = song.title,
                                                                                 items = (listOf(song) + forgottenFavorites.filter { it.id != song.id }).distinctBy { it.id }.map { it.toMediaItem() }
@@ -2317,7 +2317,7 @@ fun HomeScreen(
                                                             .combinedClickable(
                                                                 onClick = {
                                                                     run {
-                                                                        playerConnection.playQueue(
+                                                                        playerConnection.playFromPage(
                                                                             ListQueue(
                                                                                 title = song.title,
                                                                                 items = (listOf(song) + sectionSongs.filter { it.id != song.id }).distinctBy { it.id }.map { it.toMediaItem() }

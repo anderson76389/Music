@@ -36,4 +36,6 @@
     <string name="sponsorblock_title">SponsorBlock : sauter le hors-musique</string>
     <string name="sponsorblock_description">Saute les intros, paroles et pubs signalées par la communauté.</string>
     <string name="sponsorblock_source">Données SponsorBlock (sponsor.ajay.app)</string>
+    <string name="random_mode">Mode aléatoire</string>
+    <string name="random_mode_desc">Un son touché sur l’accueil est suivi de sons variés venus d’ailleurs.</string>
 </resources>

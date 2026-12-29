@@ -1148,4 +1148,52 @@ class FolderAudioInstrumentedTest {
         }
         println("RESOLVED_DOWNLOAD_OK: $asset; complete ranges, headers, exact bytes, SAF export and failed-transfer cleanup")
     }
+
+    /** A song removed from YouTube must fail once, right away, and must not block a later attempt. */
+    @Test(timeout = 60000) fun removedSongFailsWithoutRetryAndCanBeRequestedAgain() {
+        val name = "removed-song-${UUID.randomUUID()}"
+        val directory = File(context.cacheDir, name)
+        val provider = androidx.media3.database.StandaloneDatabaseProvider(context)
+        val cache = androidx.media3.datasource.cache.SimpleCache(directory,
+            androidx.media3.datasource.cache.NoOpCacheEvictor(), provider)
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val states = java.util.concurrent.LinkedBlockingQueue<Int>()
+        lateinit var manager: androidx.media3.exoplayer.offline.DownloadManager
+        val upstream = androidx.media3.datasource.ResolvingDataSource.Factory(
+            androidx.media3.datasource.DefaultDataSource.Factory(context)) {
+            attempts.incrementAndGet()
+            throw AudioUnavailableException()
+        }
+        val request = androidx.media3.exoplayer.offline.DownloadRequest.Builder("removed-song", android.net.Uri.parse("removed-song"))
+            .setCustomCacheKey("removed-song").build()
+        try {
+            instrumentation.runOnMainSync {
+                manager = androidx.media3.exoplayer.offline.DownloadManager(context,
+                    // A separate index: the default one belongs to the app's own downloads.
+                    androidx.media3.exoplayer.offline.DefaultDownloadIndex(provider, name.replace('-', '_')),
+                    androidx.media3.exoplayer.offline.DefaultDownloaderFactory(
+                        androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(cache)
+                            .setUpstreamDataSourceFactory(upstream), Runnable::run))
+                manager.requirements = androidx.media3.exoplayer.scheduler.Requirements(0)
+                manager.addListener(object : androidx.media3.exoplayer.offline.DownloadManager.Listener {
+                    override fun onDownloadChanged(downloadManager: androidx.media3.exoplayer.offline.DownloadManager,
+                        download: androidx.media3.exoplayer.offline.Download, finalException: Exception?) {
+                        if (download.isTerminalState) states.add(download.state)
+                    }
+                })
+                manager.resumeDownloads()
+                manager.addDownload(request)
+            }
+            repeat(2) { round ->
+                assertEquals(androidx.media3.exoplayer.offline.Download.STATE_FAILED,
+                    states.poll(15, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals(round + 1, attempts.get())
+                if (round == 0) instrumentation.runOnMainSync { manager.addDownload(request) }
+            }
+        } finally {
+            instrumentation.runOnMainSync { manager.release() }
+            cache.release()
+            directory.deleteRecursively()
+        }
+    }
 }

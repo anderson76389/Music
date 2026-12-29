@@ -56,6 +56,25 @@ class ParserRegressionTest {
     }
 
     @Test
+    fun `song removed from YouTube keeps its unlinked artist`() {
+        fun song(byline: String) = json.decodeFromString<MusicResponsiveListItemRenderer>("""{
+            "thumbnail":$cover,
+            "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Oh No"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":$byline}}}
+            ],
+            "playlistItemData":{"playlistSetVideoId":"set","videoId":"kesrvOtQFeo"},
+            "musicItemRendererDisplayPolicy":"MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
+        }""").let(PlaylistPage::fromMusicResponsiveListItemRenderer)
+        assertEquals(listOf(Artist("Blatant_music", null)), song("""[{"text":"Blatant_music"}]""")?.artists)
+        assertEquals(
+            listOf(Artist("Linked", "UClinked")),
+            song("""[{"text":"Linked","navigationEndpoint":{"browseEndpoint":{"browseId":"UClinked"}}}]""")?.artists,
+        )
+        assertEquals(emptyList<Artist>(), song("""[{"text":"Episode"},{"text":" • "},{"text":"Jan 30"}]""")?.artists)
+    }
+
+    @Test
     fun `summary playlist retains unlinked owner`() {
         val item = SearchSummaryPage.fromMusicCardShelfRenderer(card("PLAYLIST")) as PlaylistItem
         assertEquals(Artist("Owner & Friends", null), item.author)
