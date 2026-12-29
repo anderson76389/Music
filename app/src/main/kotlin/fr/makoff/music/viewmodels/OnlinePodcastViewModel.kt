@@ -1,5 +1,8 @@
 package fr.makoff.music.viewmodels
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import fr.makoff.music.R
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +30,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class OnlinePodcastViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     val database: MusicDatabase,
     private val syncUtils: SyncUtils,
@@ -65,7 +69,7 @@ class OnlinePodcastViewModel @Inject constructor(
                     _isLoading.value = false
                 }.onFailure { throwable ->
                     Timber.e(throwable, "Failed to load podcast: ${throwable.message}")
-                    _error.value = throwable.message ?: "Failed to load podcast"
+                    _error.value = context.getString(R.string.load_podcast_failed)
                     _isLoading.value = false
                     reportException(throwable)
                 }

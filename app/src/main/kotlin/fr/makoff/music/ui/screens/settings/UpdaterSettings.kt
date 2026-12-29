@@ -92,7 +92,7 @@ fun UpdaterScreen(
                             else UpdateNotifications.cancel(context)
                         }
                     }.onFailure {
-                        checkError = String.format(failedToCheckUpdatesTemplate, it.message ?: "Unknown error")
+                        checkError = String.format(failedToCheckUpdatesTemplate, it.message ?: context.getString(R.string.error_unknown))
                     }
             }
             isChecking = false

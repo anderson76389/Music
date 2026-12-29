@@ -5,6 +5,7 @@
 
 package fr.makoff.music.viewmodels
 
+import fr.makoff.music.R
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -95,9 +96,9 @@ class OnlinePlaylistViewModel @Inject constructor(
                     .onSuccess { episodes ->
                         playlist.value = PlaylistItem(
                             id = playlistId,
-                            title = "New Episodes",
+                            title = context.getString(R.string.new_episodes),
                             author = null,
-                            songCountText = "${episodes.size} episodes",
+                            songCountText = context.resources.getQuantityString(R.plurals.n_episode, episodes.size, episodes.size),
                             thumbnail = episodes.firstOrNull()?.thumbnail ?: "",
                             playEndpoint = null,
                             shuffleEndpoint = null,
@@ -106,7 +107,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                         playlistSongs.value = applySongFilters(episodes)
                         _isLoading.value = false
                     }.onFailure { throwable ->
-                        _error.value = throwable.message ?: "Failed to load new episodes"
+                        _error.value = context.getString(R.string.load_episodes_failed)
                         _isLoading.value = false
                         reportException(throwable)
                     }
@@ -121,9 +122,9 @@ class OnlinePlaylistViewModel @Inject constructor(
                     // Use YouTube episodes
                     playlist.value = PlaylistItem(
                         id = playlistId,
-                        title = "Episodes for Later",
+                        title = context.getString(R.string.episodes_for_later),
                         author = null,
-                        songCountText = "${episodes.size} episodes",
+                        songCountText = context.resources.getQuantityString(R.plurals.n_episode, episodes.size, episodes.size),
                         thumbnail = episodes.firstOrNull()?.thumbnail ?: "",
                         playEndpoint = null,
                         shuffleEndpoint = null,
@@ -138,7 +139,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                 }
             }
             else -> {
-                _error.value = "Unknown podcast playlist"
+                _error.value = context.getString(R.string.load_playlist_failed)
                 _isLoading.value = false
             }
         }
@@ -155,7 +156,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                     startProactiveBackgroundLoading()
                 }
             }.onFailure { throwable ->
-                _error.value = throwable.message ?: "Failed to load playlist"
+                _error.value = context.getString(R.string.load_playlist_failed)
                 _isLoading.value = false
                 reportException(throwable)
             }
@@ -185,9 +186,9 @@ class OnlinePlaylistViewModel @Inject constructor(
             timber.log.Timber.d("[SE_LOCAL] Converted to ${songItems.size} SongItems")
             playlist.value = PlaylistItem(
                 id = playlistId,
-                title = "Episodes for Later",
+                title = context.getString(R.string.episodes_for_later),
                 author = null,
-                songCountText = "${songItems.size} episodes",
+                songCountText = context.resources.getQuantityString(R.plurals.n_episode, songItems.size, songItems.size),
                 thumbnail = songItems.firstOrNull()?.thumbnail ?: "",
                 playEndpoint = null,
                 shuffleEndpoint = null,
@@ -200,7 +201,7 @@ class OnlinePlaylistViewModel @Inject constructor(
             timber.log.Timber.d("[SE_LOCAL] Done, isLoading=false")
         } else {
             timber.log.Timber.d("[SE_LOCAL] No saved episodes found")
-            _error.value = "No saved episodes"
+            _error.value = context.getString(R.string.no_saved_episodes)
             _isLoading.value = false
         }
     }

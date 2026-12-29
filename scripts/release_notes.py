@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Publish ONLY changes since the previous signed Music release.
+"""Publish ONLY changes since the previous signed Music release, in French.
 
-The hand-written CHANGEMENTS-VERSION.txt is used only when it changed in the
-current release range. Otherwise derive notes from commits in that range.
-This avoids carrying an old changelog into every future update popup.
+Notes come from the files added or edited in nouveautes/ since that release, then
+from CHANGEMENTS-VERSION.txt if it changed too. Commit subjects are a last resort
+and only the French ones are used, so an English line never reaches the update popup.
 """
 from __future__ import annotations
 import argparse
@@ -11,40 +11,68 @@ import pathlib
 import re
 import subprocess
 
+from french import is_french
 
-def git(*args: str) -> str:
-    return subprocess.check_output(["git", *args], text=True, stderr=subprocess.DEVNULL).strip()
+NOTES_DIR = "nouveautes"
+README = f"{NOTES_DIR}/LISEZ-MOI.txt"
+DEFAULT = "- Améliorations de stabilité et de compatibilité."
+
+
+def git(root: pathlib.Path, *args: str) -> str:
+    return subprocess.check_output(
+        ["git", "-c", "core.quotepath=off", *args], cwd=root, text=True, stderr=subprocess.DEVNULL
+    ).strip()
+
+
+def note_files(root: pathlib.Path, previous: str) -> list[str]:
+    """Notes added or edited since previous, oldest name order."""
+    names = git(root, "diff", "--name-only", "--diff-filter=AMR", previous, "HEAD", "--", NOTES_DIR).splitlines()
+    return [name for name in names if name.endswith(".txt") and name != README]
+
+
+def entries(text: str) -> list[str]:
+    """One bullet per non-empty line; the app only displays lines that start with '- '."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return [line if line.startswith("- ") else f"- {line.lstrip('*- ')}" for line in lines]
+
+
+def commit_entries(root: pathlib.Path, previous: str) -> list[str]:
+    selection = [f"{previous}..HEAD"] if previous else ["-12"]
+    try:
+        subjects = git(root, "log", "--no-merges", "--format=%s", *selection).splitlines()
+    except subprocess.CalledProcessError:
+        return []
+    result = []
+    for subject in subjects:
+        if re.match(r"(refactor|docs|test|ci|chore|build|style)(\([^)]*\))?!?:|revert|merge |release ", subject, re.I):
+            continue
+        title = re.sub(r"^(fix|feat|perf)(\([^)]*\))?!?:\s*", "", subject, flags=re.I).strip()
+        if title and is_french(title):
+            result.append(f"- {title[0].upper()}{title[1:]}")
+    return result
 
 
 def notes(previous: str, root: pathlib.Path) -> str:
-    text = (root / "CHANGEMENTS-VERSION.txt").read_text(encoding="utf-8").strip()
+    found: list[str] = []
     if previous:
         try:
-            old = git("show", f"{previous}:CHANGEMENTS-VERSION.txt")
+            for name in note_files(root, previous):
+                found += entries((root / name).read_text(encoding="utf-8"))
         except subprocess.CalledProcessError:
-            old = None
-        # If the file is unchanged, its content is historical and should NOT
-        # reappear in the popup for a new version.
-        if old == text:
-            text = ""
-    if not text:
-        try:
-            subjects = git("log", "--no-merges", "--format=%s",
-                           *( [f"{previous}..HEAD"] if previous else ["-12"] )).splitlines()
-        except subprocess.CalledProcessError:
-            subjects = []
-        clean = []
-        for subject in subjects:
-            title = re.sub(r"^(fix|feat|perf|refactor|docs|test|ci|chore)(\([^)]*\))?:\s*", "", subject, flags=re.I).strip()
-            if not title or title.lower().startswith(("merge ", "release ")):
-                continue
-            if title not in clean:
-                clean.append(title)
-        text = "\n".join(f"- {entry}" for entry in clean[:12])
-    if not text:
-        text = "- Améliorations de stabilité et de compatibilité."
-    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
-    return "## Modifications de cette version\n\n" + text + "\n"
+            pass
+    text = (root / "CHANGEMENTS-VERSION.txt").read_text(encoding="utf-8").strip()
+    try:
+        old = git(root, "show", f"{previous}:CHANGEMENTS-VERSION.txt") if previous else None
+    except subprocess.CalledProcessError:
+        old = None
+    # If the file is unchanged, its content is historical and should NOT
+    # reappear in the popup for a new version.
+    if old != text:
+        found += entries(text)
+    if not found:
+        found = commit_entries(root, previous)[:12]
+    found = list(dict.fromkeys(found)) or [DEFAULT]
+    return "## Modifications de cette version\n\n" + "\n".join(found) + "\n"
 
 
 if __name__ == "__main__":

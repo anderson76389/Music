@@ -317,7 +317,7 @@ fun SelectionSongMenu(
                                     onDismiss()
                                     playerConnection.playQueue(
                                         ListQueue(
-                                            title = "Selection",
+                                            title = context.getString(R.string.queue_selection),
                                             items = songSelection.map { it.toMediaItem() },
                                         ),
                                     )
@@ -340,7 +340,7 @@ fun SelectionSongMenu(
                                     onDismiss()
                                     playerConnection.playQueue(
                                         ListQueue(
-                                            title = "Selection",
+                                            title = context.getString(R.string.queue_selection),
                                             items = songSelection.shuffled().map { it.toMediaItem() },
                                         ),
                                     )
@@ -402,7 +402,7 @@ fun SelectionSongMenu(
                                         onDismiss()
                                         playerConnection.playQueue(
                                             ListQueue(
-                                                title = "Selection",
+                                                title = context.getString(R.string.queue_selection),
                                                 items = songSelection.shuffled().map { it.toMediaItem() },
                                             ),
                                         )
@@ -795,7 +795,7 @@ fun SelectionMediaMetadataMenu(
                                         onDismiss()
                                         playerConnection.playQueue(
                                             ListQueue(
-                                                title = "Selection",
+                                                title = context.getString(R.string.queue_selection),
                                                 items = songSelection.map { it.toMediaItem() },
                                             ),
                                         )
@@ -816,7 +816,7 @@ fun SelectionMediaMetadataMenu(
                                         onDismiss()
                                         playerConnection.playQueue(
                                             ListQueue(
-                                                title = "Selection",
+                                                title = context.getString(R.string.queue_selection),
                                                 items = songSelection.shuffled().map { it.toMediaItem() },
                                             ),
                                         )

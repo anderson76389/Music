@@ -1,0 +1,3 @@
+- Traduction : les textes encore en anglais sont passés en français (récapitulatif annuel, égaliseur, podcasts, historique de reconnaissance, messages d’erreur).
+- Paramètres : les pays sont affichés et triés en français.
+- Mises à jour : les nouveautés de chaque version sont désormais toujours écrites en français.
