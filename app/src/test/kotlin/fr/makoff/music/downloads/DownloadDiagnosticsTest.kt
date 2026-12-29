@@ -47,6 +47,7 @@ class DownloadDiagnosticsTest {
         assertEquals(DownloadFailureCause.SPACE, cause("write failed: ENOSPC (No space left on device)"))
         assertEquals(DownloadFailureCause.NETWORK, failureCause(IOException(java.net.UnknownHostException("youtube"))))
         assertEquals(DownloadFailureCause.REMOVED, failureCause(AudioUnavailableException()))
+        assertEquals(DownloadFailureCause.AGE_RESTRICTED, failureCause(AgeRestrictedAudioException()))
         assertEquals(DownloadFailureCause.UNKNOWN, cause("something else"))
     }
 

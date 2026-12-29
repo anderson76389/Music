@@ -248,6 +248,7 @@ internal fun mergeAttempt(history: List<DownloadAttempt>, attempt: DownloadAttem
 internal fun failureCause(error: Throwable): DownloadFailureCause {
     val chain = generateSequence(error) { it.cause?.takeIf { cause -> cause !== it } }.take(8).toList()
     if (chain.any { it is AudioUnavailableException }) return DownloadFailureCause.REMOVED
+    if (chain.any { it is AgeRestrictedAudioException }) return DownloadFailureCause.AGE_RESTRICTED
     if (chain.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }) return DownloadFailureCause.SPACE
     val text = chain.joinToString(" ") { it.message.orEmpty() }.lowercase()
     fun says(vararg words: String) = words.any { it in text }

@@ -363,6 +363,9 @@ constructor(
                 unavailableSongs += mediaId
                 DownloadDiagnostics.transferFailed(mediaId, unavailable)
                 throw unavailable
+            } catch (restricted: fr.makoff.music.downloads.AgeRestrictedAudioException) {
+                DownloadDiagnostics.transferFailed(mediaId, restricted)
+                throw restricted
             } catch (failure: Exception) {
                 DownloadDiagnostics.transferFailed(mediaId, failure)
                 throw IOException("Requested audio format unavailable; check your YouTube session and retry")

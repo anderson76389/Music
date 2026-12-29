@@ -66,8 +66,15 @@ internal suspend fun runDownloadChecks(context: Context, full: Boolean): List<Do
             R.string.download_diag_space_free, Formatter.formatShortFileSize(context, free)))
 
         val signedIn = "SAPISID=" in preferences[InnerTubeCookieKey].orEmpty()
-        add(check(R.string.download_diag_check_account, if (signedIn) CheckLevel.OK else CheckLevel.WARNING,
+        YouTubeCookiesFile.load(context)
+        val cookies = YouTubeCookiesFile.status.value
+        add(check(R.string.download_diag_check_account, if (signedIn || cookies != null) CheckLevel.OK else CheckLevel.WARNING,
             if (signedIn) R.string.download_diag_account_ok else R.string.download_diag_account_none))
+        add(when {
+            cookies == null -> check(R.string.download_diag_check_cookies, CheckLevel.OK, R.string.download_diag_cookies_none)
+            cookies.rejected -> check(R.string.download_diag_check_cookies, CheckLevel.WARNING, R.string.youtube_cookies_rejected)
+            else -> check(R.string.download_diag_check_cookies, CheckLevel.OK, R.string.download_diag_cookies_used)
+        })
 
         val engineWorks = !full || try {
             YtDlpAudioEngine.initialize(context)

@@ -20,7 +20,7 @@ Paramètres > Stockage > Fichiers audio — yt-dlp affiche les travaux récents,
 L’APK embarque réellement yt-dlp, Python et QuickJS par le composant libre
 io.github.junkfood02.youtubedl-android:library:0.18.1. YTDLnis n’est pas requis.
 Aucune redirection vers une application externe n’est utilisée pour télécharger.
-La version officielle yt-dlp 2026.08.19 est embarquée dans app/src/main/res/raw/ytdlp
+La version officielle yt-dlp 2026.12.12 est embarquée dans app/src/main/res/raw/ytdlp
 et remplace la version ancienne fournie par défaut par le composant Android.
 Paramètres > Stockage propose le format interne et externe : original de meilleure
 qualité, meilleur M4A disponible, ou FLAC converti réellement par FFmpeg embarqué.

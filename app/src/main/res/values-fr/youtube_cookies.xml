@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="youtube_cookies_title">Sons -18 (cookies.txt)</string>
+    <string name="youtube_cookies_choose">Choisir un fichier cookies.txt</string>
+    <string name="youtube_cookies_replace">Remplacer le fichier cookies.txt</string>
+    <string name="youtube_cookies_none">Facultatif. Permet de télécharger les sons -18 que YouTube bloque.</string>
+    <string name="youtube_cookies_active">Ajouté le %1$s. Utilisé pour les téléchargements.</string>
+    <string name="youtube_cookies_rejected">YouTube n’accepte plus ce fichier. Refaites-en un avec le tuto.</string>
+    <string name="youtube_cookies_paste">Coller le texte du cookies.txt</string>
+    <string name="youtube_cookies_tutorial">Tuto : obtenir le fichier</string>
+    <string name="youtube_cookies_tutorial_text">Sur le téléphone, avec YTDLnis\n1. Dans YTDLnis, ouvrez Plus, puis Cookies, puis Nouveau cookie.\n2. Entrez https://youtube.com et connectez-vous avec votre compte de plus de 18 ans.\n3. Touchez OK en haut, puis exportez les cookies vers le presse-papiers.\n4. Revenez ici et touchez « Coller le texte du cookies.txt ».\n\nSur un ordinateur\n1. Installez l’extension « Get cookies.txt LOCALLY » et autorisez-la en navigation privée.\n2. Ouvrez une fenêtre privée et connectez-vous à youtube.com avec votre compte de plus de 18 ans.\n3. Dans le même onglet, ouvrez youtube.com/robots.txt, puis exportez les cookies au format Netscape.\n4. Fermez la fenêtre privée sans vous déconnecter.\n5. Copiez le fichier sur le téléphone, puis choisissez-le ici.\n\nÀ savoir\n• Ce fichier donne accès à votre compte Google : ne l’envoyez à personne. Supprimez ensuite la copie restée dans vos téléchargements.\n• L’application garde seulement les lignes de YouTube, sur ce téléphone, hors des sauvegardes.\n• YouTube peut limiter un compte qui télécharge beaucoup. Un second compte de plus de 18 ans est plus sûr.\n• Si les sons -18 ne se téléchargent plus, refaites un fichier.</string>
+    <string name="youtube_cookies_delete">Supprimer le fichier cookies.txt</string>
+    <string name="youtube_cookies_delete_confirm">Les téléchargements utiliseront le compte connecté à l’application, s’il y en a un.</string>
+    <string name="youtube_cookies_deleted">Fichier supprimé</string>
+    <string name="youtube_cookies_delete_failed">Le fichier n’a pas pu être supprimé</string>
+    <string name="youtube_cookies_added">Fichier ajouté. Relancez le son -18.</string>
+    <string name="youtube_cookies_unreadable">Impossible de lire ce fichier</string>
+    <string name="youtube_cookies_invalid">Ce n’est pas un fichier cookies.txt au format Netscape</string>
+    <string name="youtube_cookies_no_youtube">Ce fichier ne contient aucun cookie YouTube</string>
+    <string name="youtube_cookies_signed_out">Ces cookies ne sont pas connectés à YouTube. Connectez-vous, puis refaites l’export.</string>
+    <string name="youtube_cookies_expired">Ces cookies ont expiré. Refaites l’export.</string>
+</resources>

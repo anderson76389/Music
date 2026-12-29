@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="youtube_cookies_title">18+ songs (cookies.txt)</string>
+    <string name="youtube_cookies_choose">Choose a cookies.txt file</string>
+    <string name="youtube_cookies_replace">Replace the cookies.txt file</string>
+    <string name="youtube_cookies_none">Optional. Downloads the 18+ songs that YouTube blocks.</string>
+    <string name="youtube_cookies_active">Added on %1$s. Used for downloads.</string>
+    <string name="youtube_cookies_rejected">YouTube no longer accepts this file. Create a new one with the tutorial.</string>
+    <string name="youtube_cookies_paste">Paste the cookies.txt text</string>
+    <string name="youtube_cookies_tutorial">Tutorial: get the file</string>
+    <string name="youtube_cookies_tutorial_text">On the phone, with YTDLnis\n1. In YTDLnis, open More, then Cookies, then New Cookie.\n2. Enter https://youtube.com and sign in with your 18+ account.\n3. Tap OK at the top, then export the cookies to the clipboard.\n4. Come back here and tap “Paste the cookies.txt text”.\n\nOn a computer\n1. Install the “Get cookies.txt LOCALLY” extension and allow it in private windows.\n2. Open a private window and sign in to youtube.com with your 18+ account.\n3. In the same tab, open youtube.com/robots.txt, then export the cookies in Netscape format.\n4. Close the private window without signing out.\n5. Copy the file to the phone, then choose it here.\n\nGood to know\n• This file gives access to your Google account: never send it to anyone. Delete the copy left in your downloads afterwards.\n• The app keeps only the YouTube lines, on this phone, outside backups.\n• YouTube can restrict an account that downloads a lot. A second 18+ account is safer.\n• If 18+ songs stop downloading, create a new file.</string>
+    <string name="youtube_cookies_delete">Delete the cookies.txt file</string>
+    <string name="youtube_cookies_delete_confirm">Downloads will use the account signed in to the app, if there is one.</string>
+    <string name="youtube_cookies_deleted">File deleted</string>
+    <string name="youtube_cookies_delete_failed">The file could not be deleted</string>
+    <string name="youtube_cookies_added">File added. Try the 18+ song again.</string>
+    <string name="youtube_cookies_unreadable">This file could not be read</string>
+    <string name="youtube_cookies_invalid">This is not a cookies.txt file in Netscape format</string>
+    <string name="youtube_cookies_no_youtube">There are no YouTube cookies in this file</string>
+    <string name="youtube_cookies_signed_out">These cookies are not signed in to YouTube. Sign in, then export again.</string>
+    <string name="youtube_cookies_expired">These cookies have expired. Export them again.</string>
+</resources>

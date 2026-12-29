@@ -834,6 +834,7 @@
     <string name="folder_audio_queued">Ajouté aux téléchargements de fichiers</string>
     <string name="folder_audio_access_error">Accès au dossier impossible. Choisissez à nouveau un dossier autorisé.</string>
     <string name="folder_audio_failed">Échec du téléchargement. YouTube peut refuser ce contenu ou nécessiter une connexion.</string>
+    <string name="folder_audio_age_restricted">Réservé aux 18 ans. Ajoutez un fichier cookies.txt ci-dessus, puis relancez.</string>
     <string name="folder_audio_unavailable">Ce morceau a été retiré de YouTube, il ne peut plus être téléchargé.</string>
     <string name="download_failed">Échec du téléchargement</string>
     <string name="folder_audio_write_error">Échec de l’enregistrement. Vérifiez l’espace libre et les droits du dossier.</string>
@@ -1043,7 +1044,10 @@
     <string name="download_diag_space_free">%1$s disponibles</string>
     <string name="download_diag_check_account">Compte YouTube</string>
     <string name="download_diag_account_ok">Connecté</string>
-    <string name="download_diag_account_none">Non connecté : les sons réservés aux 18 ans seront refusés.</string>
+    <string name="download_diag_account_none">Non connecté</string>
+    <string name="download_diag_check_cookies">Fichier cookies.txt</string>
+    <string name="download_diag_cookies_none">Aucun. Utile seulement si un son -18 est refusé.</string>
+    <string name="download_diag_cookies_used">Utilisé pour les téléchargements</string>
     <string name="download_diag_check_engine">Moteur yt-dlp</string>
     <string name="download_diag_engine_version">Version %1$s</string>
     <string name="download_diag_engine_error">La version %1$s ne démarre pas. Réinstallez l’application.</string>
@@ -1086,7 +1090,7 @@
     <string name="download_diag_cause_removed">Retiré de YouTube</string>
     <string name="download_diag_advice_removed">Ce morceau n’existe plus sur YouTube. Cherchez une autre version.</string>
     <string name="download_diag_cause_age">Réservé aux 18 ans</string>
-    <string name="download_diag_advice_age">Connectez un compte YouTube majeur, puis relancez.</string>
+    <string name="download_diag_advice_age">Ajoutez un fichier cookies.txt dans l’onglet Téléchargements, puis relancez.</string>
     <string name="download_diag_cause_sign_in">Connexion demandée par YouTube</string>
     <string name="download_diag_advice_sign_in">Reconnectez votre compte YouTube, puis relancez.</string>
     <string name="download_diag_cause_rate">Trop de demandes</string>
