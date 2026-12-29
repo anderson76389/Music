@@ -15,10 +15,10 @@ import fr.makoff.music.innertube.models.SongItem
 internal object VideoCounterpartParser {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun fromResponse(body: String, currentVideoId: String): String? =
+    fun fromResponse(body: String, currentVideoId: String): VideoCounterpart? =
         runCatching { fromElement(json.parseToJsonElement(body), currentVideoId) }.getOrNull()
 
-    fun fromElement(root: JsonElement, currentVideoId: String): String? {
+    fun fromElement(root: JsonElement, currentVideoId: String): VideoCounterpart? {
         if (!isYouTubeId(currentVideoId)) return null
         return findWrappers(root).firstNotNullOfOrNull wrapperLoop@{ wrapper ->
             val primary = wrapper.child("primaryRenderer")
@@ -42,10 +42,20 @@ internal object VideoCounterpartParser {
                 pairedId?.takeIf {
                     isYouTubeId(it) && it != currentVideoId &&
                         pairedType != "MUSIC_VIDEO_TYPE_ATV"
-                }
+                }?.let { VideoCounterpart(it, segments(item)) }
             }
         }
     }
+
+    private fun segments(counterpart: JsonObject): List<VideoCounterpart.Segment> =
+        (counterpart.child("segmentMap")?.get("segment") as? JsonArray).orEmpty().mapNotNull { item ->
+            val segment = item as? JsonObject ?: return@mapNotNull null
+            VideoCounterpart.Segment(
+                songStartMs = segment.string("primaryVideoStartTimeMilliseconds")?.toLongOrNull() ?: return@mapNotNull null,
+                clipStartMs = segment.string("counterpartVideoStartTimeMilliseconds")?.toLongOrNull() ?: return@mapNotNull null,
+                durationMs = segment.string("durationMilliseconds")?.toLongOrNull() ?: return@mapNotNull null,
+            )
+        }.sortedBy { it.songStartMs }
 
     private fun findWrappers(element: JsonElement): Sequence<JsonObject> = sequence {
         when (element) {

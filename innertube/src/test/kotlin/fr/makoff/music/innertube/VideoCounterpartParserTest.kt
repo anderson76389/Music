@@ -50,7 +50,7 @@ class VideoCounterpartParserTest {
               }
             }
         """.trimIndent()
-        assertEquals(clipId, VideoCounterpartParser.fromResponse(response, songId))
+        assertEquals(clipId, VideoCounterpartParser.fromResponse(response, songId)?.videoId)
     }
 
     @Test fun getQueueResponseAlsoFindsExplicitPair() {
@@ -59,8 +59,25 @@ class VideoCounterpartParserTest {
               "playlistPanelVideoWrapperRenderer": ${wrappedQueue(songId, clipId)}
             } } ] }
         """.trimIndent()
-        assertEquals(clipId, VideoCounterpartParser.fromResponse(response, songId))
+        assertEquals(clipId, VideoCounterpartParser.fromResponse(response, songId)?.videoId)
         assertNull(VideoCounterpartParser.fromResponse(response, "abcdefghijk"))
+    }
+
+    @Test fun clipFollowsTheSongThroughItsIntroAndScenes() {
+        val segments = """"segmentMap": {"segment": [
+            {"primaryVideoStartTimeMilliseconds":"60000","counterpartVideoStartTimeMilliseconds":"95000","durationMilliseconds":"40000"},
+            {"primaryVideoStartTimeMilliseconds":"500","counterpartVideoStartTimeMilliseconds":"15500","durationMilliseconds":"59500"}
+        ]}, "counterpartRenderer":"""
+        val response = """{ "playlistPanelVideoWrapperRenderer": ${wrappedQueue(songId, clipId)} }"""
+            .replace("\"counterpartRenderer\":", segments)
+        val found = VideoCounterpartParser.fromResponse(response, songId)!!
+        fun clipAt(songMs: Long) = VideoCounterpart.clipPositionMs(found.segments, songMs)
+        assertEquals(clipId, found.videoId)
+        assertEquals(15_000L, clipAt(0L))
+        assertEquals(25_000L, clipAt(10_000L))
+        assertEquals(96_000L, clipAt(61_000L))
+        assertEquals(145_000L, clipAt(110_000L))
+        assertEquals(10_000L, VideoCounterpart.clipPositionMs(emptyList(), 10_000L))
     }
 
     @Test fun doesNotTreatAudioAsOfficialVideo() {

@@ -147,6 +147,10 @@ class OfflinePlayerInstrumentedTest {
             val video = requireNotNull(device.findObject(By.desc(context.getString(R.string.player_video_label)))).visibleBounds
             assertEquals("The switch is centred on the screen", device.displayWidth / 2f,
                 (song.centerX() + video.centerX()) / 2f, device.displayWidth * 0.02f)
+            val button = requireNotNull(freshControlBounds(enlarge))
+            assertTrue("The full screen button is at the top right of the video: $button in $besideControls",
+                button.centerX() > besideControls.centerX() && button.centerY() < besideControls.centerY() &&
+                    besideControls.contains(button))
             clickDescription(R.string.player_video_enlarge)
             await("The video fills the screen") {
                 (surfaceBounds()?.width() ?: 0) > device.displayWidth * 0.95f
@@ -157,6 +161,21 @@ class OfflinePlayerInstrumentedTest {
             await("The video is back beside its controls") {
                 freshControlBounds(enlarge) != null && surfaceBounds()?.width() == besideControls.width()
             }
+            FoldableDisplay.fold()
+            await("Folded, the video is centred and has no full screen button") {
+                freshControlBounds(enlarge) == null && surfaceBounds()?.let {
+                    it.width() > 0 && kotlin.math.abs(it.exactCenterX() - device.displayWidth / 2f) <= 2f
+                } == true
+            }
+            repeat(3) {
+                clickDescription(R.string.player_cover_label)
+                await("Song shows the cover") { main { videoSurface(activity.window.decorView)?.alpha == 0f } }
+                clickDescription(R.string.player_video_label)
+                await("Video shows the clip") { main { videoSurface(activity.window.decorView)?.alpha == 1f } }
+            }
+            device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-folded.png")
+            FoldableDisplay.unfold()
+            await("Unfolded again, the video is back beside its controls") { freshControlBounds(enlarge) != null }
         } finally {
             InnerTubeXPlayer.videoStreamForTests = null
             context.dataStore.edit { it[PlayerVideoModeEnabledKey] = false; it[PlayerVideoPreferredKey] = false }

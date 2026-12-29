@@ -87,14 +87,17 @@ internal object PlayerVideoModePolicy {
         audioPositionMs >= 0L && videoPositionMs >= 0L && toleranceMs >= 0L &&
             kotlin.math.abs(audioPositionMs - videoPositionMs) > toleranceMs
 
-    /** Large drift is corrected only after the decoder is ready and the
-     * preceding seek had time to rebuffer. No repeated stall every tick.
+    /** A visible drift is corrected as soon as the decoder is ready. When a
+     * correction was not enough, the next ones wait longer and longer, so
+     * that a slow network never freezes the picture at every check.
      */
     fun shouldCorrectVideoDrift(
         audioPositionMs: Long, videoPositionMs: Long,
-        videoReady: Boolean, timeSinceLastSeekMs: Long,
-    ): Boolean = videoReady && timeSinceLastSeekMs >= 5_000L &&
-        shouldSeekOnVideoSelection(audioPositionMs, videoPositionMs, toleranceMs = 750L)
+        videoReady: Boolean, timeSinceLastSeekMs: Long, corrections: Int = 0,
+    ): Boolean = videoReady && timeSinceLastSeekMs >= (500L shl corrections.coerceIn(0, 4)) &&
+        // Slightly early, the picture simply waits for the song.
+        (audioPositionMs - videoPositionMs > 400L || videoPositionMs - audioPositionMs > 5_000L) &&
+        shouldSeekOnVideoSelection(audioPositionMs, videoPositionMs, toleranceMs = 400L)
 
     /** Exclusive rendering: Son always owns the cover; Vidéo never
      * composes the cover behind a native TextureView.

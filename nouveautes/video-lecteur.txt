@@ -1,0 +1,3 @@
+- Vidéo : le clip suit mieux la musique. Il tient compte de l’introduction et des scènes ajoutées quand YouTube Music les indique, et rattrape vite son retard quand la connexion est lente.
+- Vidéo : l’ancienne image n’apparaît plus un instant en passant de Son à Vidéo.
+- Téléphone déplié : le bouton plein écran est en haut à droite de la vidéo, et le lecteur ne passe plus en plein écran tout seul.
