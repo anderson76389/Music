@@ -163,8 +163,6 @@ PY
     for capture in foldable-player-video foldable-player-video-enlarged player-menu-light-unfolded player-menu-light-folded player-menu-dark-folded; do
       adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
     done
-    # TEMPORARY visual review, removed before merging.
-    for shot in smoke-results/foldable-player-*.png; do echo "SHOT_BEGIN $shot"; base64 -w 3000 "$shot"; echo "SHOT_END"; done
     adb shell cmd connectivity airplane-mode disable
     grep -Eq 'OK \(1 test\)' smoke-results/offline-player-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/offline-player-tests.txt
