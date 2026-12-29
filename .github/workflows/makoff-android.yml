@@ -163,6 +163,10 @@ jobs:
             tests: everyScreenOnBothDisplays
           - name: réglages
             tests: settingsPages settingsPagesWithManyControls
+          - name: son, stockage et téléchargements
+            tests: settingsPagesForSoundAndStorage downloadsAndDiagnostics
+          - name: téléphone déplié et pages en ligne
+            tests: unfolded onlinePages
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 35

@@ -1,5 +1,7 @@
 package fr.makoff.music
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -38,6 +40,11 @@ import fr.makoff.music.db.entities.PlaylistSongMap
 import fr.makoff.music.db.entities.SongAlbumMap
 import fr.makoff.music.db.entities.SongArtistMap
 import fr.makoff.music.db.entities.SongEntity
+import fr.makoff.music.downloads.DownloadAttempt
+import fr.makoff.music.downloads.DownloadDiagnostics
+import fr.makoff.music.downloads.DownloadFailureCause
+import fr.makoff.music.downloads.DownloadOutcome
+import fr.makoff.music.downloads.YouTubeCookiesFile
 import fr.makoff.music.extensions.toMediaItem
 import fr.makoff.music.models.MediaMetadata
 import fr.makoff.music.playback.MusicService
@@ -340,7 +347,7 @@ class ButtonCrawlInstrumentedTest {
                         val control = stableUi().controls.firstOrNull { candidate ->
                             candidate.identity !in seen && candidate.bounds.centerY() < bottom &&
                                 candidate.identity !in seenAtBottom &&
-                                (screen.name != "player" || candidate.identity !in behindPlayer) && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
+                                (!screen.name.endsWith("player") || candidate.identity !in behindPlayer) && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
                                 seen.count { it.startsWith(candidate.label.trimEnd { c -> c.isDigit() }.take(14)) } < MAX_ALIKE
                         } ?: break
                         if (SystemClock.elapsedRealtime() - started > screen.budget) {
@@ -423,6 +430,15 @@ class ButtonCrawlInstrumentedTest {
         SystemClock.sleep(900)
     }
 
+    private fun accountMenu(name: String) = CrawlScreen(name, 2) {
+        navigate("home")
+        val account = context.getString(R.string.account)
+        await("Account button") { readUi().controls.any { it.label.contains(account) } }
+        val bounds = readUi().controls.first { it.label.contains(account) }.bounds
+        device.click(bounds.centerX(), bounds.centerY())
+        SystemClock.sleep(900)
+    }
+
     private fun playerIsExpanded(): Boolean {
         val collapse = context.getString(R.string.player_collapse_label)
         return readUi().labels.any { it.contains(collapse) }
@@ -485,14 +501,7 @@ class ButtonCrawlInstrumentedTest {
         menu("menu-album", "album/LBcrawlAlbum", R.string.more_options),
         menu("menu-playlist", "local_playlist/LPcrawl", R.string.more_options),
         menu("menu-song", "artist/LAcrawlArtist/songs", R.string.more_options),
-        CrawlScreen("account-menu", 2) {
-            navigate("home")
-            val account = context.getString(R.string.account)
-            await("Account button") { readUi().controls.any { it.label.contains(account) } }
-            val bounds = readUi().controls.first { it.label.contains(account) }.bounds
-            device.click(bounds.centerX(), bounds.centerY())
-            SystemClock.sleep(900)
-        },
+        accountMenu("account-menu"),
     )
 
     @Test(timeout = 600_000)
@@ -527,6 +536,113 @@ class ButtonCrawlInstrumentedTest {
         screen("settings/downloads", pages = 3),
         screen("settings/player/video_theme", pages = 4),
     )
+
+    @Test(timeout = 600_000)
+    fun settingsPagesForSoundAndStorage() = crawl(
+        CrawlScreen("settings/player", 9, 130_000L) { navigate("settings/player") },
+        CrawlScreen("settings/audio", 9, 130_000L) { navigate("settings/audio") },
+        screen("settings/storage", pages = 4),
+        screen("settings/backup_restore", pages = 2),
+    )
+
+    private fun touch(description: Int) {
+        val label = context.getString(description)
+        fun target() = readUi().controls.firstOrNull { it.label.startsWith(label.take(60)) }
+        repeat(12) { if (target() == null) scroll() }
+        await("Control $label", 5_000) { target() != null }
+        val bounds = target()!!.bounds
+        device.click(bounds.centerX(), bounds.centerY())
+        SystemClock.sleep(900)
+    }
+
+    private fun shows(text: String) = readUi().labels.any { it.contains(text) }
+
+    /** The two tabs of the downloads settings: every control, then what the main ones really do. */
+    @Test(timeout = 600_000)
+    fun downloadsAndDiagnostics() {
+        val now = System.currentTimeMillis()
+        fun attempt(index: Int, title: String, outcome: DownloadOutcome, cause: DownloadFailureCause? = null) =
+            DownloadAttempt(songs[index], title, outcome, now - 60_000L * (index + 1), now - 50_000L * (index + 1), exported = false,
+                cause = cause, bytes = if (outcome == DownloadOutcome.SUCCESS) 4_000_000L else 0L, mime = "audio/mp4", transferMs = 9_000L, tries = 1)
+        runBlocking {
+            DownloadDiagnostics.clear(context)
+            DownloadDiagnostics.record(context, attempt(20, "Crawl saved", DownloadOutcome.SUCCESS))
+            DownloadDiagnostics.record(context, attempt(21, "Crawl refused", DownloadOutcome.FAILED, DownloadFailureCause.NETWORK))
+            DownloadDiagnostics.record(context, attempt(22, "Crawl stopped", DownloadOutcome.CANCELLED))
+        }
+        navigate("settings/downloads")
+        touch(R.string.download_diag_tab_diagnostics)
+        repeat(12) { if (!shows("Crawl stopped")) scroll() }
+        touch(R.string.download_diag_failed)
+        repeat(3) { if (!shows("Crawl refused")) scroll() }
+        assertTrue("The failed filter hides the failed download", shows("Crawl refused"))
+        assertTrue("The failed filter keeps the other downloads", !shows("Crawl saved") && !shows("Crawl stopped"))
+        touch(R.string.download_diag_clear)
+        touch(android.R.string.ok)
+        await("Diagnostics cleared") { DownloadDiagnostics.attempts.value?.isEmpty() == true }
+
+        navigate("home")
+        navigate("settings/downloads")
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        main { clipboard.setPrimaryClip(ClipData.newPlainText("test", "not a cookies file")) }
+        touch(R.string.youtube_cookies_paste)
+        assertTrue("A text that is not a cookies file was accepted", YouTubeCookiesFile.status.value == null)
+        val expiry = now / 1000 + 86_400
+        main {
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", listOf("SAPISID", "LOGIN_INFO")
+                .joinToString("\n") { ".youtube.com\tTRUE\t/\tTRUE\t$expiry\t$it\tcrawl-test" }))
+        }
+        touch(R.string.youtube_cookies_paste)
+        await("Pasted cookies saved") { YouTubeCookiesFile.status.value != null }
+        await("Delete button shown") { shows(context.getString(R.string.youtube_cookies_delete)) }
+        touch(R.string.youtube_cookies_delete)
+        touch(android.R.string.ok)
+        await("Cookies deleted") { YouTubeCookiesFile.status.value == null }
+
+        runBlocking {
+            DownloadDiagnostics.record(context, attempt(20, "Crawl saved", DownloadOutcome.SUCCESS))
+            DownloadDiagnostics.record(context, attempt(21, "Crawl refused", DownloadOutcome.FAILED, DownloadFailureCause.NETWORK))
+        }
+        crawl(
+            CrawlScreen("downloads-tab", 3) {
+                navigate("home")
+                navigate("settings/downloads")
+            },
+            CrawlScreen("diagnostics-tab", 7, 150_000L) {
+                navigate("home")
+                navigate("settings/downloads")
+                touch(R.string.download_diag_tab_diagnostics)
+            },
+        )
+    }
+
+    @Test(timeout = 600_000)
+    fun onlinePages() = crawl(
+        screen("mood_and_genres", pages = 1),
+        screen("new_release", pages = 1),
+        screen("charts_screen", pages = 1),
+        screen("account", pages = 1),
+    )
+
+    /** The same controls once the phone is unfolded, where most screens are laid out differently. */
+    @Test(timeout = 600_000)
+    fun unfolded() {
+        launch()
+        FoldableDisplay.unfold()
+        try {
+            crawl(
+                CrawlScreen("unfolded-player", 1, 130_000L, ::playerIsExpanded) { expandPlayer() },
+                screen("unfolded-home", "home", 1),
+                screen("unfolded-library", "library", 1),
+                screen("unfolded-playlist", "local_playlist/LPcrawl", 1),
+                screen("unfolded-settings", "settings", 1),
+                screen("unfolded-downloads", "settings/downloads", 1),
+                accountMenu("unfolded-account-menu"),
+            )
+        } finally {
+            FoldableDisplay.reset()
+        }
+    }
 
     /** Pictures of every screen on both displays of a foldable phone. */
     @Test(timeout = 600_000)
