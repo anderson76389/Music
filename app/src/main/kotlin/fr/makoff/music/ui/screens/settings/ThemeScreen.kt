@@ -28,15 +28,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.R
 import fr.makoff.music.constants.DarkModeKey
 import fr.makoff.music.constants.DynamicThemeKey
@@ -151,23 +156,24 @@ fun ThemeScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 600.dp) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                topBar = {
-                    TopAppBar(
-                        title = { Text(stringResource(R.string.theme_colors)) },
-                        navigationIcon = {
-                            IconButton(onClick = { navController.navigateUp() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.arrow_back),
-                                    contentDescription = stringResource(R.string.cd_back)
-                                )
-                            }
+        val wide = maxWidth >= 600.dp
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.theme_colors)) },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.navigateUp() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.arrow_back),
+                                contentDescription = stringResource(R.string.cd_back)
+                            )
                         }
-                    )
-                }
-            ) { padding ->
+                    }
+                )
+            }
+        ) { padding ->
+            if (wide || isLandscape) {
                 LandscapeThemeLayout(
                     innerPadding = padding,
                     darkMode = darkMode,
@@ -176,23 +182,11 @@ fun ThemeScreen(
                     onPureBlackChange = onPureBlackChange,
                     selectedThemeColor = selectedThemeColor,
                     onSelectedThemeColorChange = handleColorSelection,
-                    wrapPalettes = true
-                )
-            }
-        } else {
-            if (isLandscape) {
-                LandscapeThemeLayout(
-                    innerPadding = PaddingValues(0.dp),
-                    darkMode = darkMode,
-                    onDarkModeChange = onDarkModeChange,
-                    pureBlack = pureBlack,
-                    onPureBlackChange = onPureBlackChange,
-                    selectedThemeColor = selectedThemeColor,
-                    onSelectedThemeColorChange = handleColorSelection
+                    wrapPalettes = wide
                 )
             } else {
                 PortraitThemeLayout(
-                    innerPadding = PaddingValues(0.dp),
+                    innerPadding = padding,
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
                     pureBlack = pureBlack,
@@ -201,18 +195,6 @@ fun ThemeScreen(
                     onSelectedThemeColorChange = handleColorSelection
                 )
             }
-        
-            TopAppBar(
-                title = { Text(stringResource(R.string.theme_colors)) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_back),
-                            contentDescription = stringResource(R.string.cd_back)
-                        )
-                    }
-                }
-            )
         }
     }
 }
@@ -230,10 +212,16 @@ fun PortraitThemeLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(innerPadding),
+            .padding(innerPadding)
+            .consumeWindowInsets(innerPadding)
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp),
+        // The same gap above and below the preview, whatever the height left.
+        verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(0.dp))
 
         Box(
             modifier = Modifier
@@ -248,8 +236,6 @@ fun PortraitThemeLayout(
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
-
         ThemeControls(
             darkMode = darkMode,
             onDarkModeChange = onDarkModeChange,
@@ -258,8 +244,6 @@ fun PortraitThemeLayout(
             selectedThemeColor = selectedThemeColor,
             onSelectedThemeColorChange = onSelectedThemeColorChange
         )
-
-        Spacer(modifier = Modifier.height(120.dp))
     }
 }
 
@@ -278,6 +262,8 @@ fun LandscapeThemeLayout(
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding)
+            .consumeWindowInsets(innerPadding)
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
     ) {
         Column(
             modifier = Modifier
@@ -306,7 +292,8 @@ fun LandscapeThemeLayout(
                 .weight(0.6f)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
-                .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
+                .padding(end = 16.dp, top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.Center
         ) {
             ThemeControls(
                 darkMode = darkMode,
@@ -317,8 +304,6 @@ fun LandscapeThemeLayout(
                 onSelectedThemeColorChange = onSelectedThemeColorChange,
                 wrapPalettes = wrapPalettes
             )
-
-            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }

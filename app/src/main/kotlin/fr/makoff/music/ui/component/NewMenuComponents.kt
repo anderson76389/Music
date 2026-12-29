@@ -138,10 +138,7 @@ fun NewActionGrid(
                             },
                     )
                 }
-
-                repeat(effectiveColumns - row.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                // An incomplete row shares the whole width, so the grid stays centred.
             }
         }
     }
