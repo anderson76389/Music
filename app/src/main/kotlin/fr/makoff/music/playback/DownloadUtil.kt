@@ -509,6 +509,11 @@ constructor(
                 check(android.os.SystemClock.elapsedRealtime() < deadline) { "Download removal timed out" }
                 delay(50)
             }
+            // The index is emptied before the last "removing" events reach the main thread:
+            // handled after the reset below, they would bring removed songs back in the list.
+            while (!withContext(Dispatchers.Main) { downloadManager.isIdle && downloadManager.currentDownloads.isEmpty() } &&
+                android.os.SystemClock.elapsedRealtime() < deadline
+            ) delay(50)
             val ids = snapshot.keys + downloadCache.keys
             ids.forEach { id ->
                 downloadCache.removeResource(id)
