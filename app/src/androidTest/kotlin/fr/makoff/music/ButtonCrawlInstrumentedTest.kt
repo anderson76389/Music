@@ -528,6 +528,82 @@ class ButtonCrawlInstrumentedTest {
         screen("settings/player/video_theme", pages = 4),
     )
 
+    /** Pictures of every screen on both displays of a foldable phone. */
+    @Test(timeout = 600_000)
+    fun everyScreenOnBothDisplays() {
+        val folder = File(context.getExternalFilesDir(null), "screens").apply { deleteRecursively(); mkdirs() }
+        fun capture(name: String) {
+            val screen = instrumentation.uiAutomation.takeScreenshot() ?: return
+            File(folder, "$name.webp").outputStream().use {
+                @Suppress("DEPRECATION")
+                screen.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    .compress(android.graphics.Bitmap.CompressFormat.WEBP, 60, it)
+            }
+        }
+        fun clickLowest(description: Int) {
+            val label = context.getString(description)
+            val control = readUi().controls.filter { it.label == label }.maxBy { it.bounds.top }
+            device.click(control.bounds.centerX(), control.bounds.centerY())
+            SystemClock.sleep(900)
+        }
+        val screens = listOf(
+            screen("home", pages = 3),
+            library(LibraryFilter.LIBRARY), library(LibraryFilter.PLAYLISTS), library(LibraryFilter.SONGS),
+            library(LibraryFilter.ALBUMS), library(LibraryFilter.ARTISTS), library(LibraryFilter.PODCASTS),
+            screen("liked", "auto_playlist/liked", 1),
+            screen("downloaded", "auto_playlist/downloaded", 1),
+            screen("cached", "cache_playlist/cached", 1),
+            screen("top", "top_playlist/50", 1),
+            screen("playlist", "local_playlist/LPcrawl", 2),
+            screen("album", "album/LBcrawlAlbum", 1),
+            screen("artist", "artist/LAcrawlArtist", 2),
+            screen("artist-songs", "artist/LAcrawlArtist/songs", 1),
+            screen("search", "search_input", 1),
+            screen("search-result", "search/daft%20punk", 1),
+            screen("history", pages = 1),
+            screen("mood_and_genres", pages = 1),
+            screen("new_release", pages = 1),
+            screen("charts_screen", pages = 1),
+            screen("account", pages = 1),
+            screen("equalizer", pages = 2),
+            screen("eq_wizard", pages = 1),
+            screen("recognition", pages = 1),
+            screen("recognition_history", pages = 1),
+            screen("settings", pages = 2),
+            screen("settings/content", pages = 2),
+            screen("settings/android_auto", pages = 1),
+            screen("settings/appearance", pages = 2),
+            screen("settings/appearance/theme", pages = 2),
+            screen("settings/player", pages = 2),
+            screen("settings/player/video_theme", pages = 2),
+            screen("settings/audio", pages = 2),
+            screen("settings/audio_sources", pages = 2),
+            screen("settings/downloads", pages = 2),
+            screen("settings/storage", pages = 2),
+            screen("settings/backup_restore", pages = 1),
+            screen("settings/updater", pages = 1),
+            menu("menu-album", "album/LBcrawlAlbum", R.string.more_options, pages = 1),
+            menu("menu-song", "artist/LAcrawlArtist/songs", R.string.more_options, pages = 1),
+            CrawlScreen("player", 1) { expandPlayer() },
+            CrawlScreen("player-menu", 1) { expandPlayer(); clickLowest(R.string.more_options) },
+        )
+        try {
+            for ((display, change) in listOf("folded" to FoldableDisplay::fold, "unfolded" to FoldableDisplay::unfold)) {
+                launch()
+                change()
+                for (screen in screens) {
+                    reopen(screen)
+                    repeat(screen.pages) { page ->
+                        if (page > 0) scroll()
+                        capture("${screen.name.replace('/', '-')}-$page-$display")
+                    }
+                }
+            }
+        } finally {
+            FoldableDisplay.reset()
+        }
+    }
+
     /** Main-thread cost per frame. The emulator draws in software, so the GPU part is left out. */
     @Test(timeout = 240_000)
     fun smoothness() {

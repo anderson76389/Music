@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -1333,7 +1334,12 @@ fun BottomSheetPlayer(
                         onValueChangeFinished = commitTimelineSeek,
                         enabled = seekableDuration > 0L,
                         thumb = {
-                            if (LocalLiquidGlassEnabled.current) Box(Modifier.size(8.dp).background(Color.White, RoundedCornerShape(50)))
+                            if (LocalLiquidGlassEnabled.current) {
+                                // Slider gives its thumb at least 16 dp of height and puts a smaller one at the top.
+                                Box(Modifier.size(8.dp, 16.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(8.dp).background(Color.White, CircleShape))
+                                }
+                            }
                             else Spacer(modifier = Modifier.size(0.dp))
                         },
                         track = { sliderState ->
