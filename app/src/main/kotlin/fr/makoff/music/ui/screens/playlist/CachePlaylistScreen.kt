@@ -215,7 +215,7 @@ fun CachePlaylistScreen(
                     EmptyPlaceholder(
                         icon = R.drawable.music_note,
                         text = stringResource(R.string.playlist_is_empty),
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.fillParentMaxSize().animateItem()
                     )
                 }
             }
@@ -225,7 +225,7 @@ fun CachePlaylistScreen(
                     EmptyPlaceholder(
                         icon = R.drawable.search,
                         text = stringResource(R.string.no_results_found),
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.fillParentMaxSize().animateItem()
                     )
                 }
             } else {

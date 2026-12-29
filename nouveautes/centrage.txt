@@ -1,0 +1,4 @@
+- Lecteur : le point de la barre de progression est bien aligné sur la barre.
+- Menus : les boutons du haut occupent toute la largeur et restent centrés, téléphone plié ou déplié.
+- Listes vides : le message est affiché au milieu de l’écran.
+- Thème et couleurs : l’aperçu et les réglages sont centrés dans la place disponible.

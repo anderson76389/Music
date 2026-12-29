@@ -159,6 +159,8 @@ jobs:
             tests: homeCategories home library listsAndSearch
           - name: lecteur et menus
             tests: smoothness playerAndQueue menus
+          - name: écrans plié et déplié
+            tests: everyScreenOnBothDisplays
           - name: réglages
             tests: settingsPages settingsPagesWithManyControls
     needs: android

@@ -21,6 +21,7 @@ for name in "$@"; do
     "$package.test/androidx.test.runner.AndroidJUnitRunner" > "crawl-results/$name.txt" 2>&1
   adb logcat -d > "crawl-results/$name-logcat.txt" || true
   echo "=== $name"
+  adb pull "/sdcard/Android/data/$package/files/screens" crawl-results/ 2>/dev/null
   grep -F ' ButtonCrawl' "crawl-results/$name-logcat.txt" | sed 's/^.* ButtonCrawl *: //'
   grep -F 'home() ' "crawl-results/$name-logcat.txt" | cut -c1-200 | head -20
   if ! grep -Eq 'OK \(1 test\)' "crawl-results/$name.txt"; then
