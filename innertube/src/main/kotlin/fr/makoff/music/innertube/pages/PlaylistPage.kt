@@ -51,7 +51,11 @@ data class PlaylistPage(
                 Timber.w("PlaylistPage.fromMusicResponsiveListItemRenderer: Song '$title' - NO SECONDARY LINE (flexColumns[1] is null)")
             }
 
-            val artists = PageHelper.extractArtists(secondaryLineRuns)
+            // Songs removed from YouTube keep their artist as plain text, without a link.
+            val artists =
+                PageHelper.extractArtists(secondaryLineRuns).ifEmpty {
+                    if (renderer.isEpisode) emptyList() else listOfNotNull(ownerFromByline(secondaryLineRuns))
+                }
 
             return SongItem(
                 id = renderer.videoId ?: return null,

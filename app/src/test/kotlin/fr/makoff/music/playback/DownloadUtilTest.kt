@@ -30,6 +30,15 @@ class DownloadUtilTest {
     }
 
     @Test
+    fun `interrupted downloads resume only while the manager is paused`() {
+        assertTrue(needsDownloadResume(true, listOf(Download.STATE_COMPLETED, Download.STATE_DOWNLOADING)))
+        assertTrue(needsDownloadResume(true, listOf(Download.STATE_QUEUED)))
+        assertFalse(needsDownloadResume(false, listOf(Download.STATE_QUEUED)))
+        assertFalse(needsDownloadResume(true, listOf(Download.STATE_COMPLETED, Download.STATE_FAILED, Download.STATE_STOPPED)))
+        assertFalse(needsDownloadResume(true, emptyList()))
+    }
+
+    @Test
     fun `downloadArtworkUrls keeps distinct song and album covers`() {
         assertEquals(
             listOf("song-cover", "album-cover"),

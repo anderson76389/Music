@@ -22,6 +22,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import fr.makoff.music.R
 import fr.makoff.music.models.MediaMetadata
@@ -105,6 +106,21 @@ object FolderAudioDownloads {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork("folder-audio-${media.id}-${destinationId(tree.toString() + destination.joinToString("/") + position)}", ExistingWorkPolicy.KEEP, request)
     }
+}
+
+/**
+ * YouTube no longer serves this song to anyone, so trying again cannot help.
+ * Deliberately not an IOException: DownloadManager retries those and fails at once on anything else.
+ */
+internal class AudioUnavailableException : IllegalStateException("This song is no longer available on YouTube")
+
+/** yt-dlp always asks YouTube for English messages, whatever the language of the phone. */
+internal fun isRemovedFromYouTube(engineOutput: String?): Boolean {
+    val errors = engineOutput.orEmpty().lineSequence().filter { it.startsWith("ERROR:") }.joinToString(" ").lowercase()
+    // Rate limiting is also reported as "Video unavailable", but it is temporary.
+    if ("try again later" in errors || "rate-limited" in errors) return false
+    return listOf("video unavailable", "this video is not available", "private video", "video has been removed",
+        "video is no longer available").any { it in errors }
 }
 
 /** The executable, Python and QuickJS are packaged in the APK; no companion app is launched. */
@@ -253,7 +269,12 @@ internal object YtDlpAudioEngine {
                 jar.writeText(youtubeCookieJar(cookie))
                 request.addOption("--cookies", jar.absolutePath)
             }
-            YoutubeDL.getInstance().execute(request, processId) { percent, _, _ -> progress(percent) }
+            try {
+                YoutubeDL.getInstance().execute(request, processId) { percent, _, _ -> progress(percent) }
+            } catch (failure: YoutubeDLException) {
+                if (isRemovedFromYouTube(failure.message)) throw AudioUnavailableException()
+                throw failure
+            }
             val output = directory.listFiles().orEmpty().singleOrNull {
                 it.isFile && it.name.startsWith("audio.") && it.extension !in setOf("part", "ytdl", "temp") && it.length() > 0
             } ?: throw IOException("No completed audio file")
@@ -420,7 +441,14 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                 val raw = cachedAudio ?: run {
                     // A partial, evicted or incompatible stream still needs the requested original format.
                     if (fromCache) downloads.download(media, requestedFormat = format)
-                    awaitOfflineAudio({ downloads.downloadManager.downloadIndex.getDownload(videoId) })
+                    downloads.resumeInterruptedDownloads()
+                    val requestedAt = tags.firstOrNull { it.startsWith("audio-created:") }
+                        ?.substringAfter(':')?.toLongOrNull() ?: 0L
+                    awaitOfflineAudio {
+                        // A failure recorded before this request belongs to an earlier attempt.
+                        downloads.downloadManager.downloadIndex.getDownload(videoId)
+                            ?.takeUnless { isStaleFailure(it.state, it.updateTimeMs, requestedAt) }
+                    }
                     val staged = downloads.stageExistingAudio(videoId, directory)
                         ?: throw IOException("Completed offline audio is unavailable")
                     YtDlpAudioEngine.reuse(applicationContext, staged, format, directory, id.toString())
@@ -463,9 +491,13 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             // Do not expose yt-dlp stderr: it may include signed media URLs or account data.
-            val error = if (exporting) "storage" else "download"
+            val error = when {
+                exporting -> "storage"
+                failure is AudioUnavailableException || downloads.isUnavailable(videoId) -> "unavailable"
+                else -> "download"
+            }
             return Result.failure(workDataOf("error" to error))
         } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { directory.deleteRecursively() }
@@ -536,6 +568,9 @@ internal fun readableAudioName(value: String): String {
     }
     return result.toString().trimEnd(' ', '.')
 }
+
+internal fun isStaleFailure(state: Int, updatedAt: Long, requestedAt: Long): Boolean =
+    state == androidx.media3.exoplayer.offline.Download.STATE_FAILED && updatedAt < requestedAt
 
 /** Export follows the native download; cancellation/failure must never start a second transfer. */
 internal suspend fun awaitOfflineAudio(read: () -> androidx.media3.exoplayer.offline.Download?) {
