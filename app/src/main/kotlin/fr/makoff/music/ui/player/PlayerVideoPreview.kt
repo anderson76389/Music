@@ -57,6 +57,8 @@ internal data class PlayerVideoPreview(
 )
 
 private const val AUDIO_START_TIMEOUT_MS = 8_000L
+private const val COUNTERPART_TIMEOUT_MS = 8_000L
+private const val TYPE_TIMEOUT_MS = 3_500L
 
 /** Apply the stored ceiling to HLS variants as well as directly resolved clips.
  * The video preview is prebuffered in a tiny/no-surface window, so leave the
@@ -86,6 +88,7 @@ internal fun rememberPlayerVideoPreview(
     enabled: Boolean,
     quality: PlayerVideoQuality,
     isVideoSong: Boolean,
+    musicVideoType: String?,
     localOrUploaded: Boolean,
     casting: Boolean,
     title: String?,
@@ -104,7 +107,7 @@ internal fun rememberPlayerVideoPreview(
         mutableStateOf(PlayerVideoPreview(lookupFinished = !canProbe))
     }
 
-    LaunchedEffect(videoId, enabled, quality, isVideoSong, localOrUploaded, casting, title, artists, failedClipIds) {
+    LaunchedEffect(videoId, enabled, quality, isVideoSong, musicVideoType, localOrUploaded, casting, title, artists, failedClipIds) {
         if (!canProbe) {
             preview = PlayerVideoPreview(lookupFinished = true)
             return@LaunchedEffect
@@ -157,7 +160,7 @@ internal fun rememberPlayerVideoPreview(
                 val counterpartJob = launch {
                     val counterpart = knownCompanionVideoId ?: try {
                         withContext(Dispatchers.IO) {
-                            withTimeoutOrNull(3_500L) {
+                            withTimeoutOrNull(COUNTERPART_TIMEOUT_MS) {
                                 YouTube.videoCounterpart(videoId = id, title = title, artists = artists).getOrNull()
                             }
                         }
@@ -172,7 +175,13 @@ internal fun rememberPlayerVideoPreview(
                     }
                 }
                 val sameSongJob = launch {
-                    resolve(id)?.let { winner.complete(it) }
+                    // Saved and downloaded songs do not carry their type: ask YouTube Music.
+                    val type = musicVideoType ?: withContext(Dispatchers.IO) {
+                        withTimeoutOrNull(TYPE_TIMEOUT_MS) {
+                            YouTube.queue(listOf(id)).getOrNull()?.firstOrNull { it.id == id }?.musicVideoType
+                        }
+                    }
+                    if (PlayerVideoModePolicy.mayBeItsOwnClip(type)) resolve(id)?.let { winner.complete(it) }
                 }
                 val completionJob = launch {
                     joinAll(counterpartJob, sameSongJob)

@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +67,7 @@ import fr.makoff.music.constants.PlayerVideoThemeMode
 import fr.makoff.music.playback.PlayerConnection
 import fr.makoff.music.ui.utils.ScaledContent
 import fr.makoff.music.ui.utils.playerScale
+import fr.makoff.music.ui.utils.spanPanes
 import kotlinx.coroutines.delay
 
 /**
@@ -103,11 +103,11 @@ internal fun PlayerArtworkSwitcher(
     modeTextColor: Color,
     onCollapse: () -> Unit,
     isLandscape: Boolean = false,
+    headerWidthRatio: Float = 1f,
+    onEnlargeVideo: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     artwork: @Composable (Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
-    val unavailable = stringResource(R.string.player_video_unavailable)
     val coverLabel = stringResource(R.string.player_cover_label)
     val videoLabel = stringResource(R.string.player_video_label)
     // Video stream extraction and buffering now belong to BottomSheetPlayer,
@@ -143,7 +143,9 @@ internal fun PlayerArtworkSwitcher(
                     visible = showVideo,
                     onTogglePlayPause = { playerConnection.togglePlayPause() },
                     onUnavailable = { onVideoUnavailable(clip.id) },
-                    modifier = Modifier.fillMaxSize(),
+                    onEnlarge = onEnlargeVideo,
+                    modifier = Modifier.fillMaxSize()
+                        .padding(horizontal = if (onEnlargeVideo != null) UnfoldedCoverPadding else 0.dp),
                 )
                 if (PlayerVideoModePolicy.showSongArtwork(showVideo)) {
                     artwork(PlayerVideoModePolicy.suppressLegacyThumbnailHeader(videoModeEnabled, isExpanded))
@@ -170,11 +172,7 @@ internal fun PlayerArtworkSwitcher(
                 onShowVideoChange(false)
             },
             onVideoClick = {
-                if (hasPlayableClip && !isCasting) {
-                    onShowVideoChange(true)
-                } else {
-                    android.widget.Toast.makeText(context, unavailable, android.widget.Toast.LENGTH_SHORT).show()
-                }
+                onShowVideoChange(true)
             },
             onCollapse = onCollapse,
             modifier = barModifier,
@@ -195,7 +193,7 @@ internal fun PlayerArtworkSwitcher(
     ) {
         if (isExpanded) {
             ScaledContent(if (isLandscape) playerScale() else 1f) {
-                topBar(Modifier.fillMaxWidth().padding(top = 4.dp))
+                topBar(Modifier.spanPanes(headerWidthRatio).fillMaxWidth().padding(top = 4.dp))
             }
         }
         Box(
@@ -404,6 +402,7 @@ internal fun PlayerModePills(
                         )
                         .selectable(
                             selected = selected,
+                            enabled = !video || videoEnabled,
                             role = Role.Tab,
                             onClick = if (video) onVideoClick else onAudioClick,
                         ),
@@ -437,6 +436,7 @@ internal fun VideoOnlySurface(
     modifier: Modifier = Modifier,
     fullscreen: Boolean = false,
     onSurfaceTap: (() -> Unit)? = null,
+    onEnlarge: (() -> Unit)? = null,
 ) {
     // The stream is already resolved and the muted ExoPlayer is already
     // prepared above. Switching tabs only attaches its TextureView.
@@ -567,6 +567,23 @@ internal fun VideoOnlySurface(
                         contentDescription = playbackLabel,
                         tint = Color.White,
                         modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+            if (onEnlarge != null && visible) {
+                IconButton(
+                    onClick = onEnlarge,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .size(48.dp)
+                        .background(Color.Black.copy(alpha = 0.46f), CircleShape),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.fullscreen),
+                        contentDescription = stringResource(R.string.player_video_enlarge),
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
                     )
                 }
             }

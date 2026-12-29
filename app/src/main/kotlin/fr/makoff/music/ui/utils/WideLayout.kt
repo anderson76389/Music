@@ -93,6 +93,14 @@ fun Modifier.extendHorizontally(margin: Dp): Modifier =
         layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
     }
 
+/** Draws a header over the neighbouring pane too, so that its centre is the centre of the screen. */
+fun Modifier.spanPanes(widthRatio: Float): Modifier =
+    layout { measurable, constraints ->
+        val width = (constraints.maxWidth * widthRatio).roundToInt()
+        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+
 @Composable
 fun canShowHeaderPane(): Boolean {
     val configuration = LocalConfiguration.current
