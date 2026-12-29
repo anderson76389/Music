@@ -240,13 +240,6 @@ val ShowUploadedPlaylistKey = booleanPreferencesKey("show_uploaded_playlist")
 enum class LibraryViewType {
     LIST,
     GRID,
-    ;
-
-    fun toggle() =
-        when (this) {
-            LIST -> GRID
-            GRID -> LIST
-        }
 }
 
 enum class SongFilter {

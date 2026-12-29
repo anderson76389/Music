@@ -61,6 +61,7 @@ import fr.makoff.music.constants.CONTENT_TYPE_ALBUM
 import fr.makoff.music.constants.CONTENT_TYPE_HEADER
 import fr.makoff.music.constants.GridItemSize
 import fr.makoff.music.constants.GridItemsSizeKey
+import fr.makoff.music.ui.component.LibraryViewTypeButton
 import fr.makoff.music.ui.component.libraryGridCells
 import fr.makoff.music.constants.HideExplicitKey
 import fr.makoff.music.constants.LibraryViewType
@@ -223,28 +224,11 @@ fun LibraryAlbumsScreen(
                 )
             }
 
-            IconButton(
-                onClick = {
-                    viewType = viewType.toggle()
-                },
+            LibraryViewTypeButton(
+                viewType = viewType,
+                onViewTypeChange = { viewType = it },
                 modifier = Modifier.padding(end = 8.dp).size(40.dp),
-            ) {
-                Icon(
-                    painter =
-                    painterResource(
-                        when (viewType) {
-                            LibraryViewType.LIST -> R.drawable.list
-                            LibraryViewType.GRID -> R.drawable.grid_view
-                        },
-                    ),
-                    contentDescription = stringResource(
-                        when (viewType) {
-                            LibraryViewType.LIST -> R.string.switch_to_grid_view
-                            LibraryViewType.GRID -> R.string.switch_to_list_view
-                        },
-                    ),
-                )
-            }
+            )
         }
     }
 

@@ -747,6 +747,44 @@ class SettingsNavigationTest {
         }
     }
 
+    @Test(timeout = 90000) fun libraryLayoutButtonOffersThreeAndTwoPerRow() = runBlocking {
+        val before = context.dataStore.data.first()
+        fun tapLayout(id: Int) {
+            val button = device.wait(Until.findObject(By.desc(label(id))), 20000)
+            assertNotNull("Layout button: ${label(id)}", button)
+            button!!.click()
+        }
+        try {
+            context.dataStore.edit {
+                it[ChipSortTypeKey] = LibraryFilter.LIBRARY.name
+                it[AlbumViewTypeKey] = LibraryViewType.LIST.name
+                it[GridItemsSizeKey] = GridItemSize.BIG.name
+            }
+            context.startActivity(Intent(context, MainActivity::class.java)
+                .setAction("fr.makoff.music.action.LIBRARY")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            tapLayout(R.string.switch_to_grid_view)
+            awaitPreference("Three per row") {
+                context.dataStore.data.first().let {
+                    it[AlbumViewTypeKey] == LibraryViewType.GRID.name && it[GridItemsSizeKey] == GridItemSize.SMALL.name
+                }
+            }
+            device.waitForIdle()
+            tapLayout(R.string.switch_to_grid_view)
+            awaitPreference("Two per row") {
+                context.dataStore.data.first().let {
+                    it[AlbumViewTypeKey] == LibraryViewType.GRID.name && it[GridItemsSizeKey] == GridItemSize.BIG.name
+                }
+            }
+            tapLayout(R.string.switch_to_list_view)
+            awaitPreference("List") { context.dataStore.data.first()[AlbumViewTypeKey] == LibraryViewType.LIST.name }
+        } finally {
+            val activity = resumedMainActivity()
+            instrumentation.runOnMainSync { activity?.finish() }
+            context.dataStore.updateData { before }
+        }
+    }
+
     @Test(timeout = 900000) fun settingsRoutesAndPlayerPreferences() {
         assertEquals("Apple Music", context.applicationInfo.loadLabel(context.packageManager).toString())
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
