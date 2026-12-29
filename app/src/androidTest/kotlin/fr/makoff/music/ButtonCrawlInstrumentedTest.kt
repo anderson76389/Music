@@ -79,7 +79,7 @@ class ButtonCrawlInstrumentedTest {
 
     private class Ui(val controls: List<Control>, val labels: Set<String>, val signature: String, val external: Boolean)
 
-    private class CrawlScreen(val name: String, val pages: Int = 3, val budget: Long = 75_000L, val open: () -> Unit)
+    private class CrawlScreen(val name: String, val pages: Int = 3, val budget: Long = 75_000L, val isOpen: () -> Boolean = { true }, val open: () -> Unit)
 
     private val binding = object : ServiceConnection {
         val service = CompletableFuture<MusicService>()
@@ -262,14 +262,16 @@ class ButtonCrawlInstrumentedTest {
     private fun mainWindowFocused(): Boolean =
         FoldableDisplay.activity()?.let { activity -> main { activity.hasWindowFocus() } } ?: false
 
+    private fun back(screen: CrawlScreen, base: Ui, baseRoute: String?) = sameScreen(base, baseRoute) && screen.isOpen()
+
     private fun restore(screen: CrawlScreen, base: Ui, baseRoute: String?, page: Int) {
         repeat(3) {
-            if (sameScreen(base, baseRoute)) return
+            if (back(screen, base, baseRoute)) return
             if (it > 0 && mainWindowFocused() && route() == baseRoute) return@repeat
             device.pressBack()
             SystemClock.sleep(450)
         }
-        if (sameScreen(base, baseRoute)) return
+        if (back(screen, base, baseRoute)) return
         reopen(screen)
         repeat(page) { scroll() }
     }
@@ -367,7 +369,7 @@ class ButtonCrawlInstrumentedTest {
                         }
                         SystemClock.sleep(250)
                         restore(screen, base, baseRoute, page)
-                        if (!sameScreen(base, baseRoute)) base = stableUi()
+                        if (!back(screen, base, baseRoute)) base = stableUi()
                     }
                 }
                 log("CRAWL_DONE ${screen.name} clicks=$clicks silent=$silent")
@@ -421,17 +423,21 @@ class ButtonCrawlInstrumentedTest {
         SystemClock.sleep(900)
     }
 
+    private fun playerIsExpanded(): Boolean {
+        val collapse = context.getString(R.string.player_collapse_label)
+        return readUi().labels.any { it.contains(collapse) }
+    }
+
     private fun expandPlayer() {
         navigate("home")
-        val collapse = context.getString(R.string.player_cover_toggle)
-        if (readUi().labels.none { it.contains(collapse) }) {
+        if (!playerIsExpanded()) {
             val mini = context.getString(R.string.player)
             await("Mini player", 15_000) { miniPlayerBounds(mini) != null }
             val bounds = miniPlayerBounds(mini)!!
             behindPlayer = readUi().controls.map { it.identity }.toSet()
             device.click(bounds.left + bounds.width() / 3, bounds.centerY())
         }
-        await("Expanded player", 10_000) { readUi().labels.any { it.contains(collapse) } }
+        await("Expanded player", 10_000, ::playerIsExpanded)
         SystemClock.sleep(600)
     }
 
@@ -491,7 +497,7 @@ class ButtonCrawlInstrumentedTest {
 
     @Test(timeout = 600_000)
     fun playerAndQueue() = crawl(
-        CrawlScreen("player", 1, 200_000L) { expandPlayer() },
+        CrawlScreen("player", 1, 200_000L, ::playerIsExpanded) { expandPlayer() },
         CrawlScreen("player-menu", 4, 120_000L) {
             expandPlayer()
             val label = context.getString(R.string.more_options)
@@ -580,6 +586,49 @@ class ButtonCrawlInstrumentedTest {
             }
         }
     }
+
+    /** The categories above Home react to a tap at once, before their page is loaded. */
+    @Test(timeout = 180_000)
+    fun homeCategories() {
+        navigate("home")
+        fun chip(label: String? = null): AccessibilityNodeInfo? {
+            fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (node.isCheckable && node.isClickable && bounds.top in 80..100 &&
+                    (label == null || textOf(node) == label)) return node
+                for (index in 0 until node.childCount) node.getChild(index)?.let(::find)?.let { return it }
+                return null
+            }
+            if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+            return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
+        }
+        await("Home categories", 40_000) { chip() != null }
+        SystemClock.sleep(3000)
+        val label = textOf(chip()!!)
+        fun follow(step: String): Boolean {
+            val started = SystemClock.elapsedRealtime()
+            var selected = false
+            while (SystemClock.elapsedRealtime() - started < 5000) {
+                val node = chip(label)
+                val state = node?.let { "checked=${it.isChecked} selected=${it.isSelected} ${Rect().also(it::getBoundsInScreen).toShortString()}" }
+                log("CATEGORY $step +${SystemClock.elapsedRealtime() - started}ms $label $state")
+                selected = selected || node?.isChecked == true || node?.isSelected == true
+                SystemClock.sleep(250)
+            }
+            return selected
+        }
+        val bounds = Rect().also(chip(label)!!::getBoundsInScreen)
+        device.click(bounds.centerX(), bounds.centerY())
+        val byTouch = follow("touch")
+        if (!byTouch) {
+            chip(label)!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            follow("action")
+        }
+        assertTrue("Category $label did not react to a tap", byTouch)
+    }
+
+    private fun textOf(node: AccessibilityNodeInfo): String = listOfNotNull(node.text, node.contentDescription)
+        .joinToString(" ").ifEmpty { (0 until node.childCount).mapNotNull { node.getChild(it) }.joinToString(" ") { textOf(it) } }
 
     private companion object {
         const val TAG = "ButtonCrawl"
