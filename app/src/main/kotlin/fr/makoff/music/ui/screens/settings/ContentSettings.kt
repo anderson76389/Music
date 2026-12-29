@@ -5,6 +5,9 @@
 
 package fr.makoff.music.ui.screens.settings
 
+import java.util.Locale
+import java.text.Collator
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -304,6 +307,12 @@ fun ContentSettings(
         )
     }
 
+    val appLocale = LocalConfiguration.current.locales[0]
+    val countryCodes = remember(appLocale) {
+        listOf(SYSTEM_DEFAULT) + CountryCodeToName.keys.sortedWith(
+            compareBy(Collator.getInstance(appLocale)) { countryName(it, appLocale) },
+        )
+    }
     var showContentCountryDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -317,9 +326,9 @@ fun ContentSettings(
             },
             title = stringResource(R.string.content_country),
             current = contentCountry,
-            values = (listOf(SYSTEM_DEFAULT) + CountryCodeToName.keys.toList()),
+            values = countryCodes,
             valueText = {
-                CountryCodeToName.getOrElse(it) { stringResource(R.string.system_default) }
+                if (it in CountryCodeToName) countryName(it, appLocale) else stringResource(R.string.system_default)
             }
         )
     }
@@ -507,7 +516,7 @@ fun ContentSettings(
                     title = { Text(stringResource(R.string.content_country)) },
                     description = {
                         Text(
-                            CountryCodeToName.getOrElse(contentCountry) { stringResource(R.string.system_default) }
+                            if (contentCountry in CountryCodeToName) countryName(contentCountry, appLocale) else stringResource(R.string.system_default)
                         )
                     },
                     onClick = { showContentCountryDialog = true }
@@ -823,3 +832,6 @@ fun ContentSettings(
 
     }
 }
+
+private fun countryName(code: String, locale: Locale): String =
+    Locale("", code).getDisplayCountry(locale).ifBlank { CountryCodeToName[code] ?: code }

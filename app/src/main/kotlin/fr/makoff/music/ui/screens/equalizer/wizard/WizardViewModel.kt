@@ -1,5 +1,6 @@
 package fr.makoff.music.ui.screens.equalizer.wizard
 
+import fr.makoff.music.R
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,7 +50,7 @@ class WizardViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Failed to load AutoEQ database"
+                        error = context.getString(R.string.eq_error_database)
                     )
                 }
             } else {
@@ -93,11 +94,12 @@ class WizardViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                Timber.w(e, "EQ model search failed")
                 _state.update {
                     it.copy(
                         models = emptyList(),
                         isLoading = false,
-                        error = "Failed to search models: ${e.message}"
+                        error = context.getString(R.string.eq_error_search)
                     )
                 }
             }
@@ -123,7 +125,7 @@ class WizardViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = "No EQ profiles found for $modelName"
+                            error = context.getString(R.string.eq_error_no_profile, modelName)
                         )
                     }
                     return@launch
@@ -163,11 +165,12 @@ class WizardViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                Timber.w(e, "EQ variants failed to load")
                 _state.update {
                     it.copy(
                         variants = emptyList(),
                         isLoading = false,
-                        error = "Failed to load variants: ${e.message}"
+                        error = context.getString(R.string.eq_error_load)
                     )
                 }
             }
@@ -276,15 +279,16 @@ class WizardViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = "Failed to load any EQ profiles for the selected variants"
+                            error = context.getString(R.string.eq_error_load)
                         )
                     }
                 }
             } catch (e: Exception) {
+                Timber.w(e, "EQ profile save failed")
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Failed to save profiles: ${e.message}"
+                        error = context.getString(R.string.eq_error_save)
                     )
                 }
             }

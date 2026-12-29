@@ -153,7 +153,7 @@
     </plurals>
     <string name="error_no_stream">Aucun flux disponible</string>
     <string name="error_no_internet">Aucune connexion réseau</string>
-    <string name="error_timeout">Timeout</string>
+    <string name="error_timeout">Délai d’attente dépassé</string>
     <string name="error_unknown">Erreur inconnue</string>
     <string name="action_like">Ajouter aux favoris</string>
     <string name="action_remove_like">Retirer des favoris</string>

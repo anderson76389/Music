@@ -178,7 +178,7 @@ fun WrappedScreenContent() {
     val isMuted by audioService.isMuted.collectAsStateWithLifecycle()
     val messagePair =
         rememberSaveable(state.totalMinutes, saver = messagePairSaver) {
-            WrappedRepository.getMessage(state.totalMinutes)
+            WrappedRepository.getMessage(view.context.resources, state.totalMinutes)
         }
 
     LaunchedEffect(Unit) {
@@ -206,7 +206,7 @@ fun WrappedScreenContent() {
                 actions = {
                     IconButton(onClick = { audioService.toggleMute() }) {
                         val icon = if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                        Icon(painterResource(icon), "Mute", tint = Color.White)
+                        Icon(painterResource(icon), stringResource(R.string.mute), tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

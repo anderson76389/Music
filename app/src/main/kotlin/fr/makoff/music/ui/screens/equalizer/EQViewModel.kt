@@ -1,5 +1,9 @@
 package fr.makoff.music.ui.screens.equalizer
 
+import timber.log.Timber
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import fr.makoff.music.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.makoff.music.eq.EqualizerService
@@ -20,6 +24,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class EQViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val eqProfileRepository: EQProfileRepository,
     private val equalizerService: EqualizerService
 ) : ViewModel() {
@@ -73,7 +78,7 @@ class EQViewModel @Inject constructor(
                     result.onSuccess {
                         eqProfileRepository.setActiveProfile(profileId)
                     }.onFailure { e ->
-                        _state.update { it.copy(error = e.message ?: "Unknown error") }
+                        _state.update { it.copy(error = e.message ?: context.getString(R.string.error_unknown)) }
                     }
                 }
             }
@@ -117,7 +122,8 @@ class EQViewModel @Inject constructor(
                 // Validate the parsed EQ
                 val validationErrors = ParametricEQParser.validate(parametricEQ)
                 if (validationErrors.isNotEmpty()) {
-                    onError(Exception("Invalid EQ file: ${validationErrors.first()}"))
+                    Timber.w("Invalid EQ file: %s", validationErrors)
+                    onError(Exception(context.getString(R.string.eq_error_invalid_file)))
                     return@launch
                 }
 
@@ -130,7 +136,8 @@ class EQViewModel @Inject constructor(
                 _state.update { it.copy(importStatus = "Successfully imported $profileName") }
                 onSuccess()
             } catch (e: Exception) {
-                onError(Exception("Failed to import EQ profile: ${e.message}"))
+                Timber.w(e, "Failed to import EQ profile")
+                onError(Exception(context.getString(R.string.eq_error_invalid_file), e))
             }
         }
     }

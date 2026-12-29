@@ -397,18 +397,18 @@ private fun VariantItem(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                 )
-                if (variant.sourceDisplay.isNotEmpty() || variant.rigDisplay.isNotEmpty()) {
+                if (variant.knownSource != null || variant.knownRig != null) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    if (variant.sourceDisplay.isNotEmpty()) {
+                    variant.knownSource?.let { source ->
                         Text(
-                            text = variant.sourceDisplay,
+                            text = stringResource(R.string.eq_measurement_source, source),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (variant.rigDisplay.isNotEmpty()) {
+                    variant.knownRig?.let { rig ->
                         Text(
-                            text = variant.rigDisplay,
+                            text = stringResource(R.string.eq_measurement_rig, rig),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )

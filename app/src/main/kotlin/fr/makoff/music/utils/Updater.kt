@@ -212,7 +212,10 @@ object Updater {
         return ReleaseInfo(
             tagName = json.getString("tag_name"),
             versionName = json.getString("tag_name").removePrefix("v"),
-            description = json.optString("body").takeUnless { json.isNull("body") }.orEmpty(),
+            description = FrenchReleaseNotes.translate(
+                json.getString("tag_name"),
+                json.optString("body").takeUnless { json.isNull("body") }.orEmpty(),
+            ),
             releaseDate = json.getString("published_at"),
             assets = parseAssets(rawAssets),
             versionCode = versionCode,
@@ -261,7 +264,10 @@ object Updater {
                 releases.add(ReleaseInfo(
                     tagName = release.getString("tag_name"),
                     versionName = release.getString("tag_name").removePrefix("v"),
-                    description = release.optString("body").takeUnless { release.isNull("body") }.orEmpty(),
+                    description = FrenchReleaseNotes.translate(
+                        release.getString("tag_name"),
+                        release.optString("body").takeUnless { release.isNull("body") }.orEmpty(),
+                    ),
                     releaseDate = release.getString("published_at"),
                     assets = parseAssets(release.getJSONArray("assets"))
                 ))
