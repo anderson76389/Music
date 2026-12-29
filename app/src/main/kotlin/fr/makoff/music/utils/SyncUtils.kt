@@ -28,7 +28,6 @@ import fr.makoff.music.innertube.pages.PlaylistPage
 import fr.makoff.music.innertube.utils.completed
 import fr.makoff.music.innertube.utils.parseCookieString
 import fr.makoff.music.constants.InnerTubeCookieKey
-import fr.makoff.music.constants.LastFullSyncKey
 import fr.makoff.music.constants.SYNC_COOLDOWN
 import fr.makoff.music.db.MusicDatabase
 import fr.makoff.music.db.entities.ArtistEntity
@@ -263,6 +262,7 @@ class SyncUtils @Inject constructor(
     // global epoch would incorrectly skip the first sync after switching
     // YouTube Music accounts.
     private val scopedSyncEpochs = context.getSharedPreferences("ytm_account_sync_epochs", Context.MODE_PRIVATE)
+    private val playlistSyncTimes = context.getSharedPreferences("ytm_playlist_sync_times", Context.MODE_PRIVATE)
     private fun currentSyncAccountKey(): String? = accountScopedSyncSnapshotFileName(
         "last_full_sync", YouTube.authUser.toString(), YouTube.cookie.orEmpty(), YouTube.dataSyncId.orEmpty(),
     )
@@ -520,8 +520,8 @@ class SyncUtils @Inject constructor(
      * At startup the session is restored in several steps. A request sent in between would reach
      * the main channel of the Google account instead of the one the user chose.
      */
-    private suspend fun awaitSession() {
-        withTimeoutOrNull(SESSION_TIMEOUT_MS) {
+    private suspend fun awaitSession(): Boolean {
+        val restored = withTimeoutOrNull(SESSION_TIMEOUT_MS) {
             while (true) {
                 val saved = context.dataStore.data.first()
                 val restored = !YouTube.cookie.isNullOrBlank() &&
@@ -530,7 +530,9 @@ class SyncUtils @Inject constructor(
                 if (restored) break
                 delay(100)
             }
-        } ?: Timber.w("The saved YouTube session was not restored in time")
+        } != null
+        if (!restored) Timber.w("Not on the channel the user chose, leaving the sync to the next time")
+        return restored
     }
 
     private fun noteSessionState(error: Throwable?) {
@@ -543,6 +545,16 @@ class SyncUtils @Inject constructor(
                     Toast.makeText(context, R.string.sync_session_expired, Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    /**
+     * Only a failure that a new attempt could solve leaves the sync unfinished. A playlist YouTube
+     * always refuses would otherwise keep the sync from ever finishing, on every launch.
+     */
+    private fun noteSyncFailure(error: Throwable) {
+        if (fullSyncInProgress && (error is CancellationException || isTemporaryFailure(error))) {
+            fullSyncHadFailure = true
         }
     }
 
@@ -563,7 +575,7 @@ class SyncUtils @Inject constructor(
                 Timber.w(e, "Attempt ${attempt + 1}/$maxRetries failed")
                 noteSessionState(e)
                 if (attempt == maxRetries - 1 || e is SignedOutException) {
-                    if (fullSyncInProgress) fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     return Result.failure(e)
                 }
                 delay(currentDelay)
@@ -598,7 +610,7 @@ class SyncUtils @Inject constructor(
                 return@launch
             }
 
-            awaitSession()
+            if (!awaitSession()) return@launch
             sendPendingChanges()
 
             val accountKey = currentSyncAccountKey() ?: return@launch
@@ -726,6 +738,7 @@ class SyncUtils @Inject constructor(
             remoteListStates.edit().clear().apply()
             // The emptied library must fill again as soon as the user signs in.
             scopedSyncEpochs.edit().clear().apply()
+            playlistSyncTimes.edit().clear().apply()
 
             // Clear podcast data first (subscribed podcasts + saved episodes)
             Timber.d("[LOGOUT_CLEAR] Clearing podcast data")
@@ -834,9 +847,9 @@ class SyncUtils @Inject constructor(
         }
 
 
+        if (!awaitSession()) return@withContext
         fullSyncInProgress = true
         fullSyncHadFailure = false
-        awaitSession()
         val requestedAccount = currentSyncAccountKey()
         try {
             deliverPendingChanges()
@@ -873,11 +886,6 @@ class SyncUtils @Inject constructor(
                 Timber.w("Full sync incomplete or account changed; keep the previous completion time")
             } else {
                 val completedAt = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
-                // The display's last-sync time remains global, while the
-                // cooldown itself is strictly isolated per YouTube account.
-                context.safeDataStoreEdit { settings ->
-                    settings[LastFullSyncKey] = completedAt
-                }
                 check(scopedSyncEpochs.edit().putLong(requestedAccount, completedAt).commit()) {
                     "Could not persist per-account sync status"
                 }
@@ -899,7 +907,7 @@ class SyncUtils @Inject constructor(
 
     private suspend fun deliverPendingChanges() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
-        awaitSession()
+        if (!awaitSession()) return@withContext
         val account = currentAccount() ?: return@withContext
         outboxMutex.withLock {
             importUnsentLikes(account)
@@ -1095,7 +1103,7 @@ class SyncUtils @Inject constructor(
                     writeListState(SNAPSHOT_LIKED_SONGS, decision.next)
                     Timber.d("Synced ${remoteSongs.size} liked songs, removed ${removed.size}")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing liked songs")
                 }
             }.onFailure { e ->
@@ -1166,7 +1174,7 @@ class SyncUtils @Inject constructor(
                     }
                     Timber.d("Synced ${remoteSongs.size} library songs, removed ${removed.size}")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing library songs")
                 }
             }.onFailure { e ->
@@ -1232,7 +1240,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("Synced ${remoteSongs.size} uploaded songs")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing uploaded songs")
                 }
             }.onFailure { e ->
@@ -1303,7 +1311,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("Synced ${remoteAlbums.size} liked albums")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing liked albums")
                 }
             }.onFailure { e ->
@@ -1360,7 +1368,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("Synced ${remoteAlbums.size} uploaded albums")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing uploaded albums")
                 }
             }.onFailure { e ->
@@ -1449,7 +1457,7 @@ class SyncUtils @Inject constructor(
                     }
                     Timber.d("Synced ${remoteArtists.size} artist subscriptions")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing artist subscriptions")
                 }
             }.onFailure { e ->
@@ -1539,7 +1547,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("[PODCAST_SYNC] Synced ${remotePodcasts.size} saved podcast shows successfully")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "[PODCAST_SYNC] Error processing saved podcast shows")
                 }
             }.onFailure { e ->
@@ -1610,7 +1618,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("[PODCAST_SYNC] Synced ${remotePodcasts.size} subscribed podcast channels successfully")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "[PODCAST_SYNC] Error processing subscribed podcast channels")
                 }
             }.onFailure { e ->
@@ -1759,7 +1767,7 @@ class SyncUtils @Inject constructor(
 
                     Timber.d("[EPISODES_SYNC] Synced ${remoteEpisodes.size} episodes successfully")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "[EPISODES_SYNC] Error processing episodes")
                 }
             }.onFailure { e ->
@@ -1817,7 +1825,8 @@ class SyncUtils @Inject constructor(
                     val deletedHere = protectedChanges(RemoteChange.PLAYLIST_DELETE).map { it.id }.toSet()
                     val renamedHere = protectedChanges(RemoteChange.PLAYLIST_NAME).associate { it.id to it.value }
 
-                    for (listed in remotePlaylists) {
+                    // A sync cut short, by closing the app for instance, resumes with the playlists it missed.
+                    for (listed in remotePlaylists.sortedBy { playlistSyncTimes.getLong(it.id, 0L) }) {
                         if (listed.id in deletedHere) continue
                         val playlist = renamedHere[listed.id]?.let { listed.copy(title = it) } ?: listed
                         try {
@@ -1864,6 +1873,7 @@ class SyncUtils @Inject constructor(
 
                             if (!isPlaylistBeingModified(playlistEntity.id)) {
                                 executeSyncPlaylist(playlist.id, playlistEntity.id)
+                                playlistSyncTimes.edit().putLong(playlist.id, System.currentTimeMillis()).apply()
                                 delay(DB_OPERATION_DELAY_MS)
                             } else {
                                 Timber.d("Skipping playlist ${playlist.title} — remove in progress")
@@ -1879,7 +1889,7 @@ class SyncUtils @Inject constructor(
                     if (remoteIds.isNotEmpty()) writeSyncSnapshot(SNAPSHOT_SAVED_PLAYLISTS, remoteIds)
                     Timber.d("Synced ${remotePlaylists.size} saved playlists")
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing saved playlists")
                 }
             }.onFailure { e ->
@@ -2027,7 +2037,7 @@ class SyncUtils @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    fullSyncHadFailure = true
+                    noteSyncFailure(e)
                     Timber.e(e, "Error processing playlist sync")
                 }
             }.onFailure { e ->

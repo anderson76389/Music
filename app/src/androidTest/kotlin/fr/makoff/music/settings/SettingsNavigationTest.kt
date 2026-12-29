@@ -398,7 +398,7 @@ class SettingsNavigationTest {
         }
     }
 
-    @Test(timeout = 120000) fun accountControlsAndReadableDownloadDialog() {
+    @Test(timeout = 180000) fun accountControlsAndReadableDownloadDialog() {
         val original = runBlocking { context.dataStore.data.first() }
         device.executeShellCommand("cmd connectivity airplane-mode enable")
         val database = fr.makoff.music.db.InternalDatabase.newInstance(context)
@@ -434,6 +434,16 @@ class SettingsNavigationTest {
             awaitPreference("Automatic sync enabled") { context.dataStore.data.first()[YtmSyncKey] == true }
             open(R.string.yt_sync, switchOnly = true)
             awaitPreference("Automatic sync disabled") { context.dataStore.data.first()[YtmSyncKey] == false }
+            open(R.string.token_hidden)
+            open(R.string.token_shown)
+            open(android.R.string.cancel)
+            open(R.string.switch_youtube_channel)
+            findText(R.string.switch_youtube_channel)
+            device.pressBack()
+            device.waitForIdle()
+            assertEquals("Leaving the channel choice keeps the session",
+                "SAPISID=local-test-only", fr.makoff.music.innertube.YouTube.cookie)
+            tapAccountHeader()
             open(R.string.action_logout)
             open(R.string.logout_keep)
             awaitPreference("Logout removes saved session") {
@@ -450,7 +460,7 @@ class SettingsNavigationTest {
             SystemClock.sleep(700)
             device.executeShellCommand("screencap -p /data/local/tmp/glass-selection-readable.png")
             device.pressBack()
-            println("ACCOUNT_ACTIONS_OK: authenticated browse reaches client, sync preference persists, logout keeps local library")
+            println("ACCOUNT_ACTIONS_OK: authenticated browse reaches client, sync preference persists, token opens, channel choice can be left, logout keeps local library")
             println("READABLE_DIALOG_OK: Liquid Glass account and real download selection captured")
         } finally {
             runBlocking(kotlinx.coroutines.Dispatchers.IO) {
