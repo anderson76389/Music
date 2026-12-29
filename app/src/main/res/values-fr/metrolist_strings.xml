@@ -801,4 +801,26 @@
     <string name="player_video_theme_custom">Personnalisé</string>
     <string name="audio_sources_manifest_hint">URL HTTPS du manifest.json compatible. Un compte peut être requis.</string>
     <string name="online_search_hint">Recherche</string>
+    <string name="download_diag_tab_diagnostics">Diagnostic</string>
+    <string name="download_diag_average">Taille moyenne : %1$s</string>
+    <string name="download_diag_average_time">Temps moyen : %1$s</string>
+    <string name="download_diag_check_network">Connexion</string>
+    <string name="download_diag_network_wifi">Wi-Fi</string>
+    <string name="download_diag_check_youtube">YouTube</string>
+    <string name="download_diag_check_space">Espace libre</string>
+    <string name="download_diag_space_free">%1$s disponibles</string>
+    <string name="download_diag_check_account">Compte YouTube</string>
+    <string name="download_diag_check_engine">Moteur yt-dlp</string>
+    <string name="download_diag_engine_version">Version %1$s</string>
+    <string name="download_diag_retry">Relancer</string>
+    <string name="download_diag_field_date">Date</string>
+    <string name="download_diag_field_size">Taille</string>
+    <string name="download_diag_field_format">Format</string>
+    <string name="download_diag_field_tries">Essais</string>
+    <string name="download_diag_field_engine">Source</string>
+    <string name="download_diag_field_place">Emplacement</string>
+    <string name="download_diag_engine_ytdlp">yt-dlp</string>
+    <string name="download_diag_cause_format">Format indisponible</string>
+    <string name="download_diag_cause_space">Espace insuffisant</string>
+    <string name="download_diag_cause_folder">Dossier inaccessible</string>
 </resources>
