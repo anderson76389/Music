@@ -86,6 +86,14 @@ internal class PlayerClientDirector(
     internal fun includesVisitorBackedLegacy(excludedClients: Set<String>): Boolean =
         (fallbackStrategy as? ContentAwareFallbackStrategy)?.includesVisitorBackedLegacy(excludedClients) == true
 
+    internal fun includesAccountTv(excludedClients: Set<String>): Boolean =
+        usesAutomaticCatalog &&
+            PlaybackClientCatalog.findManifest(ACCOUNT_TV_PLAYER_ID)?.let { manifest ->
+                manifest.client.clientName !in excludedClients &&
+                    manifest.id !in excludedClients &&
+                    PlaybackClientCatalog.profileIds(manifest, usedPoToken = false).none { it in excludedClients }
+            } == true
+
     internal suspend fun fetchPlayerResponses(
         videoId: String,
         playerConfig: PlayerConfig,
@@ -835,13 +843,15 @@ internal class PlayerClientDirector(
         requestBudget: PlayerRequestBudget,
         bearerToken: String? = null,
     ): PlayerResponse? {
+        val clientSignatureTimestamp =
+            if (client == YouTubeClient.TVHTML5_DOWNGRADED) tvSignatureTimestamp(signatureTimestamp) else signatureTimestamp
         // Bearer requests are never remembered so the credential cannot outlive its single use.
         val key =
             if (bearerToken == null) {
                 PlayerRequestKey(
                     client = client,
                     videoId = videoId,
-                    signatureTimestamp = signatureTimestamp.takeIf { client.useSignatureTimestamp },
+                    signatureTimestamp = clientSignatureTimestamp.takeIf { client.useSignatureTimestamp },
                     poToken = poToken,
                     requestSession = requestSession,
                     encryptedHostFlags = encryptedHostFlags.takeIf { client.isEmbedded },
@@ -860,7 +870,7 @@ internal class PlayerClientDirector(
                     requestPlayerWithoutTimeout(
                         client = client,
                         videoId = videoId,
-                        signatureTimestamp = signatureTimestamp,
+                        signatureTimestamp = clientSignatureTimestamp,
                         poToken = poToken,
                         requestSession = requestSession,
                         encryptedHostFlags = encryptedHostFlags,

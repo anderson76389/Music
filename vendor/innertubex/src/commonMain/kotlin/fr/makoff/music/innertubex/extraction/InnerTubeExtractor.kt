@@ -302,7 +302,12 @@ class InnerTubeExtractor internal constructor(
                 configs
                     .asReversed()
                     .firstOrNull { it.playerUrl.isNotBlank() }
-                    ?.let { cipherService.preloadPlayerCode(it.playerUrl) }
+                    ?.let { config ->
+                        cipherService.preloadPlayerCode(config.playerUrl)
+                        if (innerTube.hasSapCookieAuth()) {
+                            tvPlayerUrl(config.playerUrl)?.let { cipherService.preloadPlayerCode(it) }
+                        }
+                    }
                 tokenWarmup?.await()
             }
         } catch (e: CancellationException) {
@@ -460,13 +465,15 @@ class InnerTubeExtractor internal constructor(
         if (explicitFastPath) {
             extractConfigFree(hints.copy(playbackClientOverrideId = VISITOR_BACKED_LEGACY_ID))?.let { return it }
         }
-        prefetchedPoToken?.start()
 
-        suspend fun extractWithWatchConfig(useLoginCookies: Boolean): ExtractedStream? =
+        suspend fun extractWithWatchConfig(
+            useLoginCookies: Boolean,
+            requestHints: ContentHints = hints,
+        ): ExtractedStream? =
             try {
                 extractWithCachedConfig(
                     videoId = videoId,
-                    hints = hints,
+                    hints = requestHints,
                     excludedClients = excludedClients,
                     clientPlaybackNonce = clientPlaybackNonce,
                     useLoginCookies = useLoginCookies,
@@ -490,6 +497,27 @@ class InnerTubeExtractor internal constructor(
                 null
             }
 
+        val accountTvEligible =
+            hints.playbackClientOverrideId == null && !hints.wantVideo && !hints.sabrFirst &&
+                hints.isKidsContent != true && hints.isUploaded != true && hints.isLive != true &&
+                innerTube.hasSapCookieAuth() && clientDirector.includesAccountTv(excludedClients)
+        var accountTvTried = false
+
+        // Age-restricted songs need the account, but the web clients also need a PO token for them.
+        suspend fun extractWithAccountTv(): ExtractedStream? {
+            val restricted =
+                hints.isExplicit == true || hints.isAgeRestricted == true ||
+                    classifyPlayabilityFailures(diagnostics.failures) == StreamResolveException.Reason.AGE_RESTRICTED
+            if (!accountTvEligible || accountTvTried || !restricted) return null
+            accountTvTried = true
+            return extractWithWatchConfig(
+                useLoginCookies = true,
+                requestHints = hints.copy(playbackClientOverrideId = ACCOUNT_TV_PLAYER_ID),
+            )
+        }
+        if (!authenticatedPremiumHighQuality) extractWithAccountTv()?.let { return it }
+        prefetchedPoToken?.start()
+
         val cookieFirst =
             hints.playbackClientOverrideId == null &&
                 innerTube.hasSapCookieAuth() &&
@@ -511,6 +539,7 @@ class InnerTubeExtractor internal constructor(
                 null
             }
         if (stream != null) return stream
+        extractWithAccountTv()?.let { return it }
         if (deferConfigFree) extractConfigFree()?.let { return it }
 
         if (cookieFirst) {
@@ -878,6 +907,10 @@ class InnerTubeExtractor internal constructor(
 
         for (result in results) {
             val response = result.response
+            val cipherPlayerUrl =
+                playerConfig.playerUrl.let { url ->
+                    if (result.profileId.startsWith(ACCOUNT_TV_PLAYER_ID)) tvPlayerUrl(url) ?: url else url
+                }
             val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
             if (requireBoundedRange && !hints.allowBoundedRange) {
                 logger.d(TAG, "bounded-range client skipped by request", details = mapOf("client" to result.clientName))
@@ -942,7 +975,7 @@ class InnerTubeExtractor internal constructor(
                     if (rawSabrUrl?.hasNParameter() == true) {
                         cipherService
                             .processFormats(
-                                playerUrl = playerConfig.playerUrl,
+                                playerUrl = cipherPlayerUrl,
                                 formats =
                                     listOf(
                                         audioFormat.copy(
@@ -1245,7 +1278,7 @@ class InnerTubeExtractor internal constructor(
             val formatsForCipher = audioFormatsForCipher + rawVideoCandidates
             var processedFormats =
                 cipherService.processFormats(
-                    playerUrl = playerConfig.playerUrl,
+                    playerUrl = cipherPlayerUrl,
                     formats = formatsForCipher,
                 )
             val processedVideoFormat =
@@ -1277,7 +1310,7 @@ class InnerTubeExtractor internal constructor(
                 val fallbackCipherStart = Clock.System.now().toEpochMilliseconds()
                 processedFormats =
                     cipherService.processFormats(
-                        playerUrl = playerConfig.playerUrl,
+                        playerUrl = cipherPlayerUrl,
                         formats = rawAudioFormats,
                     )
                 logger.d(

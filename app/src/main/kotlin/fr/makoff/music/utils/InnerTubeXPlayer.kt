@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.io.File
 import kotlin.time.Clock
 
 /** The sole stream extraction entry point for the Android app. */
@@ -197,6 +198,10 @@ object InnerTubeXPlayer {
 
             val remoteStore = RemotePlayerConfigStore(latestTransport.httpClient, configRepository, logger)
             val cipherService = YouTubeCipherService(latestTransport.httpClient, remoteStore, logger)
+            applicationContext?.let { context ->
+                val playerCache = PreprocessedPlayerCache(File(context.cacheDir, "preprocessed_players"))
+                cipherService.setPreprocessedPlayerCache(playerCache::read, playerCache::write)
+            }
             val extractor =
                 InnerTubeExtractor(
                     configParser =

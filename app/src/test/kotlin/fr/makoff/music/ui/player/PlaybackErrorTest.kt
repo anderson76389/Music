@@ -5,6 +5,9 @@
 
 package fr.makoff.music.ui.player
 
+import fr.makoff.music.innertubex.extraction.StreamAttemptDiagnostic
+import fr.makoff.music.innertubex.extraction.StreamDiagnostics
+import fr.makoff.music.innertubex.extraction.StreamResolveException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.EOFException
@@ -42,5 +45,26 @@ class PlaybackErrorTest {
                 rawErrorMessages = listOf("This track is unavailable"),
             ),
         )
+    }
+
+    @Test
+    fun `report lists requested stream clients and skips unselected ones`() {
+        val diagnostics =
+            StreamDiagnostics(
+                attempts =
+                    listOf(
+                        StreamAttemptDiagnostic("TVHTML5", null, "agent", "playability:LOGIN_REQUIRED"),
+                        StreamAttemptDiagnostic("WEB_KIDS", "WEB_KIDS", "agent", "selection:content type unsupported"),
+                    ),
+                usedAuthenticatedWatchPage = true,
+            )
+        val error =
+            StreamResolveException(StreamResolveException.Reason.AGE_RESTRICTED, "blocked", diagnostics = diagnostics)
+
+        val report = buildString { appendStreamAttempts(listOf(IllegalStateException(error), error)) }
+
+        org.junit.Assert.assertTrue("Signed-in page: yes" in report)
+        org.junit.Assert.assertTrue("TVHTML5: playability:LOGIN_REQUIRED" in report)
+        org.junit.Assert.assertFalse("WEB_KIDS" in report)
     }
 }

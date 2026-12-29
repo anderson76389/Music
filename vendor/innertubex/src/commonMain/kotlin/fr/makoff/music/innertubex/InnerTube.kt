@@ -624,7 +624,10 @@ class InnerTube(
                                 requestClient.toContext(
                                     requestSession.locale,
                                     visitorDataForRequest,
-                                    requestSession.dataSyncId.takeIf { client.loginSupported },
+                                    // The TV client authenticates the Google account itself, not one of its channels.
+                                    requestSession.dataSyncId.takeIf {
+                                        client.loginSupported && client != YouTubeClient.TVHTML5_DOWNGRADED
+                                    },
                                 ),
                             videoId = videoId,
                             playlistId = playlistId,
