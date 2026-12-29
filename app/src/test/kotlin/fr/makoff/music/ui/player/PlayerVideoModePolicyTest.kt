@@ -93,6 +93,12 @@ class PlayerVideoModePolicyTest {
         assertFalse(PlayerVideoModePolicy.clipSelectable(false, "abcdefghijk", null, true))
     }
 
+    @Test fun stillPictureOfAnAudioTrackIsNotAVideo() {
+        assertFalse(PlayerVideoModePolicy.mayBeItsOwnClip("MUSIC_VIDEO_TYPE_ATV"))
+        assertTrue(PlayerVideoModePolicy.mayBeItsOwnClip("MUSIC_VIDEO_TYPE_OMV"))
+        assertTrue(PlayerVideoModePolicy.mayBeItsOwnClip(null))
+    }
+
     @Test fun persistentVideoPreferenceOnlyRendersVerifiedClips() {
         assertTrue(PlayerVideoModePolicy.lockedVideoForTrack(true, true, true, false))
         // Retain the preference while a clip is loading / absent; never claim

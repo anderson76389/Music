@@ -1,5 +1,7 @@
 package fr.makoff.music.ui.player
 
+import fr.makoff.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
+
 /**
  * The mode header and classic "Now Playing" header are mutually exclusive.
  * A mode selector must never be shown for local tracks or unavailable clips.
@@ -57,6 +59,9 @@ internal object PlayerVideoModePolicy {
         unavailableClipId: String?,
         hasResolvedStream: Boolean,
     ): Boolean = youtubeTrack && clipId != null && clipId != unavailableClipId && hasResolvedStream
+
+    /** The video stream of an audio-only YouTube Music track is a still picture of its cover. */
+    fun mayBeItsOwnClip(musicVideoType: String?): Boolean = musicVideoType != MUSIC_VIDEO_TYPE_ATV
 
     /** Do not keep retrying a failed clip. For a valid YouTube song with an
      * unavailable paired video, the original item may itself have a video stream.

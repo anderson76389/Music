@@ -200,6 +200,7 @@ import fr.makoff.music.ui.theme.PlayerSliderColors
 import fr.makoff.music.ui.utils.ShowMediaInfo
 import fr.makoff.music.ui.utils.ScaledContent
 import fr.makoff.music.ui.utils.extendHorizontally
+import fr.makoff.music.ui.utils.isUnfoldedWindow
 import fr.makoff.music.ui.utils.playerScale
 import fr.makoff.music.utils.dataStore
 import fr.makoff.music.utils.makeTimeString
@@ -216,6 +217,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import fr.makoff.music.ui.component.Icon as MIcon
 
+
+/** Width of the cover compared with the controls beside it. */
+private const val UNFOLDED_COVER_WEIGHT = 1.1f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -351,6 +355,7 @@ fun BottomSheetPlayer(
         enabled = playerVideoModeEnabled,
         quality = playerVideoQuality,
         isVideoSong = videoIsMusicClip,
+        musicVideoType = mediaMetadata?.musicVideoType,
         localOrUploaded = videoIsLocalOrUploaded,
         casting = isCasting,
         title = mediaMetadata?.title ?: currentSong?.song?.title,
@@ -408,12 +413,20 @@ fun BottomSheetPlayer(
             }
         }
     }
+    val videoRotated = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // An unfolded display is nearly square: rotating it is no way to enlarge the video.
+    var videoEnlarged by rememberSaveable { mutableStateOf(false) }
     val fullscreenLandscapeVideo = PlayerVideoModePolicy.fullscreenLandscapeVideo(
         videoActive = videoModeActive,
-        isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+        isLandscape = videoRotated || (videoEnlarged && isUnfoldedWindow()),
     )
+    val exitFullscreenVideo = {
+        // An enlarged video goes back beside its controls; a rotated one goes back to the song.
+        if (videoRotated) setPreferVideo(false)
+        videoEnlarged = false
+    }
     // Android back and the exit button both restore the normal music layout.
-    BackHandler(enabled = fullscreenLandscapeVideo) { setPreferVideo(false) }
+    BackHandler(enabled = fullscreenLandscapeVideo) { exitFullscreenVideo() }
     val keepScreenOn = (isPlaying && isKeepScreenOn) || videoModeActive
 
     // Video alone enables device-sensor rotation (including with orientation
@@ -1712,7 +1725,7 @@ fun BottomSheetPlayer(
                         playerConnection.player.shuffleModeEnabled = !playerConnection.player.shuffleModeEnabled
                     },
                     onRepeatToggle = { playerConnection.player.toggleRepeatMode() },
-                    onExit = { setPreferVideo(false) },
+                    onExit = exitFullscreenVideo,
                     onUnavailable = { videoPreview.clip?.id?.let(onVideoClipUnavailable) },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -1735,14 +1748,14 @@ fun BottomSheetPlayer(
                         Modifier
                             .windowInsetsPadding(
                                 WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).add(verticalWindowInsets),
-                            ).padding(bottom = 24.dp)
+                            ).padding(bottom = if (enlarged) 52.dp else 24.dp)
                             .fillMaxSize(),
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
-                                .weight(if (wideVideoLandscape) 1.75f else if (enlarged) 1.1f else 1f)
+                                .weight(if (wideVideoLandscape) 1.75f else if (enlarged) UNFOLDED_COVER_WEIGHT else 1f)
                                 .nestedScroll(state.preUpPostDownNestedScrollConnection),
                     ) {
                         // Remember lambdas to prevent unnecessary recomposition
@@ -1774,12 +1787,16 @@ fun BottomSheetPlayer(
                                 isPlaying = isPlaying,
                                 showVideo = selectedVideoForTrack,
                                 onShowVideoChange = { selected ->
+                                    videoEnlarged = false
                                     setPreferVideo(selected)
                                 },
                                 playerConnection = playerConnection,
                                 modeTextColor = TextBackgroundColor,
                                 onCollapse = { state.collapseSoft() },
                                 isLandscape = true,
+                                headerWidthRatio =
+                                    if (enlarged) (UNFOLDED_COVER_WEIGHT + 1f) / UNFOLDED_COVER_WEIGHT else 1f,
+                                onEnlargeVideo = if (enlarged) ({ videoEnlarged = true }) else null,
                                 modifier = Modifier.fillMaxSize(),
                             ) { showModeBar ->
                                 Thumbnail(
@@ -1802,7 +1819,7 @@ fun BottomSheetPlayer(
                                 .then(if (wideVideoLandscape) Modifier else Modifier.animateContentSize())
                                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
                                 // Line the controls up with the cover, which sits below the player header.
-                                .padding(top = if (enlarged) PlayerHeaderHeight * scale else 0.dp),
+                                .padding(top = if (enlarged) (PlayerHeaderHeight + 12.dp) * scale else 0.dp),
                     ) {
                         Spacer(Modifier.weight(1f))
 

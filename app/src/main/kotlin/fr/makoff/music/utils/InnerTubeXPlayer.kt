@@ -2,6 +2,7 @@ package fr.makoff.music.utils
 
 import android.content.Context
 import android.net.ConnectivityManager
+import androidx.annotation.VisibleForTesting
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.Thumbnail
 import fr.makoff.music.innertube.models.Thumbnails
@@ -54,11 +55,17 @@ object InnerTubeXPlayer {
 
     suspend fun prewarm() = bundle().extractor.prewarm()
 
+    /** Lets the offline player test show a local clip. */
+    @VisibleForTesting
+    @Volatile
+    internal var videoStreamForTests: VideoStream? = null
+
     /**
      * Resolve the video-only track for a YouTube music video without modifying the
      * audio-only playback session or queue. Signed URLs are deliberately not cached.
      */
     suspend fun resolveVideoStream(videoId: String, maxHeight: Int = Int.MAX_VALUE): VideoStream? {
+        videoStreamForTests?.let { return it }
         // The standard audio extractor deliberately disables HLS; that is correct
         // for the audio service but can exclude the ONLY available clip source.
         // Video uses its own muted ExoPlayer and can safely accept HLS.

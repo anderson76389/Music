@@ -120,7 +120,7 @@ data class MediaItemsData(
     val currentIndex: Int
 )
 
-private val UnfoldedCoverPadding = 16.dp
+internal val UnfoldedCoverPadding = 20.dp
 
 /**
  * Calculate thumbnail dimensions once based on container size.

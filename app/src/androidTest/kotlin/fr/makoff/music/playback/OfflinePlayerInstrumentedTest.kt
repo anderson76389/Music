@@ -24,6 +24,7 @@ import fr.makoff.music.extensions.toggleRepeatMode
 import fr.makoff.music.models.MediaMetadata
 import fr.makoff.music.playback.queues.ListQueue
 import fr.makoff.music.ui.screens.settings.DarkMode
+import fr.makoff.music.utils.InnerTubeXPlayer
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -103,6 +104,65 @@ class OfflinePlayerInstrumentedTest {
         assertTrue("Player menu closes", device.wait(Until.gone(label), 5000))
         await("Back to the expanded player") { freshControlBounds(context.getString(R.string.next)) != null }
         return brightness
+    }
+
+    private fun videoSurface(root: android.view.View): android.view.TextureView? = when (root) {
+        is android.view.TextureView -> root
+        is android.view.ViewGroup -> (0 until root.childCount).firstNotNullOfOrNull { videoSurface(root.getChildAt(it)) }
+        else -> null
+    }
+
+    /** Unfolded, the video can fill the screen and come back beside its controls. */
+    private suspend fun checkUnfoldedVideo(activity: android.app.Activity) {
+        val clip = java.io.File(context.cacheDir, "foldable-player-video.mp4")
+        clip.writeBytes(android.util.Base64.decode(
+            instrumentation.context.assets.open("audio/player-video.mp4.base64").use { it.readBytes() },
+            android.util.Base64.DEFAULT,
+        ))
+        // The system's own explanation of full screen would cover the player.
+        device.executeShellCommand("settings put secure immersive_mode_confirmations confirmed")
+        val enlarge = context.getString(R.string.player_video_enlarge)
+        fun surfaceBounds() = main {
+            videoSurface(activity.window.decorView)?.let { view ->
+                val origin = IntArray(2).also(view::getLocationOnScreen)
+                android.graphics.Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
+            }
+        }
+        try {
+            InnerTubeXPlayer.videoStreamForTests =
+                InnerTubeXPlayer.VideoStream(android.net.Uri.fromFile(clip).toString(), "video/mp4", emptyMap())
+            context.dataStore.edit { it[PlayerVideoModeEnabledKey] = true }
+            await("The video can be selected and enlarged", 30000) {
+                freshControlBounds(enlarge) != null || run {
+                    clickDescription(R.string.player_video_label)
+                    SystemClock.sleep(500)
+                    false
+                }
+            }
+            SystemClock.sleep(1500)
+            device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video.png")
+            val besideControls = requireNotNull(surfaceBounds())
+            assertTrue("The video keeps a margin: $besideControls", besideControls.left > 0)
+            val song = requireNotNull(device.findObject(By.desc(context.getString(R.string.player_cover_label)))).visibleBounds
+            val video = requireNotNull(device.findObject(By.desc(context.getString(R.string.player_video_label)))).visibleBounds
+            assertEquals("The switch is centred on the screen", device.displayWidth / 2f,
+                (song.centerX() + video.centerX()) / 2f, device.displayWidth * 0.02f)
+            clickDescription(R.string.player_video_enlarge)
+            await("The video fills the screen") {
+                (surfaceBounds()?.width() ?: 0) > device.displayWidth * 0.95f
+            }
+            SystemClock.sleep(800)
+            device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-enlarged.png")
+            device.pressBack()
+            await("The video is back beside its controls") {
+                freshControlBounds(enlarge) != null && surfaceBounds()?.width() == besideControls.width()
+            }
+        } finally {
+            InnerTubeXPlayer.videoStreamForTests = null
+            context.dataStore.edit { it[PlayerVideoModeEnabledKey] = false; it[PlayerVideoPreferredKey] = false }
+            clip.delete()
+        }
+        await("Back to the cover") { freshControlBounds(context.getString(R.string.player_cover_toggle)) != null }
     }
 
     private fun audioFixture(): ByteArray = android.util.Base64.decode(
@@ -462,6 +522,7 @@ class OfflinePlayerInstrumentedTest {
                     assertTrue("Light menu once unfolded: $lightUnfolded", lightUnfolded > 0.5f)
                     assertTrue("Controls sit beside the cover: $unfoldedCover / $unfoldedPause",
                         unfoldedPause.centerX() > unfoldedCover.right)
+                    checkUnfoldedVideo(requireNotNull(activity))
                     FoldableDisplay.fold()
                     assertSame("Folding keeps the activity", activity, FoldableDisplay.activity())
                     val foldedCover = requireNotNull(freshControlBounds(context.getString(R.string.player_cover_toggle)))

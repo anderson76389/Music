@@ -1,6 +1,7 @@
 package fr.makoff.music
 
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,17 +36,27 @@ class FoldableLayoutInstrumentedTest {
         return found!!
     }
 
-    /** Titles from top to bottom; a list that is still settling invalidates the nodes. */
+    /** Titles from top to bottom; rows that a settling list invalidates meanwhile are skipped. */
     private fun visibleRows(): List<String> {
-        repeat(20) {
-            try {
-                val found = device.findObjects(rows).map { it.visibleBounds.top to it.text }
-                if (found.isNotEmpty()) return found.sortedBy { it.first }.map { it.second }
-            } catch (_: StaleObjectException) {
+        var invalidated = 0
+        repeat(40) {
+            // Android 14 and later can keep serving the nodes of the previous layout.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
             }
+            val found = device.findObjects(rows).mapNotNull {
+                try {
+                    it.visibleBounds.top to it.text
+                } catch (_: StaleObjectException) {
+                    invalidated++
+                    null
+                }
+            }
+            if (found.isNotEmpty()) return found.sortedBy { it.first }.map { it.second }
             SystemClock.sleep(250)
         }
-        error("No stable row in the list")
+        screenshot("foldable-failure")
+        error("No row in the list, $invalidated invalidated while reading")
     }
 
     private fun screenshot(name: String) {
