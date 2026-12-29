@@ -352,6 +352,7 @@ fun BottomSheetPlayer(
         knownCompanionVideoId = if (verifiedVideoPairOwner == activeVideoId) verifiedVideoPairId else null,
         knownPlayableClipId = if (playableClipOwner == activeVideoId) playableClipId else null,
         failedClipIds = failedVideoClipIds,
+        playbackState = playerConnection.playbackState,
         onCompanionResolved = { paired ->
             if (activeVideoId != null) {
                 verifiedVideoPairOwner = activeVideoId

@@ -30,6 +30,8 @@ import fr.makoff.music.utils.InnerTubeXPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,8 @@ internal data class PlayerVideoPreview(
     val clip: PlayerVideoClip? = null,
     val lookupFinished: Boolean = false,
 )
+
+private const val AUDIO_START_TIMEOUT_MS = 8_000L
 
 /** Apply the stored ceiling to HLS variants as well as directly resolved clips.
  * The video preview is prebuffered in a tiny/no-surface window, so leave the
@@ -89,6 +93,7 @@ internal fun rememberPlayerVideoPreview(
     knownCompanionVideoId: String?,
     knownPlayableClipId: String?,
     failedClipIds: Set<String>,
+    playbackState: StateFlow<Int>,
     onCompanionResolved: (String) -> Unit,
     onPlayableResolved: (String) -> Unit,
 ): PlayerVideoPreview {
@@ -110,6 +115,8 @@ internal fun rememberPlayerVideoPreview(
 
         preview = PlayerVideoPreview()
         val id = videoId ?: return@LaunchedEffect
+        // Finding and prebuffering a clip competes with the song for the network and the CPU.
+        withTimeoutOrNull(AUDIO_START_TIMEOUT_MS) { playbackState.first { it == Player.STATE_READY } }
         val attempted = mutableSetOf<String>()
         suspend fun resolve(candidate: String): PlayerVideoClip? {
             if (candidate in failedClipIds || !attempted.add(candidate)) return null
