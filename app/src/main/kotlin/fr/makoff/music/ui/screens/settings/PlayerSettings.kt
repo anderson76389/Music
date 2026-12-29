@@ -70,6 +70,7 @@ import fr.makoff.music.constants.RememberShuffleAndRepeatKey
 import fr.makoff.music.constants.ResumeOnBluetoothConnectKey
 import fr.makoff.music.constants.SeekExtraSeconds
 import fr.makoff.music.constants.ShufflePlaylistFirstKey
+import fr.makoff.music.constants.RandomModeKey
 import fr.makoff.music.constants.SimilarContent
 import fr.makoff.music.constants.SkipSilenceInstantKey
 import fr.makoff.music.constants.SkipSilenceKey
@@ -189,6 +190,10 @@ fun PlayerSettings(
     val (autoplay, onAutoplayChange) = rememberPreference(
         AutoplayKey,
         defaultValue = true
+    )
+    val (randomMode, onRandomModeChange) = rememberPreference(
+        RandomModeKey,
+        defaultValue = false
     )
     val (persistentShuffleAcrossQueues, onPersistentShuffleAcrossQueuesChange) = rememberPreference(
         PersistentShuffleAcrossQueuesKey,
@@ -809,6 +814,29 @@ fun PlayerSettings(
                             )
                         },
                         onClick = { onAutoplayChange(!autoplay) }
+                    ),
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.shuffle),
+                        title = { Text(stringResource(R.string.random_mode)) },
+                        description = { Text(stringResource(R.string.random_mode_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = randomMode,
+                                onCheckedChange = onRandomModeChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (randomMode) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onRandomModeChange(!randomMode) }
                     ),
                 )
                 add(

@@ -58,6 +58,13 @@ internal object PlaybackRecommendations {
         distinctCandidates(seedId, candidates, existing)
     }
 
+    /** One page of YouTube Music's own mix for a song. */
+    suspend fun mix(seedId: String): List<MediaItem> = withContext(Dispatchers.IO) {
+        withTimeoutOrNull(8_000L) {
+            YouTube.next(WatchEndpoint(videoId = seedId, playlistId = "RDAMVM$seedId")).getOrNull()
+        }?.items.orEmpty().map { it.toMediaItem() }
+    }
+
     // In ordinary playback, never replay a recent title or any upcoming
     // title. Older played titles may reappear when the pool is exhausted,
     // so a days-long listening session is not permanently blacklisted.

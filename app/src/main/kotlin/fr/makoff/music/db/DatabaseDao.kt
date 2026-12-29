@@ -1232,6 +1232,20 @@ interface DatabaseDao {
                 "AS songCount FROM playlist WHERE id = :playlistId"
     )
     fun playlistBlocking(playlistId: String): Playlist?
+    /** Random songs the user knows: library, liked, downloaded or already played. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM song
+        WHERE isEpisode = 0
+          AND (isDownloaded = 1
+               OR (NOT :downloadedOnly AND (inLibrary IS NOT NULL OR liked = 1 OR totalPlayTime > 0)))
+        ORDER BY RANDOM()
+        LIMIT :limit
+        """
+    )
+    suspend fun randomKnownSongs(limit: Int, downloadedOnly: Boolean): List<Song>
+
     @Transaction
     @Query("SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload")
     fun downloadedSongsByCreateDateAsc(): Flow<List<Song>>
