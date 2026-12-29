@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -21,11 +22,24 @@ import fr.makoff.music.R
 import fr.makoff.music.db.entities.Album
 import fr.makoff.music.db.entities.Artist
 import fr.makoff.music.db.entities.Playlist
+import fr.makoff.music.db.entities.PlaylistEntity
 import fr.makoff.music.ui.menu.AlbumMenu
 import fr.makoff.music.ui.menu.ArtistMenu
 import fr.makoff.music.ui.menu.PlaylistMenu
 import fr.makoff.music.ui.menu.YouTubePlaylistMenu
 import kotlinx.coroutines.CoroutineScope
+import java.util.UUID
+
+/** Placeholder row for "Liked", "Offline"… A stable identity lets lists skip it while scrolling. */
+@Composable
+fun rememberAutoPlaylist(name: String): Playlist =
+    remember(name) {
+        Playlist(
+            playlist = PlaylistEntity(id = UUID.randomUUID().toString(), name = name),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
+    }
 
 @Composable
 fun LibraryArtistListItem(

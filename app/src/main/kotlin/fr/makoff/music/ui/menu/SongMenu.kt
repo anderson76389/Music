@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.downloadState
 import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -124,8 +125,7 @@ fun SongMenu(
         downloadInLiked = fr.makoff.music.downloads.isLikedPlaylist(playlistBrowseId.orEmpty()), onStarted = onDismiss)
     val downloadUtil = LocalDownloadUtil.current
     val download by downloadUtil
-        .getDownload(originalSong.id)
-        .collectAsStateWithLifecycle(initialValue = null)
+        .downloadState(originalSong.id)
     val coroutineScope = rememberCoroutineScope()
     val menuActionScope = LocalMediaMenuActionScope.current ?: coroutineScope
     val syncUtils = LocalSyncUtils.current

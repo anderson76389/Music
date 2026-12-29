@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -121,6 +122,7 @@ import fr.makoff.music.db.entities.Playlist
 import fr.makoff.music.db.entities.Song
 import fr.makoff.music.extensions.toMediaItem
 import fr.makoff.music.models.MediaMetadata
+import fr.makoff.music.playback.DownloadUtil
 import fr.makoff.music.playback.queues.LocalAlbumRadio
 import fr.makoff.music.ui.utils.resize
 import fr.makoff.music.utils.joinByBullet
@@ -146,6 +148,12 @@ fun currentGridThumbnailHeight(): Dp {
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.SMALL)
     return if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
 }
+
+/** One subscription per song: a new flow on every recomposition would restart the collection. */
+@Composable
+fun DownloadUtil.downloadState(songId: String): State<Download?> =
+    remember(this, songId) { getDownload(songId) }
+        .collectAsStateWithLifecycle(initialValue = downloads.value[songId])
 
 private data class ArtistLink(
     val id: String?,
@@ -502,8 +510,7 @@ fun SongListItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id)
-                .collectAsStateWithLifecycle(initialValue = null)
+            val download by LocalDownloadUtil.current.downloadState(song.id)
             Icon.Download(download?.state)
         }
     },
@@ -595,7 +602,7 @@ fun SongGridItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id).collectAsStateWithLifecycle(initialValue = null)
+            val download by LocalDownloadUtil.current.downloadState(song.id)
             Icon.Download(download?.state)
         }
     },
@@ -1152,7 +1159,7 @@ fun YouTubeListItem(
         //     Icon.Library()
         // }
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsStateWithLifecycle(null)
+            val download by LocalDownloadUtil.current.downloadState(item.id)
             Icon.Download(download?.state)
         }
     },
@@ -1257,7 +1264,7 @@ fun YouTubeGridItem(
         if (item.explicit) Icon.Explicit()
         // if (item is SongItem && song?.song?.inLibrary != null) Icon.Library()
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsStateWithLifecycle(null)
+            val download by LocalDownloadUtil.current.downloadState(item.id)
             Icon.Download(download?.state)
         }
     },

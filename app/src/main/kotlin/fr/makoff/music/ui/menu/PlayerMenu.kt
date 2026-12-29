@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import fr.makoff.music.ui.component.downloadState
 import fr.makoff.music.ui.component.LocalMediaMenuActionScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -137,8 +138,7 @@ fun PlayerMenu(
     val downloadUtil = LocalDownloadUtil.current
 
     val download by downloadUtil
-        .getDownload(mediaMetadata.id)
-        .collectAsStateWithLifecycle(initialValue = null)
+        .downloadState(mediaMetadata.id)
 
     val isPinned by database.speedDialDao.isPinned(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = false)
 

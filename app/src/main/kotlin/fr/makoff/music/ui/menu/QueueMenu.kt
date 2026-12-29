@@ -70,6 +70,7 @@ import fr.makoff.music.models.MediaMetadata
 import fr.makoff.music.models.toMediaMetadata
 import fr.makoff.music.playback.ExoDownloadService
 import fr.makoff.music.playback.queues.YouTubeQueue
+import fr.makoff.music.ui.component.downloadState
 import fr.makoff.music.ui.component.BottomSheetState
 import fr.makoff.music.ui.component.ListDialog
 import fr.makoff.music.ui.component.Material3MenuGroup
@@ -99,8 +100,7 @@ fun QueueMenu(
     val folderAudioItem = rememberFolderAudioItem(mediaMetadata, onStarted = onDismiss)
     val downloadUtil = LocalDownloadUtil.current
     val librarySong by database.song(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = null)
-    val download by downloadUtil.getDownload(mediaMetadata.id)
-        .collectAsStateWithLifecycle(initialValue = null)
+    val download by downloadUtil.downloadState(mediaMetadata.id)
 
     var refetchIconDegree by remember { mutableFloatStateOf(0f) }
     val rotationAnimation by animateFloatAsState(
