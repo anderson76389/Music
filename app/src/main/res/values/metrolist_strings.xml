@@ -765,6 +765,8 @@
     <!-- Player and Audio Settings -->
     <string name="autoplay">Autoplay</string>
     <string name="autoplay_desc">Continue with recommendations.</string>
+    <string name="random_mode">Random mode</string>
+    <string name="random_mode_desc">A song tapped on Home is followed by varied songs from elsewhere.</string>
 
     <!-- Accessibility -->
     <string name="back">Back</string>

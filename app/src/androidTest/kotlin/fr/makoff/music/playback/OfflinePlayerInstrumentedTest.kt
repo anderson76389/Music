@@ -107,7 +107,7 @@ class OfflinePlayerInstrumentedTest {
         await("Offline test requires no active Android network", 20000) {
             context.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null
         }
-        val keys = listOf(AutoplayKey, AutoLoadMoreKey, AutoRadioQueueKey, PersistentQueueKey,
+        val keys = listOf(AutoplayKey, RandomModeKey, AutoLoadMoreKey, AutoRadioQueueKey, PersistentQueueKey,
             CrossfadeEnabledKey, AudioOffload, SkipSilenceKey, SkipSilenceInstantKey, AutoDownloadOnLikeKey, LiquidGlassEnabledKey,
             AudioTrackPlaybackParamsKey, EnableGoogleCastKey, EnableSongCacheKey, SeekExtraSeconds, PlayerVideoModeEnabledKey, PlayerVideoPreferredKey)
         val before = context.dataStore.data.first()
@@ -472,6 +472,37 @@ class OfflinePlayerInstrumentedTest {
                 main { active.player.mediaItemCount == 2 && active.player.currentMediaItemIndex == 0 }
             }
             println("PLAYER_SINGLE_NEXT_OK: offline one-song Suivant advances to cached related track without radio")
+
+            // Random mode: a song tapped on Home is followed by songs from elsewhere, and
+            // by the page's own songs again as soon as the setting is off.
+            val page = ListQueue("Accueil", tracks.take(2).map { it.toMediaItem() })
+            fun queuedIds() = main { (0 until active.player.mediaItemCount).map { active.player.getMediaItemAt(it).mediaId } }
+            tracks.drop(2).forEach { track ->
+                val song = requireNotNull(active.database.song(track.id).first()).song
+                active.database.update(song.copy(isDownloaded = true))
+            }
+            context.dataStore.edit { it[RandomModeKey] = true }
+            await("Random mode was not applied") { active.cachedRandomMode }
+            main { controller.playFromPage(page) }
+            await("Random mode did not bring songs from elsewhere: ${queuedIds()}") {
+                queuedIds().containsAll(tracks.drop(2).map { it.id })
+            }
+            assertEquals("The tapped song plays first", tracks[0].id, queuedIds().first())
+            assertFalse("The page's other songs must not follow", tracks[1].id in queuedIds())
+            await("The tapped song must play in random mode") { main { active.player.isPlaying } }
+            context.dataStore.edit { it[RandomModeKey] = false }
+            await("Random mode was not turned off") { !active.cachedRandomMode }
+            main { controller.playFromPage(page) }
+            await("Without random mode the page's songs must follow") { queuedIds() == tracks.take(2).map { it.id } }
+            tracks.drop(2).forEach { track ->
+                val song = requireNotNull(active.database.song(track.id).first()).song
+                active.database.update(song.copy(isDownloaded = false))
+            }
+            main { active.playQueue(ListQueue("Validation locale", tracks.take(2).map { it.toMediaItem() }), playWhenReady = false) }
+            await("Original two-track queue was not restored after random mode") {
+                main { active.player.mediaItemCount == 2 && active.player.playbackState == Player.STATE_READY && !active.player.isPlaying }
+            }
+            println("PLAYER_RANDOM_MODE_OK: tapped song then songs from elsewhere; off restores the page queue")
 
             main { controller.playNext(tracks[2].toMediaItem()); controller.addToQueue(tracks[3].toMediaItem()) }
             await("Queue insert/append failed") { main { active.player.mediaItemCount == 4 } }

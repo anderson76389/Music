@@ -26,6 +26,7 @@ import fr.makoff.music.extensions.togglePlayPause
 import fr.makoff.music.extensions.withUpdatedMetadata
 import fr.makoff.music.models.toMediaMetadata
 import fr.makoff.music.playback.MusicService.MusicBinder
+import fr.makoff.music.playback.queues.ListQueue
 import fr.makoff.music.playback.queues.Queue
 import fr.makoff.music.utils.reportException
 import kotlinx.coroutines.CoroutineScope
@@ -217,6 +218,9 @@ class PlayerConnection(
         repeatMode.value = newPlayer.repeatMode
         Timber.tag(TAG).d("Attached to new player instance: $newPlayer")
     }
+
+    /** Plays a song tapped among a page's songs; see [MusicService.playFromPage]. */
+    fun playFromPage(pageQueue: ListQueue) = service.playFromPage(pageQueue)
 
     fun playQueue(queue: Queue) {
 

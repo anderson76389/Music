@@ -148,6 +148,7 @@ import fr.makoff.music.constants.RepeatModeKey
 import fr.makoff.music.constants.ResumeOnBluetoothConnectKey
 import fr.makoff.music.constants.ShuffleModeKey
 import fr.makoff.music.constants.ShufflePlaylistFirstKey
+import fr.makoff.music.constants.RandomModeKey
 import fr.makoff.music.constants.SimilarContent
 import fr.makoff.music.constants.SkipSilenceInstantKey
 import fr.makoff.music.constants.SkipSilenceKey
@@ -186,6 +187,7 @@ import fr.makoff.music.playback.audio.SoundEnhancerAudioProcessor
 import fr.makoff.music.playback.queues.EmptyQueue
 import fr.makoff.music.playback.queues.ListQueue
 import fr.makoff.music.playback.queues.Queue
+import fr.makoff.music.playback.queues.RandomMixQueue
 import fr.makoff.music.playback.queues.YouTubeQueue
 import fr.makoff.music.playback.queues.YouTubePlaylistQueue
 import fr.makoff.music.playback.queues.filterExplicit
@@ -446,6 +448,8 @@ class MusicService :
     private var cachedPersistentQueue = true
     @Volatile
     private var cachedAutoplay = true
+    @Volatile internal var cachedRandomMode = false
+        private set
     @Volatile
     private var cachedDisableLoadMoreWhenRepeatAll = false
     @Volatile
@@ -1087,6 +1091,10 @@ class MusicService :
                 }
             }
         }
+        cachedRandomMode = startupPrefs!![RandomModeKey] ?: false
+        scope.launch {
+            dataStore.data.map { it[RandomModeKey] ?: false }.distinctUntilChanged().collect { cachedRandomMode = it }
+        }
         scope.launch {
             dataStore.data.map { it[DisableLoadMoreWhenRepeatAllKey] ?: false }.distinctUntilChanged().collect { cachedDisableLoadMoreWhenRepeatAll = it }
         }
@@ -1688,6 +1696,30 @@ class MusicService :
         }
     }
 
+    /**
+     * A song tapped among the songs of a page. They follow it as usual, or a varied mix
+     * from elsewhere does when random mode is on.
+     */
+    fun playFromPage(pageQueue: ListQueue) {
+        val song = pageQueue.items.getOrNull(pageQueue.startIndex)?.metadata
+        if (!cachedRandomMode || song == null) {
+            playQueue(pageQueue)
+            return
+        }
+        playQueue(
+            RandomMixQueue(
+                preloadItem = song,
+                pageQueue = pageQueue,
+                librarySongs = { limit ->
+                    database.randomKnownSongs(limit, downloadedOnly = !isNetworkConnected.value).map { it.toMediaItem() }
+                },
+                songMix = { seedId ->
+                    if (isNetworkConnected.value) PlaybackRecommendations.mix(seedId) else emptyList()
+                },
+            ),
+        )
+    }
+
     fun playQueue(
         queue: Queue,
         playWhenReady: Boolean = true,
@@ -1729,7 +1761,7 @@ class MusicService :
             player.prepare()
             player.playWhenReady = playWhenReady
         }
-        scope.launch(SilentHandler) {
+        queueFillJob = scope.launch(SilentHandler) {
             val initialStatus =
                 withContext(Dispatchers.IO) {
                     queue
@@ -1800,6 +1832,7 @@ class MusicService :
     // YouTube Music-style autoplay: recommendations are fetched in the
     // background while the current song is already playing.
     private var queueGeneration = 0L
+    private var queueFillJob: Job? = null
     private var recommendationsJob: Job? = null
     private var refillWatchJob: Job? = null
     private var lastRecommendationSeed: String? = null
@@ -1855,12 +1888,18 @@ class MusicService :
         }
     }
 
+    // Random mode stays varied when the queue is refilled; null outside of it.
+    private suspend fun randomSuggestions(): List<MediaItem>? =
+        (currentQueue as? RandomMixQueue)?.nextPage()?.takeIf { it.isNotEmpty() }
+
     private fun scheduleAutoplayRecommendations() {
         if (!continuousPlaybackAllowed()) return
         ensureRefillWatch()
         // Do not compete with initial audio buffering or another refill.
         if (player.playbackState != Player.STATE_READY || recommendationsJob?.isActive == true ||
             manualNextSongJob?.isActive == true) return
+        // The varied mix is on its way: similar songs must not take its place.
+        if (currentQueue is RandomMixQueue && queueFillJob?.isActive == true) return
         val initialListRefill = currentQueue is ListQueue && !initialRecommendationsAdded
         if (!initialListRefill && upcomingTrackCount() >= 12) return
         if (cachedAutoLoadMore && currentQueue.hasNextPage() && upcomingTrackCount() > 0) return
@@ -1877,7 +1916,9 @@ class MusicService :
         recommendationsJob = scope.launch(SilentHandler) {
             try {
                 val exclusions = recommendationExclusions()
-                val online = if (isNetworkConnected.value) PlaybackRecommendations.fetch(seedId, exclusions) else emptyList()
+                val online = if (isNetworkConnected.value) {
+                    randomSuggestions() ?: PlaybackRecommendations.fetch(seedId, exclusions)
+                } else emptyList()
                 if (!isActive || currentQueue !== queueAtRequest || queueGeneration != generation ||
                     !continuousPlaybackAllowed()
                 ) return@launch
@@ -2018,12 +2059,13 @@ class MusicService :
             try {
                 // A background recommendation request may already be finishing.
                 recommendationsJob?.takeIf { it.isActive }?.join()
+                if (queueAtRequest is RandomMixQueue) queueFillJob?.join()
                 if (!stillCurrent()) return@launch
                 if (!player.hasNextMediaItem()) {
                     val exclusions = recommendationExclusions()
                     val ready = PlaybackRecommendations.distinctCandidates(currentId, automixItems.value, exclusions)
                     val online = if (ready.size >= 12 || !isNetworkConnected.value) emptyList()
-                        else PlaybackRecommendations.fetch(currentId, exclusions)
+                        else randomSuggestions() ?: PlaybackRecommendations.fetch(currentId, exclusions)
                     if (!stillCurrent()) return@launch
                     val candidates = recommendationCandidates(currentId, online)
                     if (!stillCurrent()) return@launch

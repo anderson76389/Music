@@ -968,6 +968,7 @@ class SettingsNavigationTest {
                         Triple(R.string.persistent_queue, PersistentQueueKey, true),
                         Triple(R.string.auto_load_more, AutoLoadMoreKey, true),
                         Triple(R.string.autoplay, AutoplayKey, true),
+                        Triple(R.string.random_mode, RandomModeKey, false),
                         Triple(R.string.disable_load_more_when_repeat_all, DisableLoadMoreWhenRepeatAllKey, false),
                         Triple(R.string.enable_similar_content, SimilarContent, true),
                         Triple(R.string.persistent_shuffle_title, PersistentShuffleAcrossQueuesKey, false),
