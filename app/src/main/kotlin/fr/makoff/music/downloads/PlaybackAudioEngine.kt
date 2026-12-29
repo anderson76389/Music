@@ -33,10 +33,7 @@ internal object PlaybackAudioEngine {
         // The native player may prefer AAC. For explicit Opus, request the
         // original highest-bitrate Opus format instead of accepting AAC.
         if (format == DownloadAudioFormat.OPUS) {
-            return YtDlpAudioEngine.download(
-                context, "https://www.youtube.com/watch?v=$videoId",
-                directory, processId, cookie, format = format, progress = progress,
-            )
+            return extract(context, videoId, directory, processId, cookie, format, progress)
         }
         val resolved = File(directory, "resolved")
         try {
@@ -79,8 +76,25 @@ internal object PlaybackAudioEngine {
         } catch (_: Exception) {
             withContext(Dispatchers.IO) { resolved.deleteRecursively() }
         }
-        return YtDlpAudioEngine.download(context, "https://www.youtube.com/watch?v=$videoId",
-            directory, processId, cookie, format = format, progress = progress)
+        return extract(context, videoId, directory, processId, cookie, format, progress)
+    }
+
+    private suspend fun extract(context: Context, videoId: String, directory: File, processId: String,
+        cookie: String, format: DownloadAudioFormat, progress: (Float) -> Unit): File {
+        val url = "https://www.youtube.com/watch?v=$videoId"
+        val cookiesFile = withContext(Dispatchers.IO) { YouTubeCookiesFile.load(context) }
+            ?.takeUnless { it.rejected && cookie.isNotBlank() }
+        return withAccountFallback(
+            first = cookiesFile?.let { file -> suspend {
+                YtDlpAudioEngine.download(context, url, directory, processId, cookiesFile = file, format = format, progress = progress)
+            } },
+            hasAccount = cookie.isNotBlank(),
+        ) {
+            withContext(Dispatchers.IO) {
+                directory.listFiles().orEmpty().filter { it.name.startsWith("audio.") }.forEach { it.delete() }
+            }
+            YtDlpAudioEngine.download(context, url, directory, processId, cookie, format = format, progress = progress)
+        }
     }
 
     private val client by lazy {
@@ -91,6 +105,23 @@ internal object PlaybackAudioEngine {
             }
             .connectTimeout(30, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
+}
+
+/** An outdated cookies.txt must not break the songs that the account signed in to the app can download. */
+internal suspend fun <T> withAccountFallback(first: (suspend () -> T)?, hasAccount: Boolean, account: suspend () -> T): T {
+    if (first == null) return account()
+    val failure = try {
+        return first()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (unavailable: AudioUnavailableException) {
+        throw unavailable
+    } catch (failure: Exception) {
+        failure
+    }
+    // Without an account, the song may still be public: only its age limit makes another try useless.
+    if (!hasAccount && failure is AgeRestrictedAudioException) throw failure
+    return account()
 }
 
 /** Copy every bounded range, validate offsets/lengths and publish only the completed file. */

@@ -114,6 +114,17 @@ object FolderAudioDownloads {
  */
 internal class AudioUnavailableException : IllegalStateException("This song is no longer available on YouTube")
 
+/** YouTube wants a signed-in adult account for this song. Not an IOException, for the same reason. */
+internal class AgeRestrictedAudioException : IllegalStateException("YouTube requires an adult account for this song")
+
+internal fun isAgeRestrictedByYouTube(engineOutput: String?): Boolean =
+    engineOutput.orEmpty().lineSequence().filter { it.startsWith("ERROR:") }.joinToString(" ").lowercase().let { errors ->
+        listOf("confirm your age", "age-restricted", "inappropriate for some users").any { it in errors }
+    }
+
+internal fun areCookiesRejected(engineOutput: String?): Boolean =
+    engineOutput.orEmpty().contains("account cookies are no longer valid", ignoreCase = true)
+
 /** yt-dlp always asks YouTube for English messages, whatever the language of the phone. */
 internal fun isRemovedFromYouTube(engineOutput: String?): Boolean {
     val errors = engineOutput.orEmpty().lineSequence().filter { it.startsWith("ERROR:") }.joinToString(" ").lowercase()
@@ -125,8 +136,8 @@ internal fun isRemovedFromYouTube(engineOutput: String?): Boolean {
 
 /** The executable, Python and QuickJS are packaged in the APK; no companion app is launched. */
 internal object YtDlpAudioEngine {
-    const val VERSION = "2026.08.19"
-    private const val ENGINE_SHA256 = "1fa6733c37ea6fb51c99ad8fe785e7b7e5f3246c9b980230329d4fb72ed8d4d6"
+    const val VERSION = "2026.12.12"
+    private const val ENGINE_SHA256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
     private var verified = false
 
     @Synchronized
@@ -241,7 +252,7 @@ internal object YtDlpAudioEngine {
         }
     }
 
-    suspend fun download(context: Context, url: String, directory: File, processId: String, cookie: String = "", lowQuality: Boolean = false, format: DownloadAudioFormat = DownloadAudioFormat.M4A, progress: (Float) -> Unit): File =
+    suspend fun download(context: Context, url: String, directory: File, processId: String, cookie: String = "", cookiesFile: StoredCookies? = null, lowQuality: Boolean = false, format: DownloadAudioFormat = DownloadAudioFormat.M4A, progress: (Float) -> Unit): File =
         runInterruptible(Dispatchers.IO) {
             try {
                 initialize(context)
@@ -264,16 +275,23 @@ internal object YtDlpAudioEngine {
             // For .aac the explicit stream-copy remux below is deterministic.
             // Only our staged private files use file URLs; public download entry points accept video IDs.
             if (url.startsWith("file:")) request.addOption("--enable-file-urls")
-            if (cookie.isNotBlank()) {
-                val jar = File(directory, "youtube-cookies.txt")
-                jar.writeText(youtubeCookieJar(cookie))
-                request.addOption("--cookies", jar.absolutePath)
-            }
+            val jar = File(directory, "youtube-cookies.txt")
             try {
-                YoutubeDL.getInstance().execute(request, processId) { percent, _, _ -> progress(percent) }
+                (cookiesFile?.jar ?: cookie.takeIf { it.isNotBlank() }?.let(::youtubeCookieJar))?.let {
+                    jar.writeText(it)
+                    request.addOption("--cookies", jar.absolutePath)
+                }
+                val response = YoutubeDL.getInstance().execute(request, processId) { percent, _, _ -> progress(percent) }
+                if (cookiesFile != null) YouTubeCookiesFile.update(context, cookiesFile,
+                    runCatching { jar.readText() }.getOrNull(), areCookiesRejected(response.err))
             } catch (failure: YoutubeDLException) {
+                if (cookiesFile != null && areCookiesRejected(failure.message))
+                    YouTubeCookiesFile.update(context, cookiesFile, null, rejected = true)
                 if (isRemovedFromYouTube(failure.message)) throw AudioUnavailableException()
+                if (isAgeRestrictedByYouTube(failure.message)) throw AgeRestrictedAudioException()
                 throw failure
+            } finally {
+                jar.delete()
             }
             val output = directory.listFiles().orEmpty().singleOrNull {
                 it.isFile && it.name.startsWith("audio.") && it.extension !in setOf("part", "ytdl", "temp") && it.length() > 0

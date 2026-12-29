@@ -13,6 +13,7 @@ import androidx.navigation.NavController
 import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.R
 import fr.makoff.music.downloads.FolderAudioHistory
+import fr.makoff.music.downloads.YouTubeCookiesSection
 import fr.makoff.music.ui.component.IconButton
 import fr.makoff.music.ui.utils.backToMain
 
@@ -32,6 +33,7 @@ fun DownloadsSettings(navController: NavController) {
     Column(Modifier.padding(innerPadding).windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(
         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).verticalScroll(rememberScrollState())
         .padding(horizontal = 16.dp)) {
+        YouTubeCookiesSection()
         FolderAudioHistory()
     }
     }
