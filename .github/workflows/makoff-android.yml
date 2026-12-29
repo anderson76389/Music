@@ -148,7 +148,7 @@ jobs:
       matrix:
         part:
           - name: accueil et listes
-            tests: home library listsAndSearch
+            tests: homeCategories home library listsAndSearch
           - name: lecteur et menus
             tests: smoothness playerAndQueue menus
           - name: réglages
