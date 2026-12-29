@@ -830,6 +830,8 @@
     <string name="folder_audio_queued">Ajouté aux téléchargements de fichiers</string>
     <string name="folder_audio_access_error">Accès au dossier impossible. Choisissez à nouveau un dossier autorisé.</string>
     <string name="folder_audio_failed">Échec du téléchargement. YouTube peut refuser ce contenu ou nécessiter une connexion.</string>
+    <string name="folder_audio_unavailable">Ce morceau a été retiré de YouTube, il ne peut plus être téléchargé.</string>
+    <string name="download_failed">Échec du téléchargement</string>
     <string name="folder_audio_write_error">Échec de l’enregistrement. Vérifiez l’espace libre et les droits du dossier.</string>
     <string name="folder_audio_running">Téléchargement du fichier audio</string>
     <string name="folder_audio_waiting">En attente</string>

@@ -100,6 +100,9 @@ constructor(
     private val downloadPreparations = Semaphore(3)
 
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
+    private val unavailableSongs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    internal fun isUnavailable(songId: String): Boolean = songId in unavailableSongs
 
     private val dataSourceFactory =
         ResolvingDataSource.Factory(
@@ -124,6 +127,8 @@ constructor(
             Executor(Runnable::run)
         ).apply {
             maxParallelDownloads = 3
+            // Each attempt already tries two engines with their own network retries.
+            minRetryCount = 2
             addListener(
                 object : DownloadManager.Listener {
                     override fun onDownloadChanged(
@@ -199,6 +204,16 @@ constructor(
                 .filter { it.state == Download.STATE_COMPLETED }
                 .forEach { removeFromPlayerCache(it.request.id) }
         }
+    }
+
+    /**
+     * DownloadManager starts paused and only its service resumes it. After Android kills the app in the
+     * middle of a download, nothing else would start that service, and the song would stay "in progress".
+     */
+    fun resumeInterruptedDownloads() {
+        if (!needsDownloadResume(downloadManager.downloadsPaused, downloads.value.values.map { it.state })) return
+        runCatching { DownloadService.start(context, ExoDownloadService::class.java) }
+            .onFailure { Timber.tag(TAG).w(it, "Could not resume interrupted downloads yet") }
     }
 
     /** Returns only a still-readable completed document. Lost files can be downloaded again. */
@@ -339,6 +354,9 @@ constructor(
                 result
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
+            } catch (unavailable: fr.makoff.music.downloads.AudioUnavailableException) {
+                unavailableSongs += mediaId
+                throw unavailable
             } catch (_: Exception) {
                 throw IOException("Requested audio format unavailable; check your YouTube session and retry")
             }
@@ -377,7 +395,11 @@ constructor(
                 if (clearingDownloads) return@withPermit
                 // Revalidate document permission/existence before treating an external copy as complete.
                 externalAudioUri(mediaMetadata.id)
-                if (!shouldPrepareDownload(downloads.value[mediaMetadata.id]?.state)) return@withPermit
+                if (!shouldPrepareDownload(downloads.value[mediaMetadata.id]?.state)) {
+                    resumeInterruptedDownloads()
+                    return@withPermit
+                }
+                unavailableSongs -= mediaMetadata.id
 
                 mediaMetadata.album?.let { album ->
                     if (database.albumEntity(album.id) == null) {
@@ -524,6 +546,11 @@ constructor(
 
 internal fun shouldPrepareDownload(downloadState: Int?): Boolean = downloadState == null ||
     downloadState == Download.STATE_FAILED || downloadState == Download.STATE_STOPPED
+
+internal fun needsDownloadResume(paused: Boolean, states: Collection<Int>): Boolean = paused && states.any {
+    it == Download.STATE_QUEUED || it == Download.STATE_DOWNLOADING ||
+        it == Download.STATE_RESTARTING || it == Download.STATE_REMOVING
+}
 
 internal fun downloadArtworkUrls(
     songArtwork: String?,

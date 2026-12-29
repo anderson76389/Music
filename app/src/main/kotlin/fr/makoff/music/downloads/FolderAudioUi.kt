@@ -186,6 +186,7 @@ fun FolderAudioHistory() {
                     WorkInfo.State.SUCCEEDED -> R.string.folder_audio_completed
                     WorkInfo.State.FAILED -> when (work.outputData.getString("error")) {
                         "storage" -> R.string.folder_audio_write_error
+                        "unavailable" -> R.string.folder_audio_unavailable
                         "active" -> R.string.folder_audio_internal_busy
                         else -> R.string.folder_audio_failed
                     }
