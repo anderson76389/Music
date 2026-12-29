@@ -1276,32 +1276,81 @@ class InnerTubeExtractorTest {
             client.close()
         }
 
-    @Test
-    fun signedInExplicitAudioFallsBackWhenAccountClientsCannotPlay() =
-        runBlocking {
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        val playable = request.headers["X-YouTube-Client-Name"] == YouTubeClient.VISIONOS_0_1.clientId
-                        respond(
-                            if (playable) DIRECT_RESPONSE else UNPLAYABLE_RESPONSE,
-                            HttpStatusCode.OK,
-                            headersOf("Content-Type", "application/json"),
-                        )
-                    },
-                ) {
-                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-                }
+    private class SignedInExplicitSession(private val respondTo: (clientId: String?) -> String) {
+        val requestedClients = mutableListOf<String?>()
+        val parser = CountingParser()
+        var tokenCalls = 0
+        private val client =
+            HttpClient(
+                MockEngine { request ->
+                    val clientId = request.headers["X-YouTube-Client-Name"]
+                    requestedClients += clientId
+                    respond(respondTo(clientId), HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                },
+            ) {
+                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            }
+
+        suspend fun extract(excludedClients: Set<String> = emptySet()): ExtractedStream? {
             val innerTube =
                 InnerTube(client, retryDelay = {}).also {
                     it.cookie = "SAPISID=session-cookie"
                     it.visitorData = "visitor"
                 }
-            val stream =
-                makeExtractor(client, innerTube, CountingParser(), fallback = ContentAwareFallbackStrategy())
-                    .extract("video", ContentHints(isExplicit = true), excludedClients = setOf("VISIONOS_SABR"))
-            assertEquals("VISIONOS_0_1__nopo", assertNotNull(stream).profileId)
-            client.close()
+            val tokenProvider =
+                object : TokenProvider {
+                    override val capabilities = TokenProviderCapabilities(providers = setOf(PoTokenProviderKind.WEB_BOTGUARD))
+
+                    override suspend fun getPoToken(
+                        videoId: String,
+                        visitorData: String,
+                        cookie: String?,
+                    ): PoTokenResult {
+                        tokenCalls++
+                        return PoTokenResult("player-token", "AQID", visitorData)
+                    }
+                }
+            return client.use {
+                InnerTubeExtractor(
+                    parser,
+                    PlayerClientDirector(innerTube, ContentAwareFallbackStrategy(), tokenProvider),
+                    AudioOnlyCipherService,
+                    innerTube,
+                    tokenProvider,
+                ).extract("video", ContentHints(isExplicit = true), excludedClients)
+            }
+        }
+    }
+
+    @Test
+    fun signedInExplicitAudioStartsWithOneRequestAndNoToken() =
+        runBlocking {
+            val session = SignedInExplicitSession { DIRECT_RESPONSE }
+            assertEquals("VISIONOS_0_1__nopo", assertNotNull(session.extract()).profileId)
+            assertEquals(listOf<String?>(YouTubeClient.VISIONOS_0_1.clientId), session.requestedClients)
+            assertEquals(0, session.parser.calls)
+            assertEquals(0, session.tokenCalls)
+        }
+
+    @Test
+    fun ageGatedExplicitAudioFallsBackToTheAccount() =
+        runBlocking {
+            val session =
+                SignedInExplicitSession { clientId ->
+                    if (clientId == YouTubeClient.WEB_REMIX.clientId) DIRECT_RESPONSE else UNPLAYABLE_RESPONSE
+                }
+            assertTrue(assertNotNull(session.extract()).profileId.orEmpty().startsWith("WEB_REMIX"))
+            assertEquals(YouTubeClient.VISIONOS_0_1.clientId, session.requestedClients.first())
+            assertEquals(1, session.tokenCalls)
+        }
+
+    @Test
+    fun rejectedVisitorStreamIsNotRetriedForExplicitAudio() =
+        runBlocking {
+            val session = SignedInExplicitSession { DIRECT_RESPONSE }
+            val stream = session.extract(excludedClients = setOf("VISIONOS_0_1__nopo"))
+            assertTrue(assertNotNull(stream).profileId.orEmpty().startsWith("WEB_REMIX"))
+            assertTrue(YouTubeClient.VISIONOS_0_1.clientId !in session.requestedClients)
         }
 
     @Test

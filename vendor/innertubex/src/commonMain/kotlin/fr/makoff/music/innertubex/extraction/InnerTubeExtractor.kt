@@ -21,6 +21,7 @@ import fr.makoff.music.innertubex.w
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -77,6 +78,7 @@ class InnerTubeExtractor internal constructor(
         private const val PREWARM_VIDEO_ID = "dQw4w9WgXcQ"
         private const val WEB_EMBEDDED_PLAYER_ID = "WEB_EMBEDDED_PLAYER"
         private const val WEB_KIDS_ID = "WEB_KIDS"
+        private const val VISITOR_BACKED_LEGACY_ID = "VISIONOS_0_1"
         private val PO_TOKEN_PREFETCH_TIMEOUT = 18.seconds
         private const val TV_BEARER_PROVIDER_TIMEOUT_MS = 8_000L
         private val EXPIRE_REGEX = Regex("[?&]expire=([0-9]+)")
@@ -332,7 +334,8 @@ class InnerTubeExtractor internal constructor(
                         hints.isExplicit == true && hints.playbackClientOverrideId == null &&
                         !session.visitorData.isNullOrBlank() && tokenProvider.capabilities.providers.isNotEmpty()
                     ) {
-                        async {
+                        // Started only once the token-free request below has failed: minting drives a WebView.
+                        async(start = CoroutineStart.LAZY) {
                             withTimeoutOrNull(PO_TOKEN_PREFETCH_TIMEOUT) {
                                 try {
                                     tokenProvider.getPoToken(videoId, session.visitorData, session.cookie)
@@ -431,10 +434,10 @@ class InnerTubeExtractor internal constructor(
                 innerTube.sessionSnapshot().visitorData.isNullOrBlank() &&
                 clientDirector.includesVisitorBackedLegacy(excludedClients)
 
-        suspend fun extractConfigFree(): ExtractedStream? =
+        suspend fun extractConfigFree(requestHints: ContentHints = hints): ExtractedStream? =
             extractWithConfig(
                 videoId = videoId,
-                hints = hints,
+                hints = requestHints,
                 excludedClients = excludedClients,
                 clientPlaybackNonce = clientPlaybackNonce,
                 playerConfig = PlayerConfig("", null, innerTube.sessionSnapshot().visitorData, null),
@@ -444,6 +447,20 @@ class InnerTubeExtractor internal constructor(
                 diagnostics = diagnostics,
             )
         if (configFreeEligible && !deferConfigFree) extractConfigFree()?.let { return it }
+
+        // Most explicit songs play without an account. One light request avoids the signed-in watch page,
+        // the PO token and the cipher, which together delay playback by seconds.
+        val explicitFastPath =
+            hints.playbackClientOverrideId == null && !hints.wantVideo &&
+                hints.isExplicit == true && hints.isAgeRestricted != true &&
+                hints.isKidsContent != true && hints.isUploaded != true && hints.isLive != true &&
+                !hints.sabrFirst && !authenticatedPremiumHighQuality &&
+                !innerTube.sessionSnapshot().visitorData.isNullOrBlank() &&
+                clientDirector.includesVisitorBackedLegacy(excludedClients)
+        if (explicitFastPath) {
+            extractConfigFree(hints.copy(playbackClientOverrideId = VISITOR_BACKED_LEGACY_ID))?.let { return it }
+        }
+        prefetchedPoToken?.start()
 
         suspend fun extractWithWatchConfig(useLoginCookies: Boolean): ExtractedStream? =
             try {

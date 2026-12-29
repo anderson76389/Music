@@ -439,6 +439,7 @@ class MusicService :
     // leaving the player "prepared but paused" forever.
     private var pausedDueToNetworkError = false
     private var silenceSkipJob: Job? = null
+    private val queueSaver by lazy { QueueSaver(scope) }
 
     // Cached preferences to avoid runBlocking DataStore reads in hot paths
     @Volatile
@@ -458,6 +459,8 @@ class MusicService :
     private val soundProofRepository by lazy { SoundProofRepository(applicationContext) }
     @Volatile
     private var cachedShufflePlaylistFirst = false
+    @Volatile
+    private var cachedPersistentShuffleAcrossQueues = false
     @Volatile
     private var cachedAutoLoadMore = true
     @Volatile private var cachedSimilarContent = true
@@ -1096,6 +1099,11 @@ class MusicService :
         scope.launch {
             dataStore.data.map { it[ShufflePlaylistFirstKey] ?: false }.distinctUntilChanged().collect { cachedShufflePlaylistFirst = it }
         }
+        cachedPersistentShuffleAcrossQueues = startupPrefs!![PersistentShuffleAcrossQueuesKey] ?: false
+        scope.launch {
+            dataStore.data.map { it[PersistentShuffleAcrossQueuesKey] ?: false }.distinctUntilChanged()
+                .collect { cachedPersistentShuffleAcrossQueues = it }
+        }
         scope.launch {
             dataStore.data.map { it[AutoLoadMoreKey] ?: true }.distinctUntilChanged().collect { cachedAutoLoadMore = it }
         }
@@ -1712,8 +1720,7 @@ class MusicService :
         if (!restoringQueue) automixItems.value = emptyList()
         currentQueue = queue
         queueTitle = null
-        val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, false)
-        if (!persistShuffleAcrossQueues && !restoringQueue) {
+        if (!cachedPersistentShuffleAcrossQueues && !restoringQueue) {
             player.shuffleModeEnabled = false
         }
         originalQueueSize = 0
@@ -1766,8 +1773,7 @@ class MusicService :
             }
 
             if (player.shuffleModeEnabled) {
-                val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
-                applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
+                applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, cachedShufflePlaylistFirst)
             }
             scheduleAutoplayRecommendations()
             prefetchNextAudioStream()
@@ -4249,7 +4255,11 @@ class MusicService :
         }
     }
 
-    private fun saveQueueToDisk() {
+    /**
+     * Player state is read here, on the main thread, but a long queue takes too long to serialize
+     * there: it froze the UI several times for each selected song. Only shutdown waits for the write.
+     */
+    private fun saveQueueToDisk(blocking: Boolean = false) {
         if (player.mediaItemCount == 0) {
             Timber.tag(TAG).d("Skipping queue save - no media items")
             return
@@ -4272,29 +4282,13 @@ class MusicService :
                     position = 0,
                 )
 
-            runCatching {
-                filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistQueue)
-                    }
-                }
-                Timber.tag(TAG).d("Queue saved successfully")
-            }.onFailure {
-                Timber.tag(TAG).e(it, "Failed to save queue")
-                reportException(it)
-            }
-
-            runCatching {
-                filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistAutomix)
-                    }
-                }
-                Timber.tag(TAG).d("Automix saved successfully")
-            }.onFailure {
-                Timber.tag(TAG).e(it, "Failed to save automix")
-                reportException(it)
-            }
+            queueSaver.save(
+                listOf(
+                    filesDir.resolve(PERSISTENT_QUEUE_FILE) to persistQueue,
+                    filesDir.resolve(PERSISTENT_AUTOMIX_FILE) to persistAutomix,
+                ),
+                blocking,
+            )
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error during queue save operation")
             reportException(e)
@@ -4452,7 +4446,7 @@ class MusicService :
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         castConnectionHandler?.release()
         if (dataStore.get(PersistentQueueKey, true)) {
-            saveQueueToDisk()
+            saveQueueToDisk(blocking = true)
             savePlayerStateToDisk()
         }
         connectivityObserver.unregister()
