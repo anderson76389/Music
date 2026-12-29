@@ -163,9 +163,7 @@ fun PlaylistMenu(
                         ),
                     )
                 }
-                coroutineScope.launch(Dispatchers.IO) {
-                    playlist.playlist.browseId?.let { YouTube.renamePlaylist(it, name) }
-                }
+                playlist.playlist.browseId?.let { syncUtils.renamePlaylist(it, name) }
             },
         )
     }
@@ -253,9 +251,7 @@ fun PlaylistMenu(
                             delete(playlist.playlist)
                         }
 
-                        coroutineScope.launch(Dispatchers.IO) {
-                            playlist.playlist.browseId?.let { YouTube.deletePlaylist(it) }
-                        }
+                        playlist.playlist.browseId?.let(syncUtils::deletePlaylist)
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))

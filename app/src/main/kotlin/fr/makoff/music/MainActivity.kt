@@ -315,6 +315,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         downloadUtil.resumeInterruptedDownloads()
+        syncUtils.onAppForeground()
         // Request notification permission on Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

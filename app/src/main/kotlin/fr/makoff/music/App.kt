@@ -30,6 +30,7 @@ import fr.makoff.music.constants.*
 import fr.makoff.music.di.ApplicationScope
 import fr.makoff.music.extensions.toEnum
 import fr.makoff.music.extensions.toInetSocketAddress
+import fr.makoff.music.utils.normalizeDataSyncId
 import fr.makoff.music.utils.CrashHandler
 import fr.makoff.music.ui.screens.settings.ApkUpdateStorage
 import fr.makoff.music.utils.ArtistNameAliases
@@ -235,12 +236,7 @@ class App :
                 .map { it[DataSyncIdKey] }
                 .distinctUntilChanged()
                 .collect { dataSyncId ->
-                    YouTube.dataSyncId =
-                        dataSyncId?.let {
-                            it.takeIf { !it.contains("||") }
-                                ?: it.takeIf { it.endsWith("||") }?.substringBefore("||")
-                                ?: it.substringAfter("||")
-                        }
+                    YouTube.dataSyncId = normalizeDataSyncId(dataSyncId)
                 }
         }
 

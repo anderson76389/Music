@@ -300,12 +300,7 @@ fun YouTubeSelectionSongMenu(
                                         inLibrary(song.id, null)
                                     }
                                 }
-                                coroutineScope.launch {
-                                    // Use the new reliable method that fetches fresh tokens
-                                    songSelection.forEach { song ->
-                                        YouTube.toggleSongLibrary(song.id, false)
-                                    }
-                                }
+                                songSelection.forEach { song -> syncUtils.setLibraryMembership(song.id, false) }
                             } else {
                                 database.transaction {
                                     songSelection.forEach { song ->
@@ -313,15 +308,9 @@ fun YouTubeSelectionSongMenu(
                                         inLibrary(song.id, LocalDateTime.now())
                                     }
                                 }
-                                coroutineScope.launch {
-                                    // Use the new reliable method that fetches fresh tokens
-                                    songSelection
-                                        .filter { song ->
-                                            song.toMediaMetadata().inLibrary == null
-                                        }.forEach { song ->
-                                            YouTube.toggleSongLibrary(song.id, true)
-                                        }
-                                }
+                                songSelection
+                                    .filter { song -> song.toMediaMetadata().inLibrary == null }
+                                    .forEach { song -> syncUtils.setLibraryMembership(song.id, true) }
                             }
                             clearAction()
                             onDismiss()

@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.makoff.music.innertube.models.ArtistItem
 import fr.makoff.music.LocalDatabase
+import fr.makoff.music.LocalSyncUtils
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
 import fr.makoff.music.db.entities.SpeedDialItem
@@ -56,6 +57,7 @@ fun YouTubeArtistMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val libraryArtist by database.artist(artist.id).collectAsStateWithLifecycle(initialValue = null)
     val isPinned by database.speedDialDao.isPinned(artist.id).collectAsStateWithLifecycle(initialValue = false)
@@ -156,10 +158,11 @@ fun YouTubeArtistMenu(
                             )
                         },
                         onClick = {
+                            syncUtils.subscribeArtist(artist.id, libraryArtist?.artist?.bookmarkedAt == null)
                             database.query {
                                 val libraryArtist = libraryArtist
                                 if (libraryArtist != null) {
-                                    update(libraryArtist.artist.toggleLike())
+                                    update(libraryArtist.artist.localToggleLike())
                                 } else {
                                     insert(
                                         ArtistEntity(
@@ -167,7 +170,7 @@ fun YouTubeArtistMenu(
                                             name = ArtistNameAliases.resolve(artist.id, artist.title),
                                             channelId = artist.channelId,
                                             thumbnailUrl = artist.thumbnail,
-                                        ).toggleLike()
+                                        ).localToggleLike()
                                     )
                                 }
                             }

@@ -319,7 +319,7 @@ class FolderAudioInstrumentedTest {
             exports += solo + likedLater + liked + fullAlbum + personal
             downloads.registerExternalAudio(fr.makoff.music.models.MediaMetadata(likedId, likedLater.title, emptyList(), 1),
                 likedLater.uri, likedLater.file.length())
-            downloads.database.update(requireNotNull(downloads.database.songEntity(likedId)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(likedId)).toggleLike())
 
             val first = retagExportedAlbums(context, tree, File(work, "staging"))
             assertTrue("Solo and liked files are rewritten: $first", first.changed >= solo.size + 2)
@@ -378,7 +378,7 @@ class FolderAudioInstrumentedTest {
             context.dataStore.edit { it[fr.makoff.music.constants.AutoDownloadOnLikeKey] = false }
             uri = saveAudioToTree(context, tree, source, "clear-$sharedId.m4a")
             downloads.registerExternalAudio(shared, uri!!, source.length())
-            downloads.database.update(requireNotNull(downloads.database.songEntity(sharedId)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(sharedId)).toggleLike())
             downloads.database.insert(native)
             val cache = downloads.downloadCache
             val hole = cache.startReadWrite(nativeId, 0, source.length())
@@ -543,7 +543,7 @@ class FolderAudioInstrumentedTest {
                 downloads.registerExternalAudio(track, uri, source.length())
             }
             val missing = tracks[0]
-            downloads.database.update(requireNotNull(downloads.database.songEntity(missing.id)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(missing.id)).toggleLike())
             FolderAudioDownloads.enqueue(context, missing, tree, listOf("Cleanup"))
             var work: androidx.work.WorkInfo? = null
             val deadline = android.os.SystemClock.elapsedRealtime() + 45000
@@ -663,7 +663,7 @@ class FolderAudioInstrumentedTest {
             }
             original = saveAudioToTree(context, tree, source, "manual-source-$id.m4a")
             downloads.registerExternalAudio(media, original!!, source.length())
-            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike())
             // Manual single-song action intentionally supplies no collection folder.
             FolderAudioDownloads.enqueue(context, media, tree)
             var completed: androidx.work.WorkInfo? = null
@@ -746,7 +746,7 @@ class FolderAudioInstrumentedTest {
             original = saveAudioToTree(context, tree, source, "source-$id.m4a")
             downloads.registerExternalAudio(media, original!!, bytes.size.toLong())
             context.dataStore.edit { it[enabled] = true }
-            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike())
             val deadline = android.os.SystemClock.elapsedRealtime() + 45000
             while (exported == null && android.os.SystemClock.elapsedRealtime() < deadline) {
                 exported = context.dataStore.data.first()[documentKey]?.let(android.net.Uri::parse)
@@ -770,9 +770,9 @@ class FolderAudioInstrumentedTest {
             val likedFolder = requireNotNull(DocumentFile.fromTreeUri(context, tree)?.findFile(AutoLikedDownloads.FOLDER))
             assertTrue(likedFolder.listFiles().any { it.uri == exported })
             val count = likedFolder.listFiles().size
-            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike())
             kotlinx.coroutines.delay(500)
-            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike(syncToYouTube = false))
+            downloads.database.update(requireNotNull(downloads.database.songEntity(id)).toggleLike())
             kotlinx.coroutines.delay(1000)
             assertEquals("Reliking must reuse the saved file", count, likedFolder.listFiles().size)
             assertEquals(exported.toString(), context.dataStore.data.first()[documentKey])

@@ -248,22 +248,20 @@ fun YouTubeSongMenu(
 
                         // Sync with YouTube (handles login check internally)
                         coroutineScope.launch(Dispatchers.IO) {
-                            val setVideoId = if (isCurrentlySaved) song.setVideoId ?: database.getSetVideoId(song.id)?.setVideoId else null
-                            syncUtils.saveEpisode(song.id, shouldBeSaved, setVideoId)
+                            syncUtils.saveEpisode(song.id, shouldBeSaved)
                         }
                     } else {
                         // One atomic local toggle, one queued remote operation.
-                        // Avoid SongEntity.toggleLike()'s own fire-and-forget
-                        // network call and stale librarySong snapshots.
+                        // Avoid stale librarySong snapshots.
                         coroutineScope.launch(Dispatchers.IO) {
                             val updated = database.withTransaction {
                                 val current = songEntity(song.id)
                                 if (current != null) {
-                                    current.toggleLike(syncToYouTube = false)
+                                    current.toggleLike()
                                         .also(::update)
                                 } else {
                                     insert(song.toMediaMetadata()) {
-                                        it.toggleLike(syncToYouTube = false)
+                                        it.toggleLike()
                                     }
                                     songEntity(song.id)
                                 }
@@ -411,7 +409,7 @@ fun YouTubeSongMenu(
                                             librarySong?.song?.let { update(it.copy(inLibrary = null)) }
                                         }
                                         // Sync with YouTube (handles login check internally)
-                                        syncUtils.saveEpisode(song.id, false, song.setVideoId)
+                                        syncUtils.saveEpisode(song.id, false)
                                         onDismiss()
                                     }
                                 )
@@ -438,7 +436,7 @@ fun YouTubeSongMenu(
                                             }
                                         }
                                         // Sync with YouTube (handles login check internally)
-                                        syncUtils.saveEpisode(song.id, true, null)
+                                        syncUtils.saveEpisode(song.id, true)
                                         onDismiss()
                                     }
                                 )
@@ -513,10 +511,7 @@ fun YouTubeSongMenu(
                             onClick = {
                                 val isInLibrary = librarySong?.song?.inLibrary != null
 
-                                // Use the new reliable method that fetches fresh tokens
-                                coroutineScope.launch {
-                                    YouTube.toggleSongLibrary(song.id, !isInLibrary)
-                                }
+                                syncUtils.setLibraryMembership(song.id, !isInLibrary)
 
                                 if (isInLibrary) {
                                     database.query {

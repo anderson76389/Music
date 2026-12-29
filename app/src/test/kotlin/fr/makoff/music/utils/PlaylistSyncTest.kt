@@ -1,6 +1,7 @@
 package fr.makoff.music.utils
 
 import fr.makoff.music.innertube.models.PlaylistItem
+import fr.makoff.music.innertube.models.Run
 import fr.makoff.music.innertube.models.SongItem
 import fr.makoff.music.innertube.pages.PlaylistPage
 import fr.makoff.music.db.entities.PlaylistSongMap
@@ -29,9 +30,14 @@ class PlaylistSyncTest {
         ))
     }
     @Test
-    fun `incomplete liked songs skip remote removals`() {
-        assertEquals(false, hasCompleteLikedSongsResponse(fetchedCount = 296, advertisedCount = 321))
-        assertEquals(true, hasCompleteLikedSongsResponse(fetchedCount = 296, advertisedCount = null))
+    fun `song count is read in French and English headers`() {
+        fun count(vararg texts: String) = PlaylistPage.songCount(PlaylistPage.songCountText(texts.map { Run(it, null) }))
+        assertEquals(36, count("8,5\u00a0k\u00a0vues", " • ", "36\u00a0titres", " • ", "2\u00a0heures et 35 minutes"))
+        assertEquals(100, count("392K views", " • ", "100 tracks", " • ", "12 hours"))
+        assertEquals(100, count("100\u00a0titres", " • ", "12\u00a0heures"))
+        assertEquals(1234, count("1\u202f234\u00a0titres"))
+        assertEquals(1234, count("1,234 songs"))
+        assertNull(count("Playlist"))
     }
 
     @Test

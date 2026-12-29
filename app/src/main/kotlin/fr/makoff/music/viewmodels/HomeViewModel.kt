@@ -683,9 +683,10 @@ class HomeViewModel @Inject constructor(
     private suspend fun loadAccountPlaylists() {
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
         YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+            val removedHere = syncUtils.removedPlaylistIds()
             accountPlaylists.value = it.items.filterIsInstance<PlaylistItem>()
                 .filterOutNulls()
-                .filterNot { it.id == "SE" }
+                .filterNot { it.id == "SE" || it.id in removedHere }
                 .filterYoutubeShorts(hideYoutubeShorts)
         }.onFailure {
             reportException(it)

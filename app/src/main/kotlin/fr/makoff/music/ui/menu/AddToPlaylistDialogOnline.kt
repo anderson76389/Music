@@ -37,6 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.SongItem
 import fr.makoff.music.LocalDatabase
+import fr.makoff.music.LocalSyncUtils
 import fr.makoff.music.R
 import fr.makoff.music.constants.AddToPlaylistPosition
 import fr.makoff.music.constants.AddToPlaylistPositionKey
@@ -103,6 +104,7 @@ fun AddToPlaylistDialogOnline(
     viewModel: PlaylistsViewModel = hiltViewModel()
 ) {
     val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
     val coroutineScope = rememberCoroutineScope()
     val viewStateMap = remember { mutableStateMapOf<String, ItemsPage?>() }
     val (addToPlaylistPosition) = rememberEnumPreference(
@@ -118,6 +120,17 @@ fun AddToPlaylistDialogOnline(
         false
     )
     val playlists by viewModel.allPlaylists.collectAsStateWithLifecycle()
+
+    suspend fun addSongsAndSync(targetPlaylist: Playlist, ids: List<String>) {
+        database.addSongsToPlaylist(
+            targetPlaylist,
+            ids.map { it to null },
+            prepend = addToPlaylistPosition.prepend,
+        )
+        targetPlaylist.playlist.browseId?.let { browseId ->
+            syncUtils.scheduleAddToPlaylist(browseId, targetPlaylist.id, ids)
+        }
+    }
 
     var showCreatePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
@@ -332,6 +345,9 @@ fun AddToPlaylistDialogOnline(
                                     resolvedSongIds.filterNotNull().map { it to null },
                                     prepend = addToPlaylistPosition.prepend,
                                 )
+                                playlist.playlist.browseId?.let {
+                                    syncUtils.scheduleAddToPlaylist(it, playlist.id, resolvedSongIds.filterNotNull())
+                                }
                             } finally {
                                 withContext(Dispatchers.Main) {
                                     onProgressStart(false)
@@ -361,7 +377,9 @@ fun AddToPlaylistDialogOnline(
                                                 val media = resolveImportedMedia(song)
                                                 if (media != null) {
                                                     database.insert(media)
-                                                    database.query { update(media.toSongEntity().toggleLike()) }
+                                                    val liked = media.toSongEntity().toggleLike()
+                                                    database.query { update(liked) }
+                                                    syncUtils.likeSong(liked)
                                                 }
                                             } catch (e: Exception) {
                                                 Timber.tag("ERROR").v(e.toString())
@@ -421,13 +439,7 @@ fun AddToPlaylistDialogOnline(
                     onClick = {
                         showDuplicateDialog = false
                         coroutineScope.launch {
-                            database.addSongsToPlaylist(
-                                selectedPlaylist!!,
-                                songIds!!.filter {
-                                    !duplicates.contains(it)
-                                }.map { it to null },
-                                prepend = addToPlaylistPosition.prepend,
-                            )
+                            addSongsAndSync(selectedPlaylist!!, songIds!!.filter { !duplicates.contains(it) })
                             onDismiss()
                         }
                     }
@@ -439,11 +451,7 @@ fun AddToPlaylistDialogOnline(
                     onClick = {
                         showDuplicateDialog = false
                         coroutineScope.launch {
-                            database.addSongsToPlaylist(
-                                selectedPlaylist!!,
-                                songIds!!.map { it to null },
-                                prepend = addToPlaylistPosition.prepend,
-                            )
+                            addSongsAndSync(selectedPlaylist!!, songIds!!)
                             onDismiss()
                         }
                     }

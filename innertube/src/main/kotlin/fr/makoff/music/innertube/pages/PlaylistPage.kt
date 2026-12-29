@@ -15,8 +15,20 @@ data class PlaylistPage(
     val songs: List<SongItem>,
     val songsContinuation: String?,
     val continuation: String?,
+    /** Rows YouTube sent, including those that could not be read as a song. */
+    val rowCount: Int = songs.size,
 ) {
     companion object {
+        private val NOT_A_SONG_COUNT = Regex("view|vue|hour|heure|minute|second", RegexOption.IGNORE_CASE)
+        private val GROUPED_NUMBER = Regex("""\d+(?:[\s\u00A0\u202F.,]\d{3})*""")
+
+        /** The header reads "views • tracks • duration", with the duration sometimes in hours only. */
+        fun songCountText(runs: List<Run>?): String? =
+            runs?.findLast { run -> run.text.any(Char::isDigit) && !NOT_A_SONG_COUNT.containsMatchIn(run.text) }?.text
+
+        fun songCount(text: String?): Int? =
+            text?.let(GROUPED_NUMBER::find)?.value?.filter(Char::isDigit)?.toIntOrNull()
+
         fun ownerFromDetailSubtitle(runs: List<Run>?): Artist? = ownerFromByline(runs?.splitBySeparator()?.getOrNull(1))
 
         fun ownerFromByline(runs: List<Run>?): Artist? =

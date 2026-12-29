@@ -262,7 +262,7 @@ fun YouTubeAlbumMenu(
                     IconButton(
                         onClick = {
                             album?.album?.let { selected ->
-                                syncUtils.bookmarkAlbum(selected.id, selected.playlistId, selected.bookmarkedAt == null)
+                                syncUtils.bookmarkAlbum(selected.id, selected.bookmarkedAt == null)
                                 database.query { update(selected.localToggleLike()) }
                             }
                         },

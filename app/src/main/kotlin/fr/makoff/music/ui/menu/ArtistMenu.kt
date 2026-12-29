@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.makoff.music.LocalDatabase
+import fr.makoff.music.LocalSyncUtils
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
 import fr.makoff.music.constants.ArtistSongSortType
@@ -56,6 +57,7 @@ fun ArtistMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val artistState = database.artist(originalArtist.id).collectAsStateWithLifecycle(initialValue = originalArtist)
     val artist = artistState.value ?: originalArtist
@@ -231,8 +233,9 @@ fun ArtistMenu(
                             )
                         },
                         onClick = {
+                            syncUtils.subscribeArtist(artist.id, artist.artist.bookmarkedAt == null)
                             database.transaction {
-                                update(artist.artist.toggleLike())
+                                update(artist.artist.localToggleLike())
                             }
                         }
                     )
