@@ -60,6 +60,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.time.LocalDate
@@ -605,23 +607,37 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private var chipJob: Job? = null
+    // The chip whose page is on screen, which a failed load goes back to.
+    @Volatile private var loadedChip: HomePage.Chip? = null
+
     fun toggleChip(chip: HomePage.Chip?) {
+        chipJob?.cancel()
         if (chip == null || chip == selectedChip.value && previousHomePage.value != null) {
             homePage.value = previousHomePage.value
             previousHomePage.value = null
             selectedChip.value = null
+            loadedChip = null
             return
         }
 
         if (selectedChip.value == null) {
             previousHomePage.value = homePage.value
         }
+        // Answer the tap at once: the page itself takes a moment to arrive.
+        selectedChip.value = chip
 
-        viewModelScope.launch(Dispatchers.IO) {
+        chipJob = viewModelScope.launch(Dispatchers.IO) {
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-            val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
+            val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull()
+            ensureActive()
+            if (nextSections == null) {
+                selectedChip.value = loadedChip
+                if (loadedChip == null) previousHomePage.value = null
+                return@launch
+            }
 
             homePage.value = nextSections.copy(
                 chips = homePage.value?.chips,
@@ -629,7 +645,8 @@ class HomeViewModel @Inject constructor(
                     section.copy(items = section.items.filterOutNulls().filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
                 }
             )
-            selectedChip.value = chip
+
+            loadedChip = chip
 
             // Fetch podcast-specific data when podcasts chip is selected
             if (chip.title.contains("Podcast", ignoreCase = true)) {

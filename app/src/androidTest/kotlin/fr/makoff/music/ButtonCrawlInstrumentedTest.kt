@@ -76,7 +76,7 @@ class ButtonCrawlInstrumentedTest {
 
     private class Ui(val controls: List<Control>, val labels: Set<String>, val signature: String, val external: Boolean)
 
-    private class CrawlScreen(val name: String, val pages: Int = 3, val open: () -> Unit)
+    private class CrawlScreen(val name: String, val pages: Int = 3, val budget: Long = 75_000L, val open: () -> Unit)
 
     private val binding = object : ServiceConnection {
         val service = CompletableFuture<MusicService>()
@@ -218,7 +218,7 @@ class ButtonCrawlInstrumentedTest {
             val bounds = Rect().also(node::getBoundsInScreen)
             val own = listOfNotNull(node.text, node.contentDescription).joinToString(" ")
             if (own.isNotBlank()) labels += own
-            signature.append(own).append(node.isChecked).append(node.isSelected).append(node.isEnabled)
+            signature.append(own).append(node.isChecked).append(node.isSelected).append(node.isEnabled).append(node.isFocused)
                 .append(bounds.toShortString()).append('\n')
             if (node.isClickable && node.isEnabled && bounds.width() > 8 && bounds.height() > 8) {
                 controls += Control(text(node).ifEmpty { "(sans nom)" }.replace('\n', ' ').take(60), bounds, node.isCheckable)
@@ -308,6 +308,8 @@ class ButtonCrawlInstrumentedTest {
 
     private fun crawl(vararg screens: CrawlScreen) {
         val watchdog = StallWatchdog().apply { start() }
+        // The mini player and the tabs stay on every screen: once is enough.
+        val seenAtBottom = hashSetOf<String>()
         try {
             for (screen in screens) {
                 var clicks = 0
@@ -318,6 +320,7 @@ class ButtonCrawlInstrumentedTest {
                 reopen(screen)
                 val baseRoute = route()
                 val bottom = navigationBarTop()
+                val playerTop = miniPlayerBounds(context.getString(R.string.player))?.top ?: Int.MAX_VALUE
                 val opened = stableUi().controls
                 log("CRAWL_SCREEN ${screen.name} route=$baseRoute controls=${opened.size}")
                 opened.forEach { log("CRAWL_CONTROL ${screen.name}|${it.label}|${it.bounds.toShortString()}") }
@@ -330,14 +333,16 @@ class ButtonCrawlInstrumentedTest {
                     var base = stableUi()
                     while (true) {
                         val control = stableUi().controls.firstOrNull { candidate ->
-                            candidate.identity !in seen && candidate.bounds.centerY() < bottom && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
+                            candidate.identity !in seen && candidate.bounds.centerY() < bottom &&
+                                candidate.identity !in seenAtBottom && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
                                 seen.count { it.startsWith(candidate.label.trimEnd { c -> c.isDigit() }.take(14)) } < MAX_ALIKE
                         } ?: break
-                        if (SystemClock.elapsedRealtime() - started > SCREEN_BUDGET_MS) {
+                        if (SystemClock.elapsedRealtime() - started > screen.budget) {
                             log("CRAWL_BUDGET ${screen.name} page=$page")
                             break@pages
                         }
                         seen += control.identity
+                        if (control.bounds.top >= playerTop) seenAtBottom += control.identity
                         val before = readUi().signature
                         val appearance = look(control.bounds)
                         val preferences = runBlocking { context.dataStore.data.first() }
@@ -435,8 +440,12 @@ class ButtonCrawlInstrumentedTest {
     }
 
     @Test(timeout = 420_000)
-    fun homeAndLibrary() = crawl(
-        screen("home", pages = 4),
+    fun home() = crawl(
+        CrawlScreen("home", 6, 330_000L) { navigate("home") },
+    )
+
+    @Test(timeout = 420_000)
+    fun library() = crawl(
         library(LibraryFilter.LIBRARY),
         library(LibraryFilter.PLAYLISTS),
         library(LibraryFilter.SONGS),
@@ -455,7 +464,7 @@ class ButtonCrawlInstrumentedTest {
         screen("album", "album/LBcrawlAlbum", 1),
         screen("artist", "artist/LAcrawlArtist", 2),
         screen("artist-songs", "artist/LAcrawlArtist/songs", 1),
-        screen("search", pages = 1),
+        screen("search", "search_input", 1),
         screen("search-result", "search/daft%20punk", 1),
         screen("history", pages = 1),
     )
@@ -570,7 +579,6 @@ class ButtonCrawlInstrumentedTest {
     private companion object {
         const val TAG = "ButtonCrawl"
         const val SONG_COUNT = 400
-        const val SCREEN_BUDGET_MS = 75_000L
         /** Rows of one list all behave the same: a few of them are enough. */
         const val MAX_ALIKE = 3
         // Ends the test process on purpose.
