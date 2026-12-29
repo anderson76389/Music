@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
@@ -96,7 +97,9 @@ class ButtonCrawlInstrumentedTest {
     private fun await(message: String, timeout: Long = 15_000, condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + timeout
         while (!condition()) {
-            check(SystemClock.elapsedRealtime() < deadline) { message }
+            check(SystemClock.elapsedRealtime() < deadline) {
+                "$message, focus=${mainWindowFocused()} route=${route()} screen=${readUi().labels.take(40)}"
+            }
             SystemClock.sleep(50)
         }
     }
@@ -208,8 +211,10 @@ class ButtonCrawlInstrumentedTest {
             return (0 until node.childCount).mapNotNull { node.getChild(it) }
                 .joinToString(" ") { text(it, depth + 1) }.trim()
         }
+        // Asking for each node again is far slower than starting from an empty cache.
+        val fresh = Build.VERSION.SDK_INT >= 34 && instrumentation.uiAutomation.clearCache()
         fun visit(node: AccessibilityNodeInfo) {
-            if (!node.refresh() || !node.isVisibleToUser) return
+            if ((!fresh && !node.refresh()) || !node.isVisibleToUser) return
             val bounds = Rect().also(node::getBoundsInScreen)
             val own = listOfNotNull(node.text, node.contentDescription).joinToString(" ")
             if (own.isNotBlank()) labels += own
@@ -243,24 +248,62 @@ class ButtonCrawlInstrumentedTest {
     }
 
     private fun scroll(forward: Boolean = true) {
-        val x = device.displayWidth - 6
+        val x = device.displayWidth / 2
         val low = device.displayHeight * 7 / 10
         val high = device.displayHeight * 3 / 10
         device.swipe(x, if (forward) low else high, x, if (forward) high else low, 30)
         SystemClock.sleep(500)
     }
 
+    /** Menus and dialogs live in their own window, above the one of the activity. */
+    private fun mainWindowFocused(): Boolean =
+        FoldableDisplay.activity()?.let { activity -> main { activity.hasWindowFocus() } } ?: false
+
     private fun restore(screen: CrawlScreen, base: Ui, baseRoute: String?, page: Int) {
         repeat(3) {
             if (sameScreen(base, baseRoute)) return
-            if (it > 0 && FoldableDisplay.activity() != null && route() == baseRoute && !readUi().external) return@repeat
+            if (it > 0 && mainWindowFocused() && route() == baseRoute) return@repeat
             device.pressBack()
             SystemClock.sleep(450)
         }
         if (sameScreen(base, baseRoute)) return
-        if (FoldableDisplay.activity() == null || readUi().external) launch()
-        screen.open()
+        reopen(screen)
         repeat(page) { scroll() }
+    }
+
+    private fun reopen(screen: CrawlScreen) {
+        repeat(4) {
+            if (FoldableDisplay.activity() == null || readUi().external || mainWindowFocused()) return@repeat
+            device.pressBack()
+            SystemClock.sleep(450)
+        }
+        if (FoldableDisplay.activity() == null || readUi().external || !mainWindowFocused()) launch()
+        try {
+            screen.open()
+        } catch (stuck: IllegalStateException) {
+            log("CRAWL_STUCK ${screen.name}|${stuck.message}")
+            launch()
+            screen.open()
+        }
+    }
+
+    private fun navigationBarTop(): Int {
+        val activity = FoldableDisplay.activity() ?: return device.displayHeight
+        val inset = main {
+            androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom
+        }
+        return device.displayHeight - (inset ?: 0)
+    }
+
+    /** What the control looks like: icon-only switches say nothing in the accessibility tree. */
+    private fun look(bounds: Rect): Int {
+        val screen = instrumentation.uiAutomation.takeScreenshot() ?: return 0
+        val area = Rect(bounds).apply { if (!intersect(0, 0, screen.width, screen.height)) return 0 }
+        val pixels = IntArray(area.width() * area.height())
+        val copy = screen.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        copy.getPixels(pixels, 0, area.width(), area.left, area.top, area.width(), area.height())
+        return pixels.contentHashCode()
     }
 
     private fun crawl(vararg screens: CrawlScreen) {
@@ -272,9 +315,12 @@ class ButtonCrawlInstrumentedTest {
                 val seen = hashSetOf<String>()
                 val started = SystemClock.elapsedRealtime()
                 watchdog.where = "${screen.name}|ouverture"
-                screen.open()
+                reopen(screen)
                 val baseRoute = route()
-                log("CRAWL_SCREEN ${screen.name} route=$baseRoute controls=${stableUi().controls.size}")
+                val bottom = navigationBarTop()
+                val opened = stableUi().controls
+                log("CRAWL_SCREEN ${screen.name} route=$baseRoute controls=${opened.size}")
+                opened.forEach { log("CRAWL_CONTROL ${screen.name}|${it.label}|${it.bounds.toShortString()}") }
                 pages@ for (page in 0 until screen.pages) {
                     if (page > 0) {
                         val before = readUi().signature
@@ -284,7 +330,7 @@ class ButtonCrawlInstrumentedTest {
                     var base = stableUi()
                     while (true) {
                         val control = stableUi().controls.firstOrNull { candidate ->
-                            candidate.identity !in seen && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
+                            candidate.identity !in seen && candidate.bounds.centerY() < bottom && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
                                 seen.count { it.startsWith(candidate.label.trimEnd { c -> c.isDigit() }.take(14)) } < MAX_ALIKE
                         } ?: break
                         if (SystemClock.elapsedRealtime() - started > SCREEN_BUDGET_MS) {
@@ -293,6 +339,7 @@ class ButtonCrawlInstrumentedTest {
                         }
                         seen += control.identity
                         val before = readUi().signature
+                        val appearance = look(control.bounds)
                         val preferences = runBlocking { context.dataStore.data.first() }
                         watchdog.where = "${screen.name}|${control.label}"
                         log("CRAWL_CLICK ${screen.name}|${control.label}|${control.bounds.toShortString()}")
@@ -305,7 +352,7 @@ class ButtonCrawlInstrumentedTest {
                             changed = readUi().signature != before || route() != baseRoute ||
                                 runBlocking { context.dataStore.data.first() } != preferences
                         }
-                        if (!changed) {
+                        if (!changed && look(control.bounds) == appearance) {
                             silent++
                             log("CRAWL_NO_EFFECT ${screen.name}|${control.label}|${control.bounds.toShortString()}")
                         }
@@ -359,8 +406,8 @@ class ButtonCrawlInstrumentedTest {
         navigate("home")
         navigate(route)
         val label = context.getString(description)
-        await("$name opener", 10_000) { readUi().controls.count { it.label.contains(label) } > index }
-        val target = readUi().controls.filter { it.label.contains(label) }.sortedBy { it.bounds.top }[index]
+        await("$name opener", 10_000) { readUi().controls.count { it.label == label } > index }
+        val target = readUi().controls.filter { it.label == label }.sortedBy { it.bounds.top }[index]
         device.click(target.bounds.centerX(), target.bounds.centerY())
         SystemClock.sleep(900)
     }
@@ -434,7 +481,7 @@ class ButtonCrawlInstrumentedTest {
         CrawlScreen("player-menu", 4) {
             expandPlayer()
             val label = context.getString(R.string.more_options)
-            val more = readUi().controls.filter { it.label.contains(label) }.maxBy { it.bounds.top }
+            val more = readUi().controls.filter { it.label == label }.maxBy { it.bounds.top }
             device.click(more.bounds.centerX(), more.bounds.centerY())
             SystemClock.sleep(900)
         },

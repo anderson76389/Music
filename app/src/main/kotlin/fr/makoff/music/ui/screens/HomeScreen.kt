@@ -803,7 +803,8 @@ fun HomeScreen(
                                                 ListQueue(
                                                     title = it.title,
                                                     items = allLocalItems.filterIsInstance<Song>()
-                                                        .ifEmpty { listOf(it) }.map { song -> song.toMediaItem() },
+                                                        .let { songs -> if (songs.any { song -> song.id == it.id }) songs else listOf(it) + songs }
+                                                        .map { song -> song.toMediaItem() },
                                                     startIndex = allLocalItems.filterIsInstance<Song>()
                                                         .indexOfFirst { song -> song.id == it.id }.coerceAtLeast(0),
                                                 )
@@ -902,7 +903,8 @@ fun HomeScreen(
                                             ListQueue(
                                                 title = item.title,
                                                 items = allYtItems.filterIsInstance<SongItem>()
-                                                    .ifEmpty { listOf(item) }.map { song -> song.toMediaItem() },
+                                                    .let { songs -> if (songs.any { song -> song.id == item.id }) songs else listOf(item) + songs }
+                                                    .map { song -> song.toMediaItem() },
                                                 startIndex = allYtItems.filterIsInstance<SongItem>()
                                                     .indexOfFirst { song -> song.id == item.id }.coerceAtLeast(0),
                                             )
