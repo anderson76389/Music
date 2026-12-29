@@ -217,7 +217,7 @@ class EjsChallengeSolverTest {
     fun idleReleaseStopsTheThreadAndCachedOutputsSurviveWithoutRestartingIt() =
         runBlocking {
             val engine = QuickJsEngine()
-            val solver = EjsChallengeSolver(engine, InnerTubeLogger.NONE, idleTimeoutMs = 100)
+            val solver = EjsChallengeSolver(engine, InnerTubeLogger.NONE, idleTimeoutMs = 1_000)
             val threadsBefore = quickJsThreads()
             val stored = mutableMapOf<String, String>()
             var reads = 0
