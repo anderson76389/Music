@@ -43,6 +43,7 @@ import androidx.media3.common.PlaybackException
 import fr.makoff.music.BuildConfig
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
+import fr.makoff.music.innertubex.extraction.StreamResolveException
 import fr.makoff.music.models.MediaMetadata
 import java.time.Instant
 
@@ -228,6 +229,17 @@ internal fun playbackErrorMessages(
 ): List<String> =
     if (isOnline) (listOfNotNull(guidance) + rawErrorMessages).distinct() else listOf(offlineMessage)
 
+internal fun StringBuilder.appendStreamAttempts(causes: List<Throwable>) {
+    val diagnostics = causes.filterIsInstance<StreamResolveException>().firstNotNullOfOrNull { it.diagnostics } ?: return
+    appendLine()
+    appendLine("Stream attempts")
+    appendLine("---------------")
+    appendLine("Signed-in page: ${if (diagnostics.usedAuthenticatedWatchPage) "yes" else "no"}")
+    diagnostics.attempts
+        .filterNot { it.outcome.startsWith("selection:") }
+        .forEach { appendLine("${it.profileId ?: it.clientName}: ${it.outcome}") }
+}
+
 private fun buildPlaybackErrorReport(
     error: PlaybackException,
     mediaMetadata: MediaMetadata?,
@@ -257,6 +269,7 @@ private fun buildPlaybackErrorReport(
         error.causeChain().forEachIndexed { index, cause ->
             appendLine("[$index] ${cause.javaClass.name}: ${cause.message ?: "(no message)"}")
         }
+        appendStreamAttempts(error.causeChain())
         appendLine()
         appendLine("Stack trace")
         appendLine("-----------")

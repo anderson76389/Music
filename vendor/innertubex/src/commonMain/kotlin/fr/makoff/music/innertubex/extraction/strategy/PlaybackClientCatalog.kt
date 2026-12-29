@@ -225,18 +225,19 @@ object PlaybackClientCatalog {
                         signatureTimestamp = true,
                         cookies = true,
                         nTransform = JavaScriptRequirement.RESPONSE_DEPENDENT,
+                        signatureCipher = JavaScriptRequirement.RESPONSE_DEPENDENT,
                     ),
                 content =
                     ClientContentCapabilities(
-                        explicit = CapabilitySupport.UNKNOWN,
+                        explicit = CapabilitySupport.SUPPORTED,
                         kids = CapabilitySupport.SUPPORTED,
                         ageRestricted = CapabilitySupport.SUPPORTED,
                     ),
                 benchmarkContent = globallyUnusableContent(),
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_PLAYBACK_MATRIX, SOURCE_YTDLP),
                 notes =
-                    "Matches the current yt-dlp profile but YouTube returned UNPLAYABLE in August 2026 probes. " +
-                        "Retained for explicit compatibility testing only.",
+                    "Tried by the extractor for signed-in restricted audio only. Needs the TV player build: YouTube " +
+                        "returns UNPLAYABLE for the web signature timestamp and ciphered audio for the TV one.",
             ),
             manifest(
                 id = "WEB_REMIX",

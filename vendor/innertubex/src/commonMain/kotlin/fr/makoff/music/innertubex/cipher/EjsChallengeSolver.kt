@@ -172,7 +172,14 @@ internal class EjsChallengeSolver(
             val core = readYtEjsSolverScript("yt.solver.core.min.js")
             bundleHash = sha1(lib + core)
             engine.execute(lib)
-            engine.execute("Object.assign(globalThis, lib);")
+            // The core bundle resolves its libraries through require(), and QuickJS has no structuredClone().
+            engine.execute(
+                """
+                globalThis.require = function(name) { return (lib.lib || lib)[name]; };
+                if (typeof globalThis.structuredClone !== "function")
+                  globalThis.structuredClone = function(value) { return JSON.parse(JSON.stringify(value)); };
+                """.trimIndent(),
+            )
             engine.execute(core)
             // Mirrors the final step of jsc() for preprocessed players, but keeps the compiled
             // functions so later challenges for the same player skip recompiling ~4 MB of JS.
@@ -391,7 +398,7 @@ internal class EjsChallengeSolver(
                     // Preprocessing a full player needs nearly the whole QuickJS heap.
                     """
                     __itxPlayers.clear();
-                    var r = jsc({"type":"player","player":$playerInput,"output_preprocessed":true,"requests":$requestsJson});
+                    var r = jsc.default({"type":"player","player":$playerInput,"output_preprocessed":true,"requests":$requestsJson});
                     """
                 }
             }

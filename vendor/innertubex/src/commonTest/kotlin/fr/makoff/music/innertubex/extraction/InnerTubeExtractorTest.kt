@@ -20,6 +20,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -1278,24 +1280,42 @@ class InnerTubeExtractorTest {
 
     private class SignedInExplicitSession(private val respondTo: (clientId: String?) -> String) {
         val requestedClients = mutableListOf<String?>()
-        val parser = CountingParser()
+        val requestBodies = mutableMapOf<String?, String>()
+        val cipherPlayerUrls = mutableListOf<String>()
+        val parser = CountingParser(playerUrl = WEB_PLAYER_URL, signatureTimestamp = 20_810)
         var tokenCalls = 0
         private val client =
             HttpClient(
                 MockEngine { request ->
                     val clientId = request.headers["X-YouTube-Client-Name"]
                     requestedClients += clientId
+                    requestBodies[clientId] = (request.body as TextContent).text
                     respond(respondTo(clientId), HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
                 },
             ) {
                 install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
             }
 
-        suspend fun extract(excludedClients: Set<String> = emptySet()): ExtractedStream? {
+        private val cipherService =
+            object : ExtractionCipherService by AudioOnlyCipherService {
+                override suspend fun processFormats(
+                    playerUrl: String,
+                    formats: List<PlayerResponse.StreamingData.Format>,
+                ): List<PlayerResponse.StreamingData.Format> {
+                    cipherPlayerUrls += playerUrl
+                    return formats.map { it.copy(url = "https://r.googlevideo.com/videoplayback?expire=9999999999") }
+                }
+            }
+
+        suspend fun extract(
+            excludedClients: Set<String> = emptySet(),
+            hints: ContentHints = ContentHints(isExplicit = true),
+        ): ExtractedStream? {
             val innerTube =
                 InnerTube(client, retryDelay = {}).also {
                     it.cookie = "SAPISID=session-cookie"
                     it.visitorData = "visitor"
+                    it.dataSyncId = "account"
                 }
             val tokenProvider =
                 object : TokenProvider {
@@ -1314,10 +1334,10 @@ class InnerTubeExtractorTest {
                 InnerTubeExtractor(
                     parser,
                     PlayerClientDirector(innerTube, ContentAwareFallbackStrategy(), tokenProvider),
-                    AudioOnlyCipherService,
+                    cipherService,
                     innerTube,
                     tokenProvider,
-                ).extract("video", ContentHints(isExplicit = true), excludedClients)
+                ).extract("video", hints, excludedClients)
             }
         }
     }
@@ -1333,7 +1353,27 @@ class InnerTubeExtractorTest {
         }
 
     @Test
-    fun ageGatedExplicitAudioFallsBackToTheAccount() =
+    fun ageGatedAudioUsesTheAccountTvPlayerWithoutToken() =
+        runBlocking {
+            for (hints in listOf(ContentHints(isExplicit = true), ContentHints())) {
+                val session =
+                    SignedInExplicitSession { clientId ->
+                        if (clientId == YouTubeClient.TVHTML5_DOWNGRADED.clientId) CIPHERED_RESPONSE else AGE_GATED_RESPONSE
+                    }
+                assertEquals("TVHTML5_DOWNGRADED__nopo", assertNotNull(session.extract(hints = hints)).profileId)
+                val body = assertNotNull(session.requestBodies[YouTubeClient.TVHTML5_DOWNGRADED.clientId])
+                assertTrue("\"signatureTimestamp\":20810001" in body)
+                assertFalse("onBehalfOfUser" in body)
+                assertEquals(
+                    listOf("https://www.youtube.com/s/player/4c4e7363/player_ias_tcl.vflset/en_US/base.js"),
+                    session.cipherPlayerUrls,
+                )
+                assertEquals(0, session.tokenCalls)
+            }
+        }
+
+    @Test
+    fun ageGatedAudioFallsBackToTheWebAccountClients() =
         runBlocking {
             val session =
                 SignedInExplicitSession { clientId ->
@@ -1349,8 +1389,17 @@ class InnerTubeExtractorTest {
         runBlocking {
             val session = SignedInExplicitSession { DIRECT_RESPONSE }
             val stream = session.extract(excludedClients = setOf("VISIONOS_0_1__nopo"))
-            assertTrue(assertNotNull(stream).profileId.orEmpty().startsWith("WEB_REMIX"))
+            assertEquals("TVHTML5_DOWNGRADED__nopo", assertNotNull(stream).profileId)
             assertTrue(YouTubeClient.VISIONOS_0_1.clientId !in session.requestedClients)
+        }
+
+    @Test
+    fun rejectedTvStreamIsNotRetriedForExplicitAudio() =
+        runBlocking {
+            val session = SignedInExplicitSession { DIRECT_RESPONSE }
+            val stream = session.extract(excludedClients = setOf("VISIONOS_0_1__nopo", "TVHTML5_DOWNGRADED__nopo"))
+            assertTrue(assertNotNull(stream).profileId.orEmpty().startsWith("WEB_REMIX"))
+            assertTrue(YouTubeClient.TVHTML5_DOWNGRADED.clientId !in session.requestedClients)
         }
 
     @Test
@@ -1825,6 +1874,7 @@ class InnerTubeExtractorTest {
         private val playerUrl: String = "https://www.youtube.com/s/player/test/base.js",
         /** A real signed-out watch page issues a new visitor, which makes a refreshed config's player request differ. */
         private val freshVisitorPerFetch: Boolean = false,
+        private val signatureTimestamp: Int = 123,
     ) : YtConfigParser {
         var calls = 0
 
@@ -1834,7 +1884,7 @@ class InnerTubeExtractorTest {
         ): PlayerConfig {
             calls++
             delay(1)
-            return PlayerConfig(playerUrl, 123, "watch-visitor-$calls".takeIf { freshVisitorPerFetch }, null)
+            return PlayerConfig(playerUrl, signatureTimestamp, "watch-visitor-$calls".takeIf { freshVisitorPerFetch }, null)
         }
     }
 
@@ -1930,6 +1980,11 @@ class InnerTubeExtractorTest {
     }
 
     private companion object {
+        const val WEB_PLAYER_URL = "https://www.youtube.com/s/player/4c4e7363/player_ias.vflset/en_US/base.js"
+        const val AGE_GATED_RESPONSE =
+            """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Connexion requise","desktopLegacyAgeGateReason":1}}"""
+        const val CIPHERED_RESPONSE =
+            """{"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"video"},"streamingData":{"adaptiveFormats":[{"itag":251,"signatureCipher":"s=abc&sp=sig&url=https%3A%2F%2Fr.googlevideo.com%2Fvideoplayback","mimeType":"audio/webm; codecs=\"opus\"","bitrate":128000}]}}"""
         val DIRECT_RESPONSE =
             """
             {"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"video","title":"Track title","author":"Artist","channelId":"channel","lengthSeconds":"60","musicVideoType":"MUSIC_VIDEO_TYPE_ATV","viewCount":"42","thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/video/default.jpg","width":120,"height":90}]}},"playerConfig":{"audioConfig":{"loudnessDb":-5.0,"perceptualLoudnessDb":-8.5}},"streamingData":{"adaptiveFormats":[{"itag":251,"url":"https://r.googlevideo.com/videoplayback?expire=9999999999","mimeType":"audio/webm; codecs=\"opus\"","bitrate":128000}]}}

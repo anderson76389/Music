@@ -20,8 +20,8 @@ internal class QuickJsEngine {
     companion object {
         private const val EVALUATION_TIMEOUT_MS = 30_000L
 
-        // Current ~2.6 MiB player scripts need more than 128 MiB while EJS builds their AST.
-        private const val NATIVE_MEMORY_LIMIT_BYTES = 192L * 1024L * 1024L
+        // EJS needs up to 224 MiB to build the AST of the current ~3.4 MiB TV player script.
+        private const val NATIVE_MEMORY_LIMIT_BYTES = 320L * 1024L * 1024L
         private const val MAX_STACK_SIZE_BYTES = 256L * 1024L
         private const val MAX_EVALUATION_RESULT_LENGTH = 16 * 1024 * 1024
         private const val MAX_FUNCTION_INPUT_LENGTH = 64 * 1024

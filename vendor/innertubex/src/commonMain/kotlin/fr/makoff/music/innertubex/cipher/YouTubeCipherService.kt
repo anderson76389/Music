@@ -3,6 +3,7 @@ package fr.makoff.music.innertubex.cipher
 import fr.makoff.music.innertubex.InnerTubeLogger
 import fr.makoff.music.innertubex.d
 import fr.makoff.music.innertubex.extraction.ExtractionCipherService
+import fr.makoff.music.innertubex.extraction.isTvPlayerUrl
 import fr.makoff.music.innertubex.models.response.PlayerResponse.StreamingData.Format
 import fr.makoff.music.innertubex.utils.decodeQueryComponent
 import fr.makoff.music.innertubex.w
@@ -659,6 +660,8 @@ class YouTubeCipherService(
         nValues: List<String>,
     ): RemoteSolveResult {
         if (sigValues.isEmpty() && nValues.isEmpty()) return RemoteSolveResult(emptyMap(), emptyMap())
+        // Remote configs describe the web build of a player hash, never its TV build.
+        if (isTvPlayerUrl(playerUrl)) return RemoteSolveResult(emptyMap(), emptyMap())
         val configStore = remotePlayerConfigStore ?: return RemoteSolveResult(emptyMap(), emptyMap())
         var config = configStore.getConfig(playerUrl)
         if (config == null) {
@@ -700,6 +703,7 @@ class YouTubeCipherService(
         sigValues: List<String>,
         nValues: List<String>,
     ): RemoteSolveResult {
+        if (isTvPlayerUrl(playerUrl)) return RemoteSolveResult(emptyMap(), emptyMap())
         val client = githubPreprocessedPlayer ?: return RemoteSolveResult(emptyMap(), emptyMap())
         val result = client.solve(playerUrl, sigValues, nValues)
         return RemoteSolveResult(result.sigByChallenge, result.nByChallenge)
