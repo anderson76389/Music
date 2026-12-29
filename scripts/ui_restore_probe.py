@@ -68,6 +68,13 @@ def click(pattern, timeout=45, scroll=False):
         subprocess.run(["adb", "logcat", "-d"], stdout=log)
     subprocess.run(["adb", "shell", "screencap", "-p", "/sdcard/restore-ui-failure.png"])
     subprocess.run(["adb", "pull", "/sdcard/restore-ui-failure.png", "smoke-results/"])
+    # Artifacts are not always at hand: say in the job log what was on screen.
+    labels = [node.get("text") or node.get("content-desc") for node in ET.fromstring(last).iter("node")] if last else []
+    print("Screen:", [label for label in labels if label][:60], file=sys.stderr)
+    state = subprocess.run(["adb", "shell", "dumpsys", "activity", "activities"], capture_output=True, text=True).stdout
+    print("\n".join(line for line in state.splitlines() if "ResumedActivity" in line), file=sys.stderr)
+    crashes = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    print(crashes[-4000:], file=sys.stderr)
     raise RuntimeError(f"Restore UI control missing: {pattern}")
 
 subprocess.run(["adb", "shell", "am", "start", "-W", "-n", f"{package}/fr.makoff.music.MainActivity"], check=True)

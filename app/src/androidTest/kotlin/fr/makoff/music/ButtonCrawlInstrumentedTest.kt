@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import fr.makoff.music.constants.ChipSortTypeKey
+import fr.makoff.music.constants.LastSeenVersionKey
 import fr.makoff.music.constants.LibraryFilter
 import fr.makoff.music.constants.SongFilter
 import fr.makoff.music.constants.SongFilterKey
@@ -127,6 +128,7 @@ class ButtonCrawlInstrumentedTest {
                 if (index < 8) database.insert(Event(songId = id, timestamp = now.minusMinutes(index.toLong()), playTime = 20_000L))
             }
         } }
+        runBlocking { context.dataStore.edit { it[LastSeenVersionKey] = BuildConfig.BASE_VERSION_NAME } }
         launch()
         check(context.bindService(Intent(context, MusicService::class.java), binding, Context.BIND_AUTO_CREATE))
         service = binding.service.get(30, TimeUnit.SECONDS)
@@ -178,9 +180,8 @@ class ButtonCrawlInstrumentedTest {
     }
 
     private fun navController(): NavHostController? {
-        val activity = FoldableDisplay.activity() ?: return null
-        val field = MainActivity::class.java.getDeclaredField("navController").apply { isAccessible = true }
-        return main { (field.get(activity) as? NavHostController)?.takeIf { it.currentDestination != null } }
+        val activity = FoldableDisplay.activity() as? MainActivity ?: return null
+        return main { activity.navController?.takeIf { it.currentDestination != null } }
     }
 
     private fun navigate(route: String) {
