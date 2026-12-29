@@ -1,0 +1,13 @@
+Notes de mise à jour affichées dans l’application, toujours en français.
+
+Chaque changement visible ajoute ici un fichier .txt au nom libre, par exemple
+nouveautes/diagnostic-telechargements.txt, avec une ligne par nouveauté :
+
+- Téléchargements : la taille de chaque fichier est affichée.
+
+La publication rassemble les fichiers ajoutés ou modifiés depuis la version
+précédente. Un fichier par changement évite les conflits entre branches.
+Il est inutile de supprimer les anciens fichiers.
+
+scripts/check_french.py vérifie chaque pull request : une note en français est
+présente et les nouveaux textes de l’application sont traduits.

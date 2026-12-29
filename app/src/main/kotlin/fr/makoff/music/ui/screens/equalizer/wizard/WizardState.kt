@@ -73,9 +73,9 @@ data class EQProfileVariant(
             }
         }
 
-    val sourceDisplay: String
-        get() = if (source != "unknown") "Source: $source" else ""
+    val knownSource: String?
+        get() = source.takeIf { it != "unknown" }
 
-    val rigDisplay: String
-        get() = if (rig != "unknown") "Rig: $rig" else ""
+    val knownRig: String?
+        get() = rig.takeIf { it != "unknown" }
 }

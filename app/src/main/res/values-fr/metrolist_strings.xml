@@ -241,7 +241,75 @@
     <string name="wrapped_playlist_title">Votre %s en résumé</string>
     <string name="wrapped_create_playlist">Créer une playlist</string>
     <string name="wrapped_playlist_saved">Playlist enregistrée</string>
-    <string name="casting_to">Conversion en %s</string>
+    <string name="casting_to">Diffusion sur %s</string>
+    <string name="queue_selection">Sélection</string>
+    <string name="unknown_podcast">Podcast inconnu</string>
+    <string name="player_pause">Pause</string>
+    <string name="pause">Pause</string>
+    <string name="player_volume">Volume</string>
+    <string name="casting">Diffusion en cours</string>
+    <string name="decrease">Diminuer</string>
+    <string name="increase">Augmenter</string>
+    <string name="mute">Couper le son</string>
+    <string name="recognition_history_empty">Aucun titre reconnu pour le moment</string>
+    <string name="load_episodes_failed">Impossible de charger les nouveaux épisodes</string>
+    <string name="load_playlist_failed">Impossible de charger cette playlist</string>
+    <string name="load_podcast_failed">Impossible de charger ce podcast</string>
+    <string name="no_saved_episodes">Aucun épisode enregistré</string>
+    <string name="eq_error_database">Impossible de charger la base de données AutoEQ</string>
+    <string name="eq_error_search">La recherche de modèles a échoué</string>
+    <string name="eq_error_no_profile">Aucun profil d’égaliseur trouvé pour %s</string>
+    <string name="eq_error_load">Impossible de charger les profils d’égaliseur</string>
+    <string name="eq_error_save">Impossible d’enregistrer les profils</string>
+    <string name="eq_error_invalid_file">Ce fichier d’égaliseur n’est pas valide</string>
+    <string name="eq_measurement_source">Source : %s</string>
+    <string name="eq_measurement_rig">Banc de mesure : %s</string>
+    <string name="top_result">Meilleur résultat</string>
+    <string name="other">Autres</string>
+    <string-array name="wrapped_minutes_teases" formatted="false">
+        <item>Sans vouloir vous vexer…</item>
+        <item>On trempe juste un orteil ?</item>
+        <item>Année chargée ?</item>
+        <item>Le silence est d’or, paraît-il…</item>
+        <item>On dirait que vous venez de découvrir Apple Music…</item>
+        <item>Vous avez une vie en dehors de la musique.</item>
+        <item>Ni trop calme, ni trop fort.</item>
+        <item>Une petite pause sur votre route.</item>
+        <item>La musique, c’est clairement votre truc.</item>
+        <item>On vous a vu assez souvent ici.</item>
+        <item>Vos trajets doivent être sympas.</item>
+        <item>Régularité. Fiabilité. Rythme.</item>
+        <item>Vous enlevez parfois votre casque ?</item>
+        <item>Votre batterie demande grâce.</item>
+        <item>Vous êtes le personnage principal.</item>
+        <item>En marchant, au travail, au lit…</item>
+        <item>Est-ce que… tout va bien ?</item>
+        <item>On s’inquiète pour vos tympans.</item>
+        <item>Le silence vous fait peur, non ?</item>
+        <item>Testeur de résistance certifié.</item>
+    </string-array>
+    <string-array name="wrapped_minutes_reveals" formatted="false">
+        <item>**%d minutes**. Simple échauffement ?</item>
+        <item>**%d minutes**, un petit plongeon dans l’océan musical.</item>
+        <item>**%d minutes** : court, efficace, droit au but.</item>
+        <item>Mais vous avez préféré **%d minutes** de son.</item>
+        <item>Et vous lui avez déjà consacré **%d minutes**.</item>
+        <item>**%d minutes**, un équilibre sain. On respecte.</item>
+        <item>Juste la bonne ambiance pendant **%d minutes**.</item>
+        <item>Merci d’être passé pendant **%d minutes**.</item>
+        <item>**%d minutes**, une belle bande-son pour votre année.</item>
+        <item>Toujours là pour mettre l’ambiance, pendant **%d minutes**.</item>
+        <item>**%d minutes** de mélodies.</item>
+        <item>Vous savez ce que vous aimez, pendant **%d minutes**.</item>
+        <item>**%d minutes** : la musique est votre oxygène.</item>
+        <item>Mais vos oreilles ont adoré ces **%d minutes**.</item>
+        <item>Votre vie a été un film pendant **%d minutes**.</item>
+        <item>Il y avait toujours un titre en cours pendant ces **%d minutes**.</item>
+        <item>Vous avez littéralement vécu ici pendant **%d minutes**.</item>
+        <item>Digne du top 1 %%. **%d minutes**, c’est légendaire.</item>
+        <item>Un mur de son toute l’année, pendant **%d minutes**.</item>
+        <item>Vous avez fait travailler l’application sans relâche pendant **%d minutes**.</item>
+    </string-array>
     <string name="progress_percent">Progression %s%%</string>
     <string name="open">Ouvrir</string>
     <string name="failed_to_create_image">Échec de la création de l\'image : %s</string>
@@ -538,7 +606,7 @@
     <string name="time_transfer_listen_time_label">Durée d\'écoute :</string>
     <string name="time_transfer_convert">Convertir</string>
     <string name="song_dropdown_more_results">Continuez à saisir pour affiner les résultats (%d de plus)</string>
-    <string name="time_transfer_title">Temps de transfert</string>
+    <string name="time_transfer_title">Transfert du temps d’écoute</string>
     <string name="alarm">Alarme</string>
     <string name="alarm_enabled">Activer l\'alarme</string>
     <string name="alarm_time">Heure de l\'alarme</string>

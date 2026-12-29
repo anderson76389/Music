@@ -508,6 +508,69 @@
     <string name="your_daily_discover">Your daily discover</string>
     <string name="plays">plays</string>
     <string name="casting_to">Casting to %s</string>
+    <string name="queue_selection">Selection</string>
+    <string name="unknown_podcast">Unknown podcast</string>
+    <string name="casting">Casting</string>
+    <string name="decrease">Decrease</string>
+    <string name="increase">Increase</string>
+    <string name="mute">Mute</string>
+    <string name="recognition_history_empty">No recognition history</string>
+    <string name="load_episodes_failed">Could not load the new episodes</string>
+    <string name="load_playlist_failed">Could not load this playlist</string>
+    <string name="load_podcast_failed">Could not load this podcast</string>
+    <string name="no_saved_episodes">No saved episodes</string>
+    <string name="eq_error_database">Could not load the AutoEQ database</string>
+    <string name="eq_error_search">Model search failed</string>
+    <string name="eq_error_no_profile">No EQ profiles found for %s</string>
+    <string name="eq_error_load">Could not load the EQ profiles</string>
+    <string name="eq_error_save">Could not save the profiles</string>
+    <string name="eq_error_invalid_file">This is not a valid EQ file</string>
+    <string name="eq_measurement_source">Source: %s</string>
+    <string name="eq_measurement_rig">Rig: %s</string>
+    <string-array name="wrapped_minutes_teases" formatted="false">
+        <item>I really hope you are not disappointed...</item>
+        <item>Testing the waters, are we?</item>
+        <item>Busy schedule this year?</item>
+        <item>Silence is golden, they say...</item>
+        <item>It seems like you found Apple Music recently...</item>
+        <item>You have a life outside of music.</item>
+        <item>Not too quiet, not too loud.</item>
+        <item>A casual stop on your journey.</item>
+        <item>Music is definitely your thing.</item>
+        <item>We saw you here quite a bit.</item>
+        <item>Your commute must be fun.</item>
+        <item>Consistent. Reliable. Rhythmic.</item>
+        <item>Do you ever take your headphones off?</item>
+        <item>Your battery is begging for mercy.</item>
+        <item>Main Character Energy detected.</item>
+        <item>Walking, working, sleeping...</item>
+        <item>Are you... okay?</item>
+        <item>We are worried about your eardrums.</item>
+        <item>Silence scares you, doesn\'t it?</item>
+        <item>Certified Stress Tester.</item>
+    </string-array>
+    <string-array name="wrapped_minutes_reveals" formatted="false">
+        <item>That\'s **%d minutes**. Just warming up?</item>
+        <item>**%d minutes** is a quick dip in the musical ocean.</item>
+        <item>**%d minutes** is short, sweet, and to the point.</item>
+        <item>But you preferred **%d minutes** of noise.</item>
+        <item>And you dedicated **%d minutes** to the tunes.</item>
+        <item>**%d minutes** is a healthy balance. We respect that.</item>
+        <item>Just the right amount of vibes for **%d minutes**.</item>
+        <item>Thanks for dropping by for **%d minutes**.</item>
+        <item>**%d minutes** is a solid soundtrack for your year.</item>
+        <item>Always setting the mood for **%d minutes**.</item>
+        <item>**%d minutes** of melodies.</item>
+        <item>You know what you like, for **%d minutes**.</item>
+        <item>**%d minutes** suggests music is your oxygen.</item>
+        <item>But your ears absolutely love those **%d minutes**.</item>
+        <item>Your life was a movie for **%d minutes**.</item>
+        <item>There was always a song playing during those **%d minutes**.</item>
+        <item>You literally lived here for **%d minutes**.</item>
+        <item>Top 1%% behavior. **%d minutes** is legendary.</item>
+        <item>A wall of sound, all year long, for **%d minutes**.</item>
+        <item>You made those extractors work overtime for **%d minutes**.</item>
+    </string-array>
     <string name="progress_percent">Progress %s%%</string>
     <string name="open">Open</string>
     <string name="failed_to_create_image">Failed to create image: %s</string>

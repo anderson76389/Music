@@ -83,7 +83,7 @@ class EqualizerService @Inject constructor() {
             }
         }
 
-        return if (success) Result.success(Unit) else Result.failure(lastError ?: Exception("Unknown error"))
+        return if (success) Result.success(Unit) else Result.failure(lastError ?: Exception())
     }
 
     private fun applyProfileToProcessor(processor: CustomEqualizerAudioProcessor, profile: SavedEQProfile) {

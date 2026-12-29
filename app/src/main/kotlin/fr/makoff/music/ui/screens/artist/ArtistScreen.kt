@@ -368,7 +368,7 @@ fun ArtistScreen(
                             ) {
                                 // Artist Name
                                 Text(
-                                    text = displayArtistName ?: "Unknown",
+                                    text = displayArtistName ?: stringResource(R.string.unknown),
                                     style = MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -453,7 +453,7 @@ fun ArtistScreen(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.shuffle),
-                                                        contentDescription = "Shuffle",
+                                                        contentDescription = stringResource(R.string.shuffle),
                                                         tint = MaterialTheme.colorScheme.onPrimary,
                                                         modifier = Modifier.size(20.dp),
                                                     )
@@ -607,7 +607,7 @@ fun ArtistScreen(
                                                     } else {
                                                         playerConnection.playQueue(
                                                             ListQueue(
-                                                                title = displayArtistName ?: "Unknown Artist",
+                                                                title = displayArtistName ?: context.getString(R.string.unknown),
                                                                 items = librarySongs.map { it.toMediaItem() },
                                                                 startIndex = index,
                                                             ),
@@ -928,7 +928,7 @@ fun ArtistScreen(
                             if (librarySongs.isNotEmpty()) {
                                 playerConnection.playQueue(
                                     ListQueue(
-                                        title = displayArtistName ?: "Unknown Artist",
+                                        title = displayArtistName ?: context.getString(R.string.unknown),
                                         items = librarySongs.map { it.toMediaItem() },
                                     ),
                                 )
