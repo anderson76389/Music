@@ -1232,11 +1232,9 @@ interface DatabaseDao {
                 "AS songCount FROM playlist WHERE id = :playlistId"
     )
     fun playlistBlocking(playlistId: String): Playlist?
-    /** Random songs the user knows: library, liked, downloaded or already played. */
-    @Transaction
     @Query(
         """
-        SELECT * FROM song
+        SELECT id FROM song
         WHERE isEpisode = 0
           AND (isDownloaded = 1
                OR (NOT :downloadedOnly AND (inLibrary IS NOT NULL OR liked = 1 OR totalPlayTime > 0)))
@@ -1244,7 +1242,15 @@ interface DatabaseDao {
         LIMIT :limit
         """
     )
-    suspend fun randomKnownSongs(limit: Int, downloadedOnly: Boolean): List<Song>
+    suspend fun randomKnownSongIds(limit: Int, downloadedOnly: Boolean): List<String>
+
+    /**
+     * Random songs the user knows: library, liked, downloaded or already played.
+     * Ids are drawn first because Room runs a query with relations twice, and a random
+     * one would not return the same songs both times.
+     */
+    suspend fun randomKnownSongs(limit: Int, downloadedOnly: Boolean): List<Song> =
+        getSongsByIds(randomKnownSongIds(limit, downloadedOnly)).shuffled()
 
     @Transaction
     @Query("SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload")
