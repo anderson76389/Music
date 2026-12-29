@@ -150,16 +150,13 @@ fun LibrarySongsScreen(
     }
 
     val filteredSongs =
-        remember(songs, hideExplicit, normalizedQuery) {
-            songs.filter { song ->
-                (!hideExplicit || !song.song.explicit) &&
-                    matchesNormalizedQuery(
-                        normalizedQuery,
-                        song.song.title,
-                        song.album?.title,
-                        *song.artists.map { it.name }.toTypedArray(),
-                    )
-            }
+        (if (hideExplicit) {
+            songs.filter { !it.song.explicit }
+        } else {
+            songs
+        }).filter { song ->
+            val artistNames = song.artists.map { it.name }.toTypedArray()
+            matchesNormalizedQuery(normalizedQuery, song.song.title, song.album?.title, *artistNames)
         }
 
     Box(

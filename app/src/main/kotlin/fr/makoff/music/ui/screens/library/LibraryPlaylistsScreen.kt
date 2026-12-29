@@ -5,7 +5,6 @@
 
 package fr.makoff.music.ui.screens.library
 
-import fr.makoff.music.ui.component.rememberAutoPlaylist
 import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
 import fr.makoff.music.ui.component.floatingButtonSource
 import fr.makoff.music.ui.component.FloatingMusicButton
@@ -78,6 +77,7 @@ import fr.makoff.music.constants.ShowLikedPlaylistKey
 import fr.makoff.music.constants.ShowTopPlaylistKey
 import fr.makoff.music.constants.YtmSyncKey
 import fr.makoff.music.db.entities.Playlist
+import fr.makoff.music.db.entities.PlaylistEntity
 import fr.makoff.music.ui.component.CreatePlaylistDialog
 import fr.makoff.music.ui.component.LibrarySearchEmptyPlaceholder
 import fr.makoff.music.ui.component.LibrarySearchHeader
@@ -94,6 +94,7 @@ import fr.makoff.music.utils.rememberPreference
 import fr.makoff.music.viewmodels.LibraryPlaylistsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 private data class VisiblePlaylistItem(
     val key: String,
@@ -147,17 +148,45 @@ fun LibraryPlaylistsScreen(
     val topSize by viewModel.topValue.collectAsStateWithLifecycle(initialValue = 50)
 
     val likedPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.liked))
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.liked)
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val downloadPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.offline))
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.offline)
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val topPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.my_top) + " $topSize")
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.my_top) + " $topSize"
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
 
     val cachedPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.cached_playlist))
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.cached_playlist)
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val (showLiked) = rememberPreference(ShowLikedPlaylistKey, true)
     val (showDownloaded) = rememberPreference(ShowDownloadedPlaylistKey, true)

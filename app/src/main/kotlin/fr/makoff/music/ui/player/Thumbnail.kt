@@ -47,8 +47,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -279,24 +277,18 @@ fun Thumbnail(
         )
     }
 
-    // Handle swipe to change song. The offset is observed outside composition,
-    // otherwise every frame of a swipe would recompose the whole cover.
-    val onCoverSettled by rememberUpdatedState<(Int) -> Unit>(
-        { item ->
-            if (swipeThumbnail && currentMediaIndex >= 0) {
-                if (item > currentMediaIndex && canSkipNext) {
-                    playerConnection.player.seekToNext()
-                } else if (item < currentMediaIndex && canSkipPrevious) {
-                    playerConnection.player.seekToPreviousMediaItem()
-                }
-            }
-        },
-    )
-    LaunchedEffect(thumbnailLazyGridState) {
-        snapshotFlow { thumbnailLazyGridState.firstVisibleItemScrollOffset }.collect { offset ->
-            if (offset == 0 && thumbnailLazyGridState.isScrollInProgress) {
-                onCoverSettled(thumbnailLazyGridState.firstVisibleItemIndex)
-            }
+    // Current item tracking - derived state for efficiency
+    val currentItem by remember(thumbnailLazyGridState) { derivedStateOf { thumbnailLazyGridState.firstVisibleItemIndex } }
+    val itemScrollOffset by remember(thumbnailLazyGridState) { derivedStateOf { thumbnailLazyGridState.firstVisibleItemScrollOffset } }
+
+    // Handle swipe to change song
+    LaunchedEffect(itemScrollOffset) {
+        if (!thumbnailLazyGridState.isScrollInProgress || !swipeThumbnail || itemScrollOffset != 0 || currentMediaIndex < 0) return@LaunchedEffect
+
+        if (currentItem > currentMediaIndex && canSkipNext) {
+            playerConnection.player.seekToNext()
+        } else if (currentItem < currentMediaIndex && canSkipPrevious) {
+            playerConnection.player.seekToPreviousMediaItem()
         }
     }
 

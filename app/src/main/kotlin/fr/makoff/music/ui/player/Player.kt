@@ -76,7 +76,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import fr.makoff.music.ui.component.downloadState
 import fr.makoff.music.ui.component.BottomSheetMenu
 import fr.makoff.music.ui.component.MenuState
 import fr.makoff.music.ui.theme.LocalChromeGlass
@@ -101,14 +100,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -536,17 +533,13 @@ fun BottomSheetPlayer(
     val effectiveDuration = if (isCasting) {
         castDuration.takeIf { it > 0L } ?: 0L
     } else duration
-    val effectivePosition: () -> Long = {
-        if (isCasting) {
-            if (pendingCastSeek >= 0L && System.currentTimeMillis() - lastManualSeekTime < 1_500L)
-                pendingCastSeek else castPosition
-        } else position
-    }
-    // Read only by the slider and the elapsed time. Reading the clock here would
-    // recompose the whole player several times a second, even while collapsed.
-    val shownPosition: () -> Long = {
-        PlayerTimelinePolicy.displayPosition(sliderPosition ?: effectivePosition(), effectiveDuration)
-    }
+    val effectivePosition = if (isCasting) {
+        if (pendingCastSeek >= 0L && System.currentTimeMillis() - lastManualSeekTime < 1_500L)
+            pendingCastSeek else castPosition
+    } else position
+    val shownPosition = PlayerTimelinePolicy.displayPosition(
+        sliderPosition ?: effectivePosition, effectiveDuration,
+    )
     LaunchedEffect(isCasting, lastManualSeekTime) {
         if (isCasting && pendingCastSeek >= 0L) {
             delay(1_500L)
@@ -774,7 +767,8 @@ fun BottomSheetPlayer(
         }
 
     val download by LocalDownloadUtil.current
-        .downloadState(mediaMetadata?.id ?: "")
+        .getDownload(mediaMetadata?.id ?: "")
+        .collectAsStateWithLifecycle(initialValue = null)
 
     val playerVolume by playerConnection.service.playerVolume.collectAsStateWithLifecycle()
     val castVolume by castHandler?.castVolume?.collectAsStateWithLifecycle() ?: remember { mutableFloatStateOf(1f) }
@@ -853,13 +847,7 @@ fun BottomSheetPlayer(
             }
         }
 
-    // Sheet progress changes on every frame of a swipe: read it while drawing only.
-    val backgroundAlpha = { state.progress.coerceIn(0f, 1f) }
-    // Render controls as the sheet starts to open,
-    // not only after the spring reaches its exact final anchor.
-    val showExpandedControls by remember(state) {
-        derivedStateOf { state.progress >= 0.16f || state.isExpanded }
-    }
+    val backgroundAlpha = state.progress.coerceIn(0f, 1f)
     // Artwork-derived colors belong to the entire player scope, so both the
     // queue and the overflow menu see the SAME active-song palette.
     val glassQueueSurface by animateColorAsState(
@@ -899,12 +887,7 @@ fun BottomSheetPlayer(
                                 Modifier.hazeSource(playerGlass)
                             } else Modifier
                         )
-                        .drawBehind {
-                            drawRect(
-                                if (glassMode) bottomSheetBackgroundColor.copy(alpha = backgroundAlpha())
-                                else bottomSheetBackgroundColor,
-                            )
-                        },
+                        .background(if (LocalLiquidGlassEnabled.current) bottomSheetBackgroundColor.copy(alpha = backgroundAlpha) else bottomSheetBackgroundColor),
             ) {
                 when (playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
@@ -914,7 +897,7 @@ fun BottomSheetPlayer(
                         key(mediaMetadata?.id) {
                             val thumbnailUrl = mediaMetadata?.thumbnailUrl
                             if (thumbnailUrl != null) {
-                                Box(modifier = Modifier.graphicsLayer { alpha = backgroundAlpha(); clip = true }) {
+                                Box(modifier = Modifier.alpha(backgroundAlpha)) {
                                     AsyncImage(
                                         model =
                                             ImageRequest
@@ -968,7 +951,7 @@ fun BottomSheetPlayer(
                         // of repeated expand/collapse taps. The artwork itself
                         // stays visible in the center of the expanded player.
                         val showArtworkBackdrop = !glassMode && state.isExpanded && !thumbnailUrl.isNullOrBlank()
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = backgroundAlpha(); clip = true }) {
+                        Box(Modifier.fillMaxSize().alpha(backgroundAlpha)) {
                             Box(
                                 Modifier.fillMaxSize().background(
                                     Brush.verticalGradient(listOf(gradientTop, gradientMiddle, gradientBottom)),
@@ -1252,11 +1235,10 @@ fun BottomSheetPlayer(
             // sliders capture onSeek callbacks in pointerInput(valueRange).
             // Two consecutive songs may have identical durations.
             key(activeTimelineId) {
-            TimelineScope {
             when (if (LocalLiquidGlassEnabled.current) SliderStyle.SLIM else sliderStyle) {
                 SliderStyle.DEFAULT -> {
                     Slider(
-                        value = shownPosition().toFloat(),
+                        value = shownPosition.toFloat(),
                         valueRange = 0f..seekableDuration.toFloat(),
                         onValueChange = {
                             run {
@@ -1273,7 +1255,7 @@ fun BottomSheetPlayer(
                 SliderStyle.WAVY -> {
                     if (squigglySlider) {
                         SquigglySlider(
-                            value = shownPosition().toFloat(),
+                            value = shownPosition.toFloat(),
                             valueRange = 0f..seekableDuration.toFloat(),
                             onValueChange = {
                                 sliderPosition = it.toLong()
@@ -1286,7 +1268,7 @@ fun BottomSheetPlayer(
                         )
                     } else {
                         WavySlider(
-                            value = shownPosition().toFloat(),
+                            value = shownPosition.toFloat(),
                             valueRange = 0f..seekableDuration.toFloat(),
                             onValueChange = {
                                 sliderPosition = it.toLong()
@@ -1301,7 +1283,7 @@ fun BottomSheetPlayer(
                 }
 
                 SliderStyle.SLIM -> {
-                    val sliderValue = shownPosition().toFloat()
+                    val sliderValue = shownPosition.toFloat()
                     val sliderRange = 0f..seekableDuration.toFloat()
                     val sliderState = remember(sliderRange) {
                         SliderState(value = sliderValue, trackRange = sliderRange)
@@ -1332,7 +1314,6 @@ fun BottomSheetPlayer(
                 }
             }
             }
-            }
 
             Spacer(Modifier.height(4.dp))
 
@@ -1344,15 +1325,13 @@ fun BottomSheetPlayer(
                         .fillMaxWidth()
                         .padding(horizontal = PlayerHorizontalPadding + 4.dp),
             ) {
-                TimelineScope {
-                    Text(
-                        text = makeTimeString(shownPosition()),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextBackgroundColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = makeTimeString(shownPosition),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextBackgroundColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
                 Text(
                     text = if (seekableDuration > 0L) makeTimeString(seekableDuration) else "",
@@ -1741,7 +1720,8 @@ fun BottomSheetPlayer(
                                 .nestedScroll(state.preUpPostDownNestedScrollConnection),
                     ) {
                         // Remember lambdas to prevent unnecessary recomposition
-                        val sliderPositionProvider = remember(activeTimelineId) { { sliderPosition } }
+                        val currentSliderPosition by rememberUpdatedState(sliderPosition)
+                        val sliderPositionProvider = remember { { currentSliderPosition } }
                         val isExpandedProvider = remember(state) { { state.isExpanded } }
 
                         CompositionLocalProvider(
@@ -1765,7 +1745,9 @@ fun BottomSheetPlayer(
                                 songTitle = mediaMetadata?.title ?: currentSong?.song?.title,
                                 onVideoUnavailable = onVideoClipUnavailable,
                                 isCasting = isCasting,
-                                isExpanded = showExpandedControls,
+                                // Render controls as the sheet starts to open,
+                                // not only after the spring reaches its exact final anchor.
+                                isExpanded = state.progress >= 0.16f || state.isExpanded,
                                 isPlaying = isPlaying,
                                 showVideo = selectedVideoForTrack,
                                 onShowVideoChange = { selected ->
@@ -1826,7 +1808,8 @@ fun BottomSheetPlayer(
                         modifier = Modifier.weight(1f),
                     ) {
                         // Remember lambdas to prevent unnecessary recomposition
-                        val sliderPositionProvider = remember(activeTimelineId) { { sliderPosition } }
+                        val currentSliderPosition by rememberUpdatedState(sliderPosition)
+                        val sliderPositionProvider = remember { { currentSliderPosition } }
                         val isExpandedProvider = remember(state) { { state.isExpanded } }
 
                         CompositionLocalProvider(
@@ -1850,7 +1833,9 @@ fun BottomSheetPlayer(
                                 songTitle = mediaMetadata?.title ?: currentSong?.song?.title,
                                 onVideoUnavailable = onVideoClipUnavailable,
                                 isCasting = isCasting,
-                                isExpanded = showExpandedControls,
+                                // Render controls as the sheet starts to open,
+                                // not only after the spring reaches its exact final anchor.
+                                isExpanded = state.progress >= 0.16f || state.isExpanded,
                                 isPlaying = isPlaying,
                                 showVideo = selectedVideoForTrack,
                                 onShowVideoChange = { selected ->
@@ -1940,12 +1925,6 @@ fun BottomSheetPlayer(
         menuContent()
     }
     }
-}
-
-/** Own recomposition scope, so the running clock only refreshes what displays it. */
-@Composable
-private fun TimelineScope(content: @Composable () -> Unit) {
-    content()
 }
 
 @Composable

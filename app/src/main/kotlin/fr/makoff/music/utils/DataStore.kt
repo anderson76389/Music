@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.properties.ReadOnlyProperty
@@ -93,14 +92,6 @@ inline fun <reified T : Enum<T>> enumPreference(
     defaultValue: T,
 ) = ReadOnlyProperty<Any?, T> { _, _ -> context.dataStore[key].toEnum(defaultValue) }
 
-/**
- * Last preferences seen by the interface. New rows start from the saved value
- * instead of drawing the default first and being laid out a second time.
- */
-@Volatile
-@PublishedApi
-internal var latestPreferences: Preferences? = null
-
 @Composable
 fun <T> rememberPreference(
     key: Preferences.Key<T>,
@@ -112,10 +103,9 @@ fun <T> rememberPreference(
     val state =
         remember {
             context.dataStore.data
-                .onEach { latestPreferences = it }
                 .map { it[key] ?: defaultValue }
                 .distinctUntilChanged()
-        }.collectAsStateWithLifecycle(remember { latestPreferences?.get(key) ?: defaultValue })
+        }.collectAsStateWithLifecycle(defaultValue)
 
     return remember {
         object : MutableState<T> {
@@ -147,10 +137,9 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     val state =
         remember {
             context.dataStore.data
-                .onEach { latestPreferences = it }
                 .map { it[key].toEnum(defaultValue = defaultValue) }
                 .distinctUntilChanged()
-        }.collectAsStateWithLifecycle(remember { latestPreferences?.get(key).toEnum(defaultValue) })
+        }.collectAsStateWithLifecycle(defaultValue)
 
     return remember {
         object : MutableState<T> {

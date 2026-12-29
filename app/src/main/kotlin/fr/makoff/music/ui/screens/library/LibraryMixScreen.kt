@@ -5,7 +5,6 @@
 
 package fr.makoff.music.ui.screens.library
 
-import fr.makoff.music.ui.component.rememberAutoPlaylist
 import fr.makoff.music.ui.component.rememberFloatingButtonBackdrop
 import fr.makoff.music.ui.component.floatingButtonSource
 import fr.makoff.music.ui.component.FloatingMusicButton
@@ -83,6 +82,7 @@ import fr.makoff.music.constants.YtmSyncKey
 import fr.makoff.music.db.entities.Album
 import fr.makoff.music.db.entities.Artist
 import fr.makoff.music.db.entities.Playlist
+import fr.makoff.music.db.entities.PlaylistEntity
 import fr.makoff.music.db.entities.Song
 import fr.makoff.music.extensions.matchesNormalizedQuery
 import fr.makoff.music.extensions.normalizeForSearch
@@ -113,6 +113,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.time.LocalDateTime
+import java.util.UUID
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -166,16 +167,48 @@ fun LibraryMixScreen(
 
     val topSize by viewModel.topValue.collectAsStateWithLifecycle(initialValue = 50)
     val likedPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.liked))
+        Playlist(
+            playlist =
+                PlaylistEntity(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResource(R.string.liked),
+                ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val downloadPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.offline))
+        Playlist(
+            playlist =
+                PlaylistEntity(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResource(R.string.offline),
+                ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val topPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.my_top) + " $topSize")
+        Playlist(
+            playlist =
+                PlaylistEntity(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResource(R.string.my_top) + " $topSize",
+                ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val cachedPlaylist =
-        rememberAutoPlaylist(stringResource(R.string.cached_playlist))
+        Playlist(
+            playlist =
+                PlaylistEntity(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResource(R.string.cached_playlist),
+                ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
 
     val (showLiked) = rememberPreference(ShowLikedPlaylistKey, true)
@@ -195,14 +228,14 @@ fun LibraryMixScreen(
     val songs = viewModel.songs.collectAsStateWithLifecycle()
     val playlist = viewModel.playlists.collectAsStateWithLifecycle()
 
+    var allItems = albums.value + artist.value + playlist.value
     val locale = LocalLocale.current.platformLocale
     val collator = remember(locale) {
         Collator.getInstance(locale).apply {
             strength = Collator.PRIMARY
         }
     }
-    val allItems = remember(albums.value, artist.value, playlist.value, sortType, sortDescending, collator) {
-        val allItems = albums.value + artist.value + playlist.value
+    allItems =
         when (sortType) {
             MixSortType.CREATE_DATE -> {
                 allItems.sortedBy { item ->
@@ -239,11 +272,8 @@ fun LibraryMixScreen(
                 }
             }
         }.reversed(sortDescending)
-    }
 
-    val searchableItems = remember(allItems, songs.value, normalizedQuery) {
-        if (normalizedQuery.isBlank()) allItems else allItems + songs.value
-    }
+    val searchableItems = if (normalizedQuery.isBlank()) allItems else allItems + songs.value
 
     val filteredItems = remember(searchableItems, normalizedQuery, collator) {
         val matchedItems =
