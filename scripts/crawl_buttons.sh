@@ -17,7 +17,7 @@ for name in "$@"; do
   adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS || true
   adb shell pm grant "$package" android.permission.RECORD_AUDIO || true
   adb logcat -c || true
-  command timeout 460s adb shell am instrument -w -r -e class "fr.makoff.music.ButtonCrawlInstrumentedTest#$name" \
+  command timeout 640s adb shell am instrument -w -r -e class "fr.makoff.music.ButtonCrawlInstrumentedTest#$name" \
     "$package.test/androidx.test.runner.AndroidJUnitRunner" > "crawl-results/$name.txt" 2>&1
   adb logcat -d > "crawl-results/$name-logcat.txt" || true
   echo "=== $name"

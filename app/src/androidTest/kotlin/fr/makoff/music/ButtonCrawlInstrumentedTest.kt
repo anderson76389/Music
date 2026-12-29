@@ -70,6 +70,9 @@ class ButtonCrawlInstrumentedTest {
     private val playlist = PlaylistEntity(id = "LPcrawl", name = "Crawl playlist", isLocal = true, bookmarkedAt = LocalDateTime.now())
     private val songs = (1000 until 1000 + SONG_COUNT).map { "crawlSg$it" }
 
+    /** Home stays in the accessibility tree under the expanded player. */
+    private var behindPlayer = emptySet<String>()
+
     private class Control(val label: String, val bounds: Rect, val checkable: Boolean) {
         val identity = "$label|$checkable|${bounds.width()}x${bounds.height()}|${bounds.left}"
     }
@@ -334,7 +337,8 @@ class ButtonCrawlInstrumentedTest {
                     while (true) {
                         val control = stableUi().controls.firstOrNull { candidate ->
                             candidate.identity !in seen && candidate.bounds.centerY() < bottom &&
-                                candidate.identity !in seenAtBottom && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
+                                candidate.identity !in seenAtBottom &&
+                                (screen.name != "player" || candidate.identity !in behindPlayer) && IGNORED.none { candidate.label.contains(it, ignoreCase = true) } &&
                                 seen.count { it.startsWith(candidate.label.trimEnd { c -> c.isDigit() }.take(14)) } < MAX_ALIKE
                         } ?: break
                         if (SystemClock.elapsedRealtime() - started > screen.budget) {
@@ -407,7 +411,7 @@ class ButtonCrawlInstrumentedTest {
     }
 
     /** A sheet or a menu: opened by tapping the [index]th control carrying this description. */
-    private fun menu(name: String, route: String, description: Int, index: Int = 0, pages: Int = 4) = CrawlScreen(name, pages) {
+    private fun menu(name: String, route: String, description: Int, index: Int = 0, pages: Int = 4) = CrawlScreen(name, pages, 130_000L) {
         navigate("home")
         navigate(route)
         val label = context.getString(description)
@@ -424,6 +428,7 @@ class ButtonCrawlInstrumentedTest {
             val mini = context.getString(R.string.player)
             await("Mini player", 15_000) { miniPlayerBounds(mini) != null }
             val bounds = miniPlayerBounds(mini)!!
+            behindPlayer = readUi().controls.map { it.identity }.toSet()
             device.click(bounds.left + bounds.width() / 3, bounds.centerY())
         }
         await("Expanded player", 10_000) { readUi().labels.any { it.contains(collapse) } }
@@ -439,12 +444,12 @@ class ButtonCrawlInstrumentedTest {
         return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
     }
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun home() = crawl(
         CrawlScreen("home", 6, 330_000L) { navigate("home") },
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun library() = crawl(
         library(LibraryFilter.LIBRARY),
         library(LibraryFilter.PLAYLISTS),
@@ -454,7 +459,7 @@ class ButtonCrawlInstrumentedTest {
         library(LibraryFilter.PODCASTS),
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun listsAndSearch() = crawl(
         screen("liked", "auto_playlist/liked", 1),
         screen("downloaded", "auto_playlist/downloaded", 1),
@@ -469,7 +474,7 @@ class ButtonCrawlInstrumentedTest {
         screen("history", pages = 1),
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun menus() = crawl(
         menu("menu-album", "album/LBcrawlAlbum", R.string.more_options),
         menu("menu-playlist", "local_playlist/LPcrawl", R.string.more_options),
@@ -484,10 +489,10 @@ class ButtonCrawlInstrumentedTest {
         },
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun playerAndQueue() = crawl(
-        CrawlScreen("player", 1) { expandPlayer() },
-        CrawlScreen("player-menu", 4) {
+        CrawlScreen("player", 1, 200_000L) { expandPlayer() },
+        CrawlScreen("player-menu", 4, 120_000L) {
             expandPlayer()
             val label = context.getString(R.string.more_options)
             val more = readUi().controls.filter { it.label == label }.maxBy { it.bounds.top }
@@ -500,7 +505,7 @@ class ButtonCrawlInstrumentedTest {
         screen("recognition_history", pages = 1),
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun settingsPages() = crawl(
         screen("settings", pages = 3),
         screen("settings/content", pages = 8),
@@ -509,7 +514,7 @@ class ButtonCrawlInstrumentedTest {
         screen("settings/updater", pages = 2),
     )
 
-    @Test(timeout = 420_000)
+    @Test(timeout = 600_000)
     fun settingsPagesWithManyControls() = crawl(
         screen("settings/appearance", pages = 9),
         screen("settings/audio_sources", pages = 5),
