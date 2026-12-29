@@ -195,6 +195,9 @@ import fr.makoff.music.ui.screens.settings.DarkMode
 import fr.makoff.music.ui.theme.PlayerColorExtractor
 import fr.makoff.music.ui.theme.PlayerSliderColors
 import fr.makoff.music.ui.utils.ShowMediaInfo
+import fr.makoff.music.ui.utils.ScaledContent
+import fr.makoff.music.ui.utils.extendHorizontally
+import fr.makoff.music.ui.utils.playerScale
 import fr.makoff.music.utils.dataStore
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberEnumPreference
@@ -1694,6 +1697,8 @@ fun BottomSheetPlayer(
                 )
             }
             twoPanePlayer -> {
+                val scale = playerScale()
+                val enlarged = scale > 1f
                 // Calculate vertical padding like OuterTune
                 val density = LocalDensity.current
                 val verticalPadding =
@@ -1716,7 +1721,7 @@ fun BottomSheetPlayer(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
-                                .weight(if (wideVideoLandscape) 1.75f else 1f)
+                                .weight(if (wideVideoLandscape) 1.75f else if (enlarged) 1.1f else 1f)
                                 .nestedScroll(state.preUpPostDownNestedScrollConnection),
                     ) {
                         // Remember lambdas to prevent unnecessary recomposition
@@ -1777,12 +1782,21 @@ fun BottomSheetPlayer(
                             Modifier
                                 .weight(if (wideVideoLandscape) 0.75f else 1f, false)
                                 .then(if (wideVideoLandscape) Modifier else Modifier.animateContentSize())
-                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                                // Line the controls up with the cover, which sits below the player header.
+                                .padding(top = if (enlarged) PlayerHeaderHeight * scale else 0.dp),
                     ) {
                         Spacer(Modifier.weight(1f))
 
                         mediaMetadata?.let {
-                            controlsContent(it)
+                            ScaledContent(scale) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = if (enlarged) Modifier.extendHorizontally(16.dp) else Modifier,
+                                ) {
+                                    controlsContent(it)
+                                }
+                            }
                         }
 
                         Spacer(Modifier.weight(1f))
@@ -1915,7 +1929,8 @@ fun BottomSheetPlayer(
             BottomSheetMenu(state = playerMenuState)
         }
     }
-    if (glassMode) {
+    // In light mode the menu keeps the app theme instead of the dark player palette.
+    if (glassMode && useDarkTheme) {
         fr.makoff.music.ui.theme.MusicTheme(
             darkTheme = true,
             themeColor = glassQueueAccent,

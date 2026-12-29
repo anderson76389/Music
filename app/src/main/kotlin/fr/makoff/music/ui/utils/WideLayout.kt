@@ -8,12 +8,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,15 @@ internal object WideLayoutPolicy {
             .coerceAtLeast(HeaderPaneMinWidth.roundToPx())
             .coerceAtMost(availableWidth)
 
+    /** An unfolded display is held further away: grow the player with the room it has. */
+    fun playerScale(widthDp: Int, heightDp: Int): Float =
+        when {
+            !isUnfolded(widthDp, heightDp) -> 1f
+            widthDp >= 840 -> 1.35f
+            widthDp >= 700 -> 1.2f
+            else -> 1.1f
+        }
+
     /** Share of the width taken by one column of a horizontally scrolling song grid. */
     fun songColumnFraction(availableWidth: Dp): Float = if (availableWidth >= 560.dp) 0.475f else 0.9f
 
@@ -57,6 +68,30 @@ fun isUnfoldedWindow(): Boolean {
     val configuration = LocalConfiguration.current
     return WideLayoutPolicy.isUnfolded(configuration.screenWidthDp, configuration.screenHeightDp)
 }
+
+@Composable
+fun playerScale(): Float {
+    val configuration = LocalConfiguration.current
+    return WideLayoutPolicy.playerScale(configuration.screenWidthDp, configuration.screenHeightDp)
+}
+
+/** Enlarges icons, texts and touch targets alike, unlike a drawing scale which would blur them. */
+@Composable
+fun ScaledContent(scale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density * scale, density.fontScale),
+        content = content,
+    )
+}
+
+/** Lets the content reach into the empty margins on both sides. */
+fun Modifier.extendHorizontally(margin: Dp): Modifier =
+    layout { measurable, constraints ->
+        val extra = margin.roundToPx()
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + extra * 2))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+    }
 
 @Composable
 fun canShowHeaderPane(): Boolean {

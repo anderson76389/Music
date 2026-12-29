@@ -40,6 +40,13 @@ class WideLayoutPolicyTest {
     }
 
     @Test
+    fun `player only grows once unfolded`() {
+        assertEquals(1.2f, WideLayoutPolicy.playerScale(724, 784))
+        assertEquals("folded", 1f, WideLayoutPolicy.playerScale(360, 806))
+        assertEquals("phone in landscape", 1f, WideLayoutPolicy.playerScale(806, 360))
+    }
+
+    @Test
     fun `artist photo leaves room for the songs once unfolded`() {
         assertTrue(WideLayoutPolicy.artistImageHeight(724.dp, 784) < 784.dp * 0.6f)
     }

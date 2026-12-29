@@ -118,6 +118,8 @@ data class MediaItemsData(
     val currentIndex: Int
 )
 
+private val UnfoldedCoverPadding = 16.dp
+
 /**
  * Calculate thumbnail dimensions once based on container size.
  * This function is marked as @Stable to indicate it produces stable results.
@@ -238,6 +240,7 @@ fun Thumbnail(
     val glass = LocalLiquidGlassEnabled.current
     val config = LocalConfiguration.current
     val unfoldedCanvas = config.screenWidthDp >= 600 && config.screenHeightDp >= 560
+    val coverPadding = if (unfoldedCanvas && isLandscape) UnfoldedCoverPadding else PlayerHorizontalPadding
     val playerBackground = if (glass) PlayerBackgroundStyle.GRADIENT else selectedPlayerBackground
 
     // Pre-calculate text color based on background style
@@ -380,11 +383,12 @@ fun Thumbnail(
                     }
                 ) {
                     // Calculate dimensions once per size change, considering landscape mode
-                    val dimensions = remember(maxWidth, maxHeight, isLandscape, glass, showPlayerModeBar) {
+                    val dimensions = remember(maxWidth, maxHeight, isLandscape, glass, showPlayerModeBar, coverPadding) {
                         val calculated = calculateThumbnailDimensions(
                             containerWidth = maxWidth,
                             containerHeight = maxHeight,
                             isLandscape = isLandscape,
+                            horizontalPadding = coverPadding,
                             cornerRadius = if (glass) 6.dp else ThumbnailCornerRadius,
                         )
                         if (glass || showPlayerModeBar) {
@@ -416,7 +420,7 @@ fun Thumbnail(
                         flingBehavior = rememberSnapFlingBehavior(thumbnailSnapLayoutInfoProvider),
                         userScrollEnabled = isScrollEnabled,
                         modifier = if (isLandscape) {
-                            Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
+                            Modifier.size(dimensions.thumbnailSize + (coverPadding * 2))
                         } else {
                             Modifier.fillMaxSize()
                         }
@@ -543,6 +547,7 @@ private fun ThumbnailItem(
     val incrementalSeekSkipEnabled by rememberPreference(SeekExtraSeconds, defaultValue = false)
     val config = LocalConfiguration.current
     val unfoldedCanvas = config.screenWidthDp >= 600 && config.screenHeightDp >= 560
+    val coverPadding = if (unfoldedCanvas && isLandscape) UnfoldedCoverPadding else PlayerHorizontalPadding
     var skipMultiplier by remember { mutableIntStateOf(1) }
     var lastTapTime by remember { mutableLongStateOf(0L) }
     val coverToggleLabel = stringResource(R.string.player_cover_toggle)
@@ -551,14 +556,14 @@ private fun ThumbnailItem(
         modifier = modifier
             .then(
                 if (isLandscape) {
-                    Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
+                    Modifier.size(dimensions.thumbnailSize + (coverPadding * 2))
                 } else {
                     Modifier
                         .width(dimensions.itemWidth)
                         .fillMaxSize()
                 }
             )
-            .padding(horizontal = if (immersive) 0.dp else PlayerHorizontalPadding)
+            .padding(horizontal = if (immersive) 0.dp else coverPadding)
             .then(
                 if (unfoldedCanvas) Modifier
                 else Modifier.graphicsLayer {

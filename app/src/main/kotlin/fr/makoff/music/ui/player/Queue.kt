@@ -122,6 +122,8 @@ import fr.makoff.music.ui.menu.PlayerMenu
 import fr.makoff.music.ui.menu.QueueMenu
 import fr.makoff.music.ui.menu.SelectionMediaMetadataMenu
 import fr.makoff.music.ui.utils.ShowMediaInfo
+import fr.makoff.music.ui.utils.isUnfoldedWindow
+import fr.makoff.music.ui.utils.playerScale
 import fr.makoff.music.utils.dataStore
 import fr.makoff.music.utils.makeTimeString
 import fr.makoff.music.utils.rememberPreference
@@ -233,15 +235,16 @@ fun Queue(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 30.dp, vertical = 12.dp)
+                            .padding(horizontal = if (isUnfoldedWindow()) 20.dp else 30.dp, vertical = 12.dp)
                             .windowInsetsPadding(
                                 WindowInsets.systemBars.only(
                                     WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                                 ),
                             ),
                 ) {
-                    val buttonSize = 42.dp
-                    val iconSize = 24.dp
+                    val scale = playerScale()
+                    val buttonSize = 42.dp * scale
+                    val iconSize = 24.dp * scale
                     val queueShape =
                         RoundedCornerShape(
                             topStart = 50.dp,

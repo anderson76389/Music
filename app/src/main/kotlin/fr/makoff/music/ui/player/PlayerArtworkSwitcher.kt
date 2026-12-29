@@ -66,6 +66,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import fr.makoff.music.R
 import fr.makoff.music.constants.PlayerVideoThemeMode
 import fr.makoff.music.playback.PlayerConnection
+import fr.makoff.music.ui.utils.ScaledContent
+import fr.makoff.music.ui.utils.playerScale
 import kotlinx.coroutines.delay
 
 /**
@@ -192,7 +194,9 @@ internal fun PlayerArtworkSwitcher(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (isExpanded) {
-            topBar(Modifier.fillMaxWidth().padding(top = 4.dp))
+            ScaledContent(if (isLandscape) playerScale() else 1f) {
+                topBar(Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
         }
         Box(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -202,6 +206,8 @@ internal fun PlayerArtworkSwitcher(
         }
     }
 }
+
+internal val PlayerHeaderHeight = 62.dp
 
 /**
  * Single top toolbar. When Son/Vidéo is available, its icons replace the
@@ -229,7 +235,7 @@ private fun PlayerModeTopBar(
     // Place the selector in the absolute horizontal center. A Row with a
     // weighted center shifts when Cast is hidden or resized by the host.
     Box(
-        modifier = modifier.fillMaxWidth().height(62.dp).padding(horizontal = 8.dp),
+        modifier = modifier.fillMaxWidth().height(PlayerHeaderHeight).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         when (headerMode) {
