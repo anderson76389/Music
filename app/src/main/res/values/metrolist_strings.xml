@@ -1142,7 +1142,6 @@
     <string name="download_diag_field_engine">Source</string>
     <string name="download_diag_field_place">Emplacement</string>
     <string name="download_diag_field_stage">Étape bloquée</string>
-    <string name="download_diag_field_cause">Cause</string>
     <string name="download_diag_place_app">Dans l’application</string>
     <string name="download_diag_stage_transfer">Téléchargement depuis YouTube</string>
     <string name="download_diag_stage_tagging">Ajout de la pochette et des informations</string>
