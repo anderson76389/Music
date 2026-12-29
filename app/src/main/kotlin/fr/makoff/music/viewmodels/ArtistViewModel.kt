@@ -309,9 +309,9 @@ class ArtistViewModel @Inject constructor(
                 Timber.d("[CHANNEL_TOGGLE] No artist and shouldBeSubscribed=false, nothing to do")
             }
 
-            Timber.d("[CHANNEL_TOGGLE] Calling syncUtils.subscribeChannel($channelId, $shouldBeSubscribed)")
+            Timber.d("[CHANNEL_TOGGLE] Calling syncUtils.subscribeArtist($artistId, $shouldBeSubscribed)")
             // Sync with YouTube (handles login check internally)
-            syncUtils.subscribeChannel(channelId, shouldBeSubscribed)
+            syncUtils.subscribeArtist(artistId, shouldBeSubscribed)
         }
     }
 }

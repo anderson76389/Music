@@ -108,6 +108,7 @@ import fr.makoff.music.innertube.models.YTItem
 import fr.makoff.music.innertube.utils.completed
 import fr.makoff.music.innertube.utils.parseCookieString
 import fr.makoff.music.LocalDatabase
+import fr.makoff.music.LocalSyncUtils
 import fr.makoff.music.LocalArtistNameAliases
 import fr.makoff.music.LocalPlayerAwareWindowInsets
 import fr.makoff.music.LocalPlayerConnection
@@ -225,6 +226,7 @@ fun CommunityPlaylistCard(
 
     val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsStateWithLifecycle(initialValue = null)
     val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
+    val syncUtils = LocalSyncUtils.current
 
     Card(
         modifier =
@@ -416,6 +418,7 @@ fun CommunityPlaylistCard(
 
                 IconButton(
                     onClick = {
+                        syncUtils.bookmarkPlaylist(item.playlist.id, dbPlaylist?.playlist?.bookmarkedAt == null)
                         scope.launch(Dispatchers.IO) {
                             if (dbPlaylist?.playlist == null) {
                                 val playlistEntity =
@@ -423,6 +426,7 @@ fun CommunityPlaylistCard(
                                         name = item.playlist.title,
                                         browseId = item.playlist.id,
                                         thumbnailUrl = item.playlist.thumbnail,
+                                        isEditable = item.playlist.isEditable,
                                         remoteSongCount =
                                             item.playlist.songCountText
                                                 ?.split(" ")
@@ -431,7 +435,7 @@ fun CommunityPlaylistCard(
                                         playEndpointParams = item.playlist.playEndpoint?.params,
                                         shuffleEndpointParams = item.playlist.shuffleEndpoint?.params,
                                         radioEndpointParams = item.playlist.radioEndpoint?.params,
-                                    ).toggleLike()
+                                    ).localToggleLike()
                                 val songMetadata =
                                     item.songs
                                         .ifEmpty {
@@ -456,7 +460,7 @@ fun CommunityPlaylistCard(
                             } else {
                                 database.transaction {
                                     val currentPlaylist = dbPlaylist?.playlist ?: return@transaction
-                                    update(currentPlaylist.toggleLike())
+                                    update(currentPlaylist.localToggleLike())
                                 }
                             }
                         }

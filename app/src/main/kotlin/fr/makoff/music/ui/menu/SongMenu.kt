@@ -441,35 +441,7 @@ fun SongMenu(
                                 ),
                             )
                         }
-                        coroutineScope.launch(Dispatchers.IO) {
-                            if (isCurrentlySaved) {
-                                val setVideoIdEntity = database.getSetVideoId(song.id)
-                                val setVideoId = setVideoIdEntity?.setVideoId
-                                if (setVideoId != null) {
-                                    YouTube
-                                        .removeEpisodeFromSavedEpisodes(song.id, setVideoId)
-                                        .onSuccess {
-                                            Timber.d("[EPISODE_SAVE] Removed episode from Episodes for Later: ${song.id}")
-                                        }.onFailure { e ->
-                                            Timber.e(e, "[EPISODE_SAVE] Failed to remove episode: ${song.id}")
-                                            withContext(Dispatchers.Main) {
-                                                Toast.makeText(context, R.string.error_episode_remove, Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                }
-                            } else {
-                                YouTube
-                                    .addEpisodeToSavedEpisodes(song.id)
-                                    .onSuccess {
-                                        Timber.d("[EPISODE_SAVE] Saved episode to Episodes for Later: ${song.id}")
-                                    }.onFailure { e ->
-                                        Timber.e(e, "[EPISODE_SAVE] Failed to save episode: ${song.id}")
-                                        withContext(Dispatchers.Main) {
-                                            Toast.makeText(context, R.string.error_episode_save, Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                            }
-                        }
+                        syncUtils.saveEpisode(song.id, !isCurrentlySaved)
                     } else {
                         // Read-and-toggle atomically: a rapid second tap must not
                         // reuse stale Compose state. SyncUtils is the ONLY sender
@@ -477,7 +449,7 @@ fun SongMenu(
                         coroutineScope.launch(Dispatchers.IO) {
                             val updated = database.withTransaction {
                                 songEntity(song.id)?.let { current ->
-                                    current.toggleLike(syncToYouTube = false)
+                                    current.toggleLike()
                                         .also(::update)
                                 }
                             }
@@ -709,8 +681,7 @@ fun SongMenu(
                                             }
 
                                             // Sync with YouTube (handles login check internally)
-                                            val setVideoId = if (isEpisodeSaved) database.getSetVideoId(song.id)?.setVideoId else null
-                                            syncUtils.saveEpisode(song.id, shouldBeSaved, setVideoId)
+                                            syncUtils.saveEpisode(song.id, shouldBeSaved)
                                         }
                                         onDismiss()
                                     },
@@ -746,20 +717,9 @@ fun SongMenu(
                                         )
                                     },
                                     onClick = {
-                                        val currentSong = song.song
-                                        val isInLibrary = currentSong.inLibrary != null
-                                        val token =
-                                            if (isInLibrary) currentSong.libraryRemoveToken else currentSong.libraryAddToken
-
-                                        token?.let {
-                                            coroutineScope.launch {
-                                                YouTube.feedback(listOf(it))
-                                            }
-                                        }
-
-                                        database.query {
-                                            update(song.song.toggleLibrary())
-                                        }
+                                        val toggled = song.song.toggleLibrary()
+                                        database.query { update(toggled) }
+                                        syncUtils.setLibraryMembership(song.id, toggled.inLibrary != null)
                                     },
                                 ),
                             )
@@ -805,13 +765,7 @@ fun SongMenu(
                                                 delete(ps.map.copy(position = Int.MAX_VALUE))
                                             }
                                             playlistBrowseId?.let { browseId ->
-                                                syncUtils.scheduleRemoveFromPlaylist(
-                                                    browseId,
-                                                    ps.map.songId,
-                                                    ps.map.playlistId
-                                                ) {
-                                                    capturedSetVideoId
-                                                }
+                                                syncUtils.removeFromPlaylist(browseId, ps.map.songId, capturedSetVideoId)
                                             }
                                             onDismiss()
                                         }

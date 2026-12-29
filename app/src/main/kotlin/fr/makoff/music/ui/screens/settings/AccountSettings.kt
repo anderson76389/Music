@@ -62,6 +62,12 @@ import fr.makoff.music.constants.InnerTubeCookieKey
 import fr.makoff.music.constants.UseLoginForBrowse
 import fr.makoff.music.constants.VisitorDataKey
 import fr.makoff.music.constants.YtmSyncKey
+import fr.makoff.music.constants.LastFullSyncKey
+import fr.makoff.music.LocalSyncUtils
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import fr.makoff.music.ui.component.DefaultDialog
 import fr.makoff.music.ui.component.InfoLabel
 import fr.makoff.music.ui.component.Material3SettingsGroup
@@ -93,6 +99,8 @@ fun AccountSettings(
     }
     val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
     val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
+    val sessionExpired by LocalSyncUtils.current.sessionExpired.collectAsStateWithLifecycle()
+    val (lastFullSync) = rememberPreference(LastFullSyncKey, 0L)
 
     val homeViewModel: HomeViewModel = hiltViewModel()
     val accountSettingsViewModel: AccountSettingsViewModel = hiltViewModel()
@@ -361,6 +369,32 @@ fun AccountSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.yt_sync)) },
+                    description = when {
+                        !isLoggedIn -> null
+                        sessionExpired -> {
+                            { Text(stringResource(R.string.sync_session_expired), color = MaterialTheme.colorScheme.error) }
+                        }
+                        lastFullSync > 0L -> {
+                            {
+                                val syncedAt = LocalDateTime.ofEpochSecond(lastFullSync, 0, ZoneOffset.UTC)
+                                Text(
+                                    stringResource(
+                                        R.string.last_synced_at,
+                                        syncedAt.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
+                                    ),
+                                )
+                            }
+                        }
+                        else -> null
+                    },
+                    onClick = if (isLoggedIn && sessionExpired) {
+                        {
+                            onClose()
+                            navController.navigate("login")
+                        }
+                    } else {
+                        null
+                    },
                     icon = painterResource(R.drawable.cached),
                     trailingContent = {
                         Switch(

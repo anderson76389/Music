@@ -69,8 +69,10 @@ import fr.makoff.music.innertube.pages.SearchResult
 import fr.makoff.music.innertube.pages.SearchSuggestionPage
 import fr.makoff.music.innertube.pages.SearchSummary
 import fr.makoff.music.innertube.pages.SearchSummaryPage
+import fr.makoff.music.innertube.utils.completed
 import fr.makoff.music.innertubex.models.YouTubeClient.Companion.WEB
 import fr.makoff.music.innertubex.models.YouTubeClient.Companion.WEB_REMIX
+import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
@@ -94,7 +96,16 @@ import kotlin.random.Random
  * Modified from [ViMusic](https://github.com/vfsfitvnm/ViMusic)
  */
 object YouTube {
-    private val innerTube = InnerTube()
+    /** Lists that exist only for a signed-in account: liked songs and episodes for later. */
+    private val ACCOUNT_PLAYLISTS = setOf("LM", "SE")
+    private const val MAX_LIST_PAGES = 200
+
+    private var innerTube = InnerTube()
+
+    /** Lets tests stand in for YouTube. */
+    fun useTransportForTesting(client: HttpClient) {
+        innerTube = InnerTube(client)
+    }
 
     var locale: YouTubeLocale
         get() = innerTube.locale
@@ -982,6 +993,7 @@ object YouTube {
                         browseId = "VL$playlistId",
                         setLogin = true,
                     ).body<BrowseResponse>()
+            if (playlistId in ACCOUNT_PLAYLISTS) response.requireSignedIn()
             val base =
                 response.contents
                     ?.twoColumnBrowseResultsRenderer
@@ -1049,6 +1061,35 @@ object YouTube {
                 ?.avatarViewModel?.image?.sources?.firstOrNull()
                 ?.url
 
+            val rows = run {
+                val twoColShelf =
+                    response.contents
+                        ?.twoColumnBrowseResultsRenderer
+                        ?.secondaryContents
+                        ?.sectionListRenderer
+                        ?.contents
+                        ?.firstOrNull()
+                val twoColContents =
+                    twoColShelf?.musicPlaylistShelfRenderer?.contents
+                        ?: twoColShelf?.musicShelfRenderer?.contents
+                val singleColShelf =
+                    response.contents
+                        ?.singleColumnBrowseResultsRenderer
+                        ?.tabs
+                        ?.firstOrNull()
+                        ?.tabRenderer
+                        ?.content
+                        ?.sectionListRenderer
+                        ?.contents
+                        ?.firstOrNull()
+                val singleColContents =
+                    singleColShelf?.musicPlaylistShelfRenderer?.contents
+                        ?: singleColShelf?.musicShelfRenderer?.contents
+                (twoColContents ?: singleColContents)
+                    ?.getItems()
+                    ?: emptyList()
+            }
+
             PlaylistPage(
                 playlist =
                     PlaylistItem(
@@ -1062,12 +1103,7 @@ object YouTube {
                             (header?.secondSubtitle
                                 ?: response.header?.musicHeaderRenderer?.secondSubtitle)
                                 ?.runs
-                                ?.findLast {
-                                    it.text.any { c -> c.isDigit() } &&
-                                        !it.text.contains("view", ignoreCase = true) &&
-                                        !it.text.contains("hour", ignoreCase = true) &&
-                                        !it.text.contains("minute", ignoreCase = true)
-                                }?.text,
+                                .let(PlaylistPage::songCountText),
                         thumbnail =
                             header?.thumbnail
                                 ?.musicThumbnailRenderer
@@ -1104,35 +1140,8 @@ object YouTube {
                         description = description,
                         authorAvatarUrl = authorAvatarUrl,
                     ),
-                songs = run {
-                    val twoColShelf =
-                        response.contents
-                            ?.twoColumnBrowseResultsRenderer
-                            ?.secondaryContents
-                            ?.sectionListRenderer
-                            ?.contents
-                            ?.firstOrNull()
-                    val twoColContents =
-                        twoColShelf?.musicPlaylistShelfRenderer?.contents
-                            ?: twoColShelf?.musicShelfRenderer?.contents
-                    val singleColShelf =
-                        response.contents
-                            ?.singleColumnBrowseResultsRenderer
-                            ?.tabs
-                            ?.firstOrNull()
-                            ?.tabRenderer
-                            ?.content
-                            ?.sectionListRenderer
-                            ?.contents
-                            ?.firstOrNull()
-                    val singleColContents =
-                        singleColShelf?.musicPlaylistShelfRenderer?.contents
-                            ?: singleColShelf?.musicShelfRenderer?.contents
-                    (twoColContents ?: singleColContents)
-                        ?.getItems()
-                        ?.mapNotNull { PlaylistPage.fromMusicResponsiveListItemRenderer(it) }
-                        ?: emptyList()
-                },
+                songs = rows.mapNotNull { PlaylistPage.fromMusicResponsiveListItemRenderer(it) },
+                rowCount = rows.size,
                 songsContinuation = run {
                     val twoColShelf =
                         response.contents
@@ -1211,10 +1220,8 @@ object YouTube {
 
             val allContents = mainContents + shelfContents + musicShelfContinuationContents + appendedContents
 
-            val songs =
-                allContents
-                    .mapNotNull { content: MusicShelfRenderer.Content -> content.musicResponsiveListItemRenderer }
-                    .mapNotNull { renderer -> PlaylistPage.fromMusicResponsiveListItemRenderer(renderer) }
+            val rows = allContents.getItems()
+            val songs = rows.mapNotNull { renderer -> PlaylistPage.fromMusicResponsiveListItemRenderer(renderer) }
 
             val nextContinuation =
                 response.continuationContents
@@ -1234,6 +1241,7 @@ object YouTube {
             PlaylistContinuationPage(
                 songs = songs,
                 continuation = nextContinuation,
+                rowCount = rows.size,
             )
         }
 
@@ -1828,6 +1836,7 @@ object YouTube {
                         browseId = browseId,
                         setLogin = true,
                     ).body<BrowseResponse>()
+                    .requireSignedIn()
 
             val isUploaded = browseId.startsWith("FEmusic_library_privately_owned")
             val tab =
@@ -1882,7 +1891,9 @@ object YouTube {
                             playlistShelfRenderer.contents
                                 .getItems()
                                 .mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it, isUploaded) },
-                        continuation = playlistShelfRenderer.continuations?.getContinuation(),
+                        continuation =
+                            playlistShelfRenderer.contents.getContinuation()
+                                ?: playlistShelfRenderer.continuations?.getContinuation(),
                     )
                 }
 
@@ -1895,7 +1906,9 @@ object YouTube {
                         }
                     LibraryPage(
                         items = parsedItems,
-                        continuation = musicShelfRenderer.continuations?.getContinuation(),
+                        continuation =
+                            musicShelfRenderer.contents?.getContinuation()
+                                ?: musicShelfRenderer.continuations?.getContinuation(),
                     )
                 }
 
@@ -1914,33 +1927,38 @@ object YouTube {
                     continuation = continuation,
                     setLogin = true,
                 ).body<BrowseResponse>()
+                .requireSignedIn()
 
-            val contents = response.continuationContents
+        val grid = response.continuationContents?.gridContinuation
+        val shelf = response.continuationContents?.musicShelfContinuation
+        val playlistShelf = response.continuationContents?.musicPlaylistShelfContinuation
+        val appended =
+            response.onResponseReceivedActions
+                ?.mapNotNull { it.appendContinuationItemsAction?.continuationItems }
+                ?.flatten()
 
-            when {
-                contents?.gridContinuation != null -> {
-                    LibraryContinuationPage(
-                        items =
-                            contents.gridContinuation.items
-                                .mapNotNull(GridRenderer.Item::musicTwoRowItemRenderer)
-                                .mapNotNull { LibraryPage.fromMusicTwoRowItemRenderer(it) },
-                        continuation = contents.gridContinuation.continuations?.getContinuation(),
-                    )
+        if (grid != null) {
+            LibraryContinuationPage(
+                items =
+                    grid.items
+                        .mapNotNull(GridRenderer.Item::musicTwoRowItemRenderer)
+                        .mapNotNull { LibraryPage.fromMusicTwoRowItemRenderer(it) },
+                continuation = grid.continuations?.getContinuation(),
+            )
+        } else {
+            // An answer without any known list must fail: the caller would take a cut list for a full one.
+            val contents =
+                checkNotNull(shelf?.contents ?: playlistShelf?.contents ?: appended) {
+                    "Library continuation without content"
                 }
-
-                else -> { // contents?.musicShelfContinuation != null
-                    LibraryContinuationPage(
-                        items =
-                            contents
-                                ?.musicShelfContinuation
-                                ?.contents!!
-                                .mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
-                                .mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it, isUploaded) },
-                        continuation = contents.musicShelfContinuation.continuations?.getContinuation(),
-                    )
-                }
-            }
+            LibraryContinuationPage(
+                items = contents.getItems().mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it, isUploaded) },
+                continuation =
+                    contents.getContinuation()
+                        ?: (shelf?.continuations ?: playlistShelf?.continuations)?.getContinuation(),
+            )
         }
+    }
 
     suspend fun getChartsPage(continuation: String? = null): Result<ChartsPage> =
         runCatching {
@@ -2188,6 +2206,7 @@ object YouTube {
                         browseId = "FEmusic_history",
                         setLogin = true,
                     ).body<BrowseResponse>()
+                    .requireSignedIn()
 
             HistoryPage(
                 sections =
@@ -2289,6 +2308,7 @@ object YouTube {
                         browseId = "FEmusic_library_non_music_audio_channels_list",
                         setLogin = true,
                     ).body<BrowseResponse>()
+                    .requireSignedIn()
 
             val contentList =
                 response.contents
@@ -2354,6 +2374,7 @@ object YouTube {
                         browseId = "FEmusic_library_non_music_audio_list",
                         setLogin = true,
                     ).body<BrowseResponse>()
+                    .requireSignedIn()
 
             val contents =
                 response.contents
@@ -2388,7 +2409,10 @@ object YouTube {
 
             LibraryPage(
                 items = items,
-                continuation = null,
+                continuation =
+                    contents?.gridRenderer?.continuations?.getContinuation()
+                        ?: contents?.musicShelfRenderer?.contents?.getContinuation()
+                        ?: contents?.musicShelfRenderer?.continuations?.getContinuation(),
             )
         }.also { result ->
             result.onFailure { e -> Timber.e(e, "[PODCAST_API] libraryPodcastEpisodes FAILED") }
@@ -2402,7 +2426,7 @@ object YouTube {
      */
     suspend fun savedPodcastShows(): Result<List<PodcastItem>> =
         runCatching {
-            val libraryPage = libraryPodcastEpisodes().getOrThrow()
+            val libraryPage = libraryPodcastEpisodes().completed().getOrThrow()
             libraryPage.items.filterIsInstance<PodcastItem>()
         }
 
@@ -2704,6 +2728,7 @@ object YouTube {
                         browseId = "VLSE",
                         setLogin = true,
                     ).body<BrowseResponse>()
+                    .requireSignedIn()
 
             // VLSE uses musicPlaylistShelfRenderer, not musicShelfRenderer
             val contents =
@@ -2719,7 +2744,7 @@ object YouTube {
                     ?: contents?.musicShelfRenderer?.contents
 
             // Parse musicResponsiveListItemRenderer (standard playlist format)
-            shelfContents
+            val firstPage = shelfContents
                 ?.mapNotNull { it.musicResponsiveListItemRenderer }
                 ?.mapNotNull { renderer ->
                     val videoId = renderer.videoId ?: return@mapNotNull null
@@ -2772,6 +2797,19 @@ object YouTube {
                         isEpisode = true,
                     )
                 } ?: emptyList()
+
+            val episodes = firstPage.toMutableList()
+            var continuation =
+                shelfContents?.getContinuation()
+                    ?: contents?.musicPlaylistShelfRenderer?.continuations?.getContinuation()
+            var pages = 0
+            while (continuation != null) {
+                check(pages++ < MAX_LIST_PAGES) { "Episodes for later pagination did not end" }
+                val page = playlistContinuation(continuation).getOrThrow()
+                episodes += page.songs.map { it.copy(isEpisode = true) }
+                continuation = page.continuation
+            }
+            episodes
         }
 
     suspend fun getChannelId(browseId: String): String {
@@ -2781,12 +2819,19 @@ object YouTube {
         return ""
     }
 
+    /** Returns the setVideoId of the new entry when YouTube states it. */
     suspend fun addToPlaylist(
         playlistId: String,
         videoId: String,
-    ) = runCatching {
-        innerTube.addToPlaylist(WEB_REMIX, playlistId, videoId)
-    }
+    ): Result<String?> =
+        runCatching {
+            innerTube
+                .addToPlaylist(WEB_REMIX, playlistId, videoId)
+                .body<EditPlaylistResponse>()
+                .requireApplied()
+                .playlistEditResults
+                ?.firstNotNullOfOrNull { it.playlistEditVideoAddedResultData?.setVideoId }
+        }
 
     suspend fun addPlaylistToPlaylist(
         playlistId: String,
@@ -2800,7 +2845,10 @@ object YouTube {
         videoId: String,
         setVideoId: String,
     ) = runCatching {
-        innerTube.removeFromPlaylist(WEB_REMIX, playlistId, videoId, setVideoId)
+        innerTube
+            .removeFromPlaylist(WEB_REMIX, playlistId, videoId, setVideoId)
+            .body<EditPlaylistResponse>()
+            .requireApplied()
     }
 
     suspend fun moveSongPlaylist(

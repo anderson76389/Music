@@ -217,7 +217,7 @@ val LastMonthlyMostPlaylistSyncKey = longPreferencesKey("last_monthly_most_playl
 val ShowMostStatsPlaylistsKey = booleanPreferencesKey("show_most_stats_playlists")
 
 // Sync cooldown in seconds (30 minutes)
-const val SYNC_COOLDOWN = 30 * 60L
+const val SYNC_COOLDOWN = 15 * 60L
 
 val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
 val AlbumViewTypeKey = stringPreferencesKey("albumViewType")

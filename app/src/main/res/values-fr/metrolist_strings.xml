@@ -104,6 +104,8 @@
     <string name="import_online">Importer une playlist M3U</string>
     <string name="import_csv">Importer une playlist CSV</string>
     <string name="yt_sync">Synchronisation automatique avec le compte</string>
+    <string name="sync_session_expired">Session YouTube Music expirée : plus rien ne se synchronise. Reconnecte-toi.</string>
+    <string name="last_synced_at">Dernière synchronisation : %1$s</string>
     <string name="more_content">Plus de contenu</string>
     <string name="new_player_design">Nouveau design du lecteur</string>
     <string name="swipe_sensitivity">Sensibilité du balayage du mini-lecteur</string>

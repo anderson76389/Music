@@ -29,6 +29,9 @@ internal class YouTubeListeningHistoryReporter(
         val playbackUrl: String?,
         val watchtimeUrl: String?,
         val format: Int? = null,
+        /** Issued to the signed-in web client. Audio often comes from a client without an account,
+         * whose addresses do not count as listening for the user. */
+        val isAccountBound: Boolean = false,
     )
 
     data class Sample(
@@ -180,3 +183,7 @@ internal class YouTubeListeningHistoryReporter(
             id.length == 11 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
     }
 }
+
+/** The web player is renewed daily; YouTube Music accepts yesterday's version number. */
+internal fun webPlayerSignatureTimestamp(nowMs: Long = System.currentTimeMillis()): Int =
+    (nowMs / 86_400_000L).toInt() - 1

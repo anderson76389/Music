@@ -285,7 +285,7 @@ fun AlbumMenu(
                     IconButton(
                         onClick = {
                             val selected = album.album
-                            syncUtils.bookmarkAlbum(selected.id, selected.playlistId, selected.bookmarkedAt == null)
+                            syncUtils.bookmarkAlbum(selected.id, selected.bookmarkedAt == null)
                             database.query {
                                 update(selected.localToggleLike())
                             }

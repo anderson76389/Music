@@ -2022,7 +2022,7 @@ class MusicService :
                         expectedGeneration = cacheGeneration,
                     )
                     if (cached) {
-                        // Prefetched songs must retain the same authenticated
+                        // Prefetched songs must retain the same
                         // history-tracking metadata as normally fetched songs.
                         stream.playbackTracking?.let { tracking ->
                             if (tracking.videostatsPlaybackUrl?.baseUrl != null ||
@@ -2032,6 +2032,7 @@ class MusicService :
                                     playbackUrl = tracking.videostatsPlaybackUrl?.baseUrl,
                                     watchtimeUrl = tracking.videostatsWatchtimeUrl?.baseUrl,
                                     format = stream.format.itag,
+                                    isAccountBound = stream.streamClient == YouTubeClient.WEB_REMIX.clientName,
                                 )
                             }
                         }
@@ -2400,37 +2401,32 @@ class MusicService :
             // Read and write in one transaction; the observed song can lag behind a rapid second tap.
             val previous = database.withTransaction {
                 val latest = songEntity(songId) ?: return@withTransaction null
-                update(latest.toggleLibrary(syncToYouTube = false))
+                update(latest.toggleLibrary())
                 latest
             } ?: return@launch
             currentMediaMetadata.value = player.currentMetadata
-            val wasInLibrary = previous.inLibrary != null
-            val token = if (wasInLibrary) previous.libraryRemoveToken else previous.libraryAddToken
-            token?.let { YouTube.feedback(listOf(it)) }
-            YouTube.toggleSongLibrary(songId, !wasInLibrary)
+            syncUtils.setLibraryMembership(songId, previous.inLibrary == null)
         }
     }
 
     fun toggleLike() {
         val songId = player.currentMediaItem?.mediaId ?: return
         scope.launch {
-            val (previous, song) = database.withTransaction {
+            val song = database.withTransaction {
                 val latest = songEntity(songId) ?: return@withTransaction null
                 val updated = if (latest.isEpisode) {
                     latest.copy(inLibrary = if (latest.inLibrary != null) null else java.time.LocalDateTime.now())
                 } else {
-                    latest.toggleLike(syncToYouTube = false)
+                    latest.toggleLike()
                 }
-                update(updated)
-                latest to updated
+                updated.also(::update)
             } ?: return@launch
             val isLikedOrSaved = if (song.isEpisode) song.inLibrary != null else song.liked
             updateNotification(isLiked = isLikedOrSaved)
             updateWidgetUI(player.isPlaying, isLiked = isLikedOrSaved)
             currentMediaMetadata.value = player.currentMetadata
             if (song.isEpisode) {
-                val setVideoId = if (previous.inLibrary != null) database.getSetVideoId(songId)?.setVideoId else null
-                syncUtils.saveEpisode(songId, isLikedOrSaved, setVideoId)
+                syncUtils.saveEpisode(songId, isLikedOrSaved)
             } else {
                 syncUtils.likeSong(song)
 
@@ -2466,6 +2462,9 @@ class MusicService :
                     listOf(currentSong.id to null),
                     prepend = addToPlaylistPosition.prepend,
                 )
+                targetPlaylist.playlist.browseId?.let {
+                    syncUtils.scheduleAddToPlaylist(it, targetPlaylist.id, listOf(currentSong.id))
+                }
             }
         }
     }
@@ -4081,6 +4080,7 @@ class MusicService :
                                 playbackUrl = tracking.videostatsPlaybackUrl?.baseUrl,
                                 watchtimeUrl = tracking.videostatsWatchtimeUrl?.baseUrl,
                                 format = nonNullPlayback.format.itag,
+                                isAccountBound = nonNullPlayback.streamClient == YouTubeClient.WEB_REMIX.clientName,
                             )
                     }
                 }
@@ -4261,7 +4261,7 @@ class MusicService :
                     var tracking = snapshot.tracking
                     if (syncAllowed && snapshot.isPlaying && videoId != null &&
                         YouTubeListeningHistoryReporter.isYouTubeVideoId(videoId) &&
-                        (tracking?.playbackUrl == null || tracking.watchtimeUrl == null)
+                        (tracking?.playbackUrl == null || tracking.watchtimeUrl == null || !tracking.isAccountBound)
                     ) {
                         val key = cacheKey(videoId)
                         val now = SystemClock.elapsedRealtime()
@@ -4273,7 +4273,11 @@ class MusicService :
                             // client, and its tracking URL may not record
                             // history against the signed-in music account.
                             val remote = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                                YouTube.player(videoId = videoId, client = YouTubeClient.WEB_REMIX)
+                                YouTube.player(
+                                    videoId = videoId,
+                                    client = YouTubeClient.WEB_REMIX,
+                                    signatureTimestamp = webPlayerSignatureTimestamp(),
+                                )
                                     .getOrNull()
                             }?.playbackTracking
                             if (remote != null &&
@@ -4284,6 +4288,7 @@ class MusicService :
                                     playbackUrl = remote.videostatsPlaybackUrl?.baseUrl ?: tracking?.playbackUrl,
                                     watchtimeUrl = remote.videostatsWatchtimeUrl?.baseUrl ?: tracking?.watchtimeUrl,
                                     format = tracking?.format,
+                                    isAccountBound = true,
                                 )
                                 historyTrackingCache[key] = tracking!!
                             }

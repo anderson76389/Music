@@ -5,27 +5,33 @@ import fr.makoff.music.innertube.pages.LibraryPage
 import fr.makoff.music.innertube.pages.PlaylistPage
 import java.security.MessageDigest
 
+/** Pages hold 25 to 100 entries: libraries over 5000 songs never synced with a limit of 50. */
+private const val MAX_PAGES = 200
+
 @JvmName("completedLibrary")
 suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching {
     val page = getOrThrow()
     val songs = page.songs.toMutableList()
+    var rowCount = page.rowCount
     var continuation = page.songsContinuation
     val seenContinuations = mutableSetOf<String>()
     var requestCount = 0
 
     while (continuation != null) {
-        check(requestCount++ < 50) { "Playlist pagination exceeded 50 requests" }
+        check(requestCount++ < MAX_PAGES) { "Playlist pagination exceeded $MAX_PAGES requests" }
         check(seenContinuations.add(continuation)) { "Playlist pagination repeated a continuation" }
 
         val continuationPage = YouTube.playlistContinuation(continuation).getOrThrow()
         songs += continuationPage.songs
+        rowCount += continuationPage.rowCount
         continuation = continuationPage.continuation
     }
     PlaylistPage(
         playlist = page.playlist,
         songs = songs,
         songsContinuation = null,
-        continuation = page.continuation
+        continuation = page.continuation,
+        rowCount = rowCount,
     )
 }
 
@@ -38,7 +44,7 @@ suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
     var requestCount = 0
 
     while (continuation != null) {
-        check(requestCount++ < 50) { "Library pagination exceeded 50 requests" }
+        check(requestCount++ < MAX_PAGES) { "Library pagination exceeded $MAX_PAGES requests" }
         check(seenContinuations.add(continuation)) { "Library pagination repeated a continuation" }
 
         val continuationPage = YouTube.libraryContinuation(continuation, isUploaded = page.isUploaded).getOrThrow()

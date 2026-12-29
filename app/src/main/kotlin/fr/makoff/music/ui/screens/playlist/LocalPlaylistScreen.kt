@@ -319,9 +319,7 @@ fun LocalPlaylistScreen(
                             ),
                         )
                     }
-                    viewModel.viewModelScope.launch(Dispatchers.IO) {
-                        playlistEntity.browseId?.let { YouTube.renamePlaylist(it, name) }
-                    }
+                    playlistEntity.browseId?.let { syncUtils.renamePlaylist(it, name) }
                 },
             )
         }
@@ -407,9 +405,7 @@ fun LocalPlaylistScreen(
                         database.query {
                             playlist?.let { delete(it.playlist) }
                         }
-                        viewModel.viewModelScope.launch(Dispatchers.IO) {
-                            playlist?.playlist?.browseId?.let { YouTube.deletePlaylist(it) }
-                        }
+                        playlist?.playlist?.browseId?.let(syncUtils::deletePlaylist)
                         navController.popBackStack()
                     },
                 ) {
@@ -589,13 +585,7 @@ fun LocalPlaylistScreen(
                         }
 
                         if (browseId != null) {
-                            syncUtils.scheduleRemoveFromPlaylist(
-                                browseId,
-                                songId,
-                                playlistId
-                            ) {
-                                setVideoId
-                            }
+                            syncUtils.removeFromPlaylist(browseId, songId, setVideoId)
                         }
                     }
 
