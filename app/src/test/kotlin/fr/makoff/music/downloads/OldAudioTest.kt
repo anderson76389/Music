@@ -1,0 +1,77 @@
+package fr.makoff.music.downloads
+
+import fr.makoff.music.innertube.models.Artist
+import fr.makoff.music.innertube.models.SongItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OldAudioTest {
+    private var next = 0
+
+    private fun file(name: String, title: String = name.substringBeforeLast('.'), artist: String? = "<unknown>", seconds: Double = 200.0,
+        modified: Long = 1, fromApp: Boolean = false) =
+        AudioCopy("content://media/external_primary/audio/media/${next++}", name, "Music", title, artist, (seconds * 1000).toLong(),
+            4_000_000L, modified, fromApp = fromApp)
+
+    private fun song(title: String, artist: String, seconds: Int? = 200, explicit: Boolean = false, id: String = "video%06d".format(next++)) =
+        SongItem(id = id, title = title, artists = listOf(Artist(artist, null)), duration = seconds, thumbnail = "", explicit = explicit)
+
+    private fun offered(vararg copies: AudioCopy) = findOldAudio(copies.toList()).map { it.name }.toSet()
+
+    private fun match(file: AudioCopy, vararg songs: SongItem, bitrate: Int = 128_000, video: Boolean = false) =
+        matchOldAudio(OldAudio(file, bitrate), songs.toList(), video)
+
+    @Test fun offersOnlyForeignSongsWithoutNewerCopy() {
+        assertEquals(setOf("alone.mp3", "newer.mp3"), offered(
+            file("alone.mp3", "Alone", "Singer"),
+            file("played.m4a", "Played", "Singer", fromApp = true),
+            file("double.mp3", "Played", "Singer", modified = 99),
+            file("older.mp3", "Twice", "Singer", modified = 5), file("newer.mp3", "Twice", "Singer", modified = 9),
+            file("ringtone.mp3", "Ringtone", "Singer", seconds = 12.0),
+        ))
+    }
+
+    @Test fun ticksOnlyTheSameRecording() {
+        val old = file("Song.mp3", "Song", "Singer")
+        val good = song("Song (feat. Guest)", "Singer", 201)
+        val found = match(old, song("Song (Live)", "Singer"), song("Song", "Another"), song("Song", "Singer", 230), song("Song", "Singer", null), good)
+        assertEquals(good, found?.song)
+        assertEquals(MatchKind.SURE, found?.kind)
+        assertNull(match(old, song("Other", "Singer"), song("Song (Remix)", "Another"), song("Song (Remix)", "Singer", 240)))
+        assertNull("No artist", match(old, song("Song", "")))
+    }
+
+    @Test fun asksTheUserWhenUnsure() {
+        val song = song("Song", "Singer")
+        assertEquals(MatchKind.CHECK, match(file("Song.mp3"), song)?.kind)
+        assertEquals(MatchKind.CHECK, match(file("Singer - Song.mp3"), song("Song (Radio Edit)", "Singer"))?.kind)
+        assertEquals(MatchKind.SURE, match(file("Singer - Song.mp3"), song)?.kind)
+        assertEquals(MatchKind.CHECK, match(file("Song.mp3", "Song", "Singer"), song, video = true)?.kind)
+        assertEquals(MatchKind.CHECK, match(file("Song.mp3", "Song", "Singer"), song, song("Song", "Singer", explicit = true))?.kind)
+    }
+
+    @Test fun neverTicksFilesThatSoundBetter() {
+        val song = song("Song", "Singer")
+        assertEquals(MatchKind.BETTER, match(file("Song.flac", "Song", "Singer"), song, bitrate = 0)?.kind)
+        assertEquals(MatchKind.BETTER, match(file("Song.mp3", "Song", "Singer"), song, bitrate = 320_000)?.kind)
+        assertEquals(MatchKind.SURE, match(file("Song.mp3", "Song", "Singer"), song, bitrate = 0)?.kind)
+    }
+
+    @Test fun searchesWithTagsOrACleanFileName() {
+        assertEquals("Singer Song", oldAudioQuery(file("x.mp3", "Song", "Singer")))
+        assertEquals("Singer - Song", oldAudioQuery(file("03 - Singer - Song (2).mp3")))
+    }
+
+    @Test fun remembersTheExactFileToReplace() {
+        val old = file("Song.mp3")
+        val pending = PendingReplacement("abcdefghijk", old.size, old.modified, old.uri)
+        assertEquals(pending, PendingReplacement.parse(pending.encode()))
+        assertTrue(pending.isStill(old))
+        assertFalse(pending.isStill(old.copy(size = 1)))
+        assertFalse(pending.isStill(old.copy(fromApp = true)))
+        assertNull(PendingReplacement.parse("broken"))
+    }
+}

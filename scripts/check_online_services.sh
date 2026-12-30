@@ -34,6 +34,14 @@ shazam() {
 }
 report "Shazam" shazam
 
+old_audio() {
+  OLD_AUDIO_LIVE=1 ./gradlew :app:testFossDebugUnitTest --tests '*OldAudioLiveTest' --rerun -i > "$work/old-audio.log" 2>&1
+  local result=$?
+  grep -E 'OLD_AUDIO_LIVE|AssertionError|HttpException' "$work/old-audio.log" | sort -u
+  return $result
+}
+report "Recherche YouTube Music (anciens sons)" old_audio
+
 likes() { fetch 'https://returnyoutubedislikeapi.com/Votes?videoId=kJQP7kiw5Fk' | jq -e '.likes >= 0 and .dislikes >= 0 and .viewCount >= 0'; }
 report "Return YouTube Dislike" likes
 

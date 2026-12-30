@@ -1,0 +1,2 @@
+- Stockage : un nouveau mode retélécharge en m4a les anciens sons du téléphone qui ne viennent pas de l’application, dans la meilleure qualité fournie par YouTube.
+- Stockage : vous choisissez les sons dans la liste, et chaque ancien fichier reste en place tant que vous ne le supprimez pas.

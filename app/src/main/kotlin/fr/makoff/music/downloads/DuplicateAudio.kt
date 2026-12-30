@@ -70,7 +70,7 @@ internal fun isAppExport(folder: String, name: String, title: String, roots: Set
     exportRoot(folder) in roots && name.substringAfterLast('.').lowercase() in EXPORTED &&
         (isExportedName(name, title) || title == name.substringBeforeLast('.'))
 
-private class ComparableCopy(val copy: AudioCopy) {
+internal class ComparableCopy(val copy: AudioCopy) {
     val title: String
     val artists: Set<String>
     val savedAs = "${copy.folder}/${copy.name.substringBeforeLast('.').replace(COPY_NUMBER, "")}".lowercase()
@@ -94,7 +94,7 @@ private class ComparableCopy(val copy: AudioCopy) {
     }
 }
 
-private fun isSameRecording(kept: ComparableCopy, other: ComparableCopy): Boolean {
+internal fun isSameRecording(kept: ComparableCopy, other: ComparableCopy): Boolean {
     val gap = abs(kept.copy.durationMs - other.copy.durationMs)
     return if (kept.artists.isEmpty() || other.artists.isEmpty()) gap <= UNKNOWN_ARTIST_GAP_MS
     else gap <= SAME_RECORDING_GAP_MS && kept.artists.any { it in other.artists }
@@ -121,8 +121,8 @@ private const val SAVED_AGAIN_GAP_MS = 250L
 private const val SMALLEST_SIZE = 0.8
 private const val SAME_RECORDING_GAP_MS = 2_000L
 private const val UNKNOWN_ARTIST_GAP_MS = 5_000L
-private val COPY_NUMBER = Regex("(?:\\s*\\(\\d{1,2}\\))+$")
-private val TRACK_NUMBER = Regex("^\\d{1,3}(?:\\s*[.)]\\s+|\\s+-\\s+)")
+internal val COPY_NUMBER = Regex("(?:\\s*\\(\\d{1,2}\\))+$")
+internal val TRACK_NUMBER = Regex("^\\d{1,3}(?:\\s*[.)]\\s+|\\s+-\\s+)")
 private val FEATURED_IN_BRACKETS = Regex("[(\\[]\\s*(?:feat|ft|featuring|avec)\\b[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
 private val FEATURED = Regex("\\s(?:feat|ft|featuring)\\b\\.?\\s.*?(?=\\s-\\s|[(\\[]|$)", RegexOption.IGNORE_CASE)
 private val BRACKETS = Regex("[(\\[]([^()\\[\\]]*)[)\\]]")

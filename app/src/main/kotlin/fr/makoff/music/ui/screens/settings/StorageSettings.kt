@@ -348,6 +348,12 @@ fun StorageSettings(
                         description = { Text(stringResource(R.string.duplicates_description)) },
                         onClick = { navController.navigate("settings/duplicates") },
                     ) else null,
+                    if (android.os.Build.VERSION.SDK_INT >= 30) Material3SettingsItem(
+                        icon = painterResource(R.drawable.sync),
+                        title = { Text(stringResource(R.string.old_audio_title)) },
+                        description = { Text(stringResource(R.string.old_audio_description)) },
+                        onClick = { navController.navigate("settings/old_audio") },
+                    ) else null,
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.clear_all),
                         title = { Text(stringResource(R.string.clear_all_downloads)) },

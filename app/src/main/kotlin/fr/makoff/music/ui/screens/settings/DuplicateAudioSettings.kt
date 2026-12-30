@@ -76,10 +76,10 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private val AUDIO_PERMISSION =
+internal val AUDIO_PERMISSION =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
-private fun canReadAudio(context: Context) =
+internal fun canReadAudio(context: Context) =
     ContextCompat.checkSelfPermission(context, AUDIO_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
 internal data class DuplicatesState(
@@ -318,7 +318,7 @@ private fun details(copy: AudioCopy): String {
 }
 
 @Composable
-private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable () -> Unit) {
+internal fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
@@ -327,7 +327,7 @@ private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Co
 }
 
 @Composable
-private fun Message(text: String, action: String, onAction: () -> Unit) {
+internal fun Message(text: String, action: String, onAction: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(text, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp))
         Button(onClick = onAction) { Text(action) }

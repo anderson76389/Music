@@ -152,14 +152,18 @@ PY
     timeout 200s adb shell am instrument -w -r -e class fr.makoff.music.downloads.DuplicateAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/duplicates-tests.txt
     grep -Eq 'OK \(1 test\)' smoke-results/duplicates-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/duplicates-tests.txt
+    # Songs from elsewhere downloaded again: an old file goes to the bin only once its new version is there.
+    timeout 170s adb shell am instrument -w -r -e class fr.makoff.music.downloads.OldAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/old-audio-tests.txt
+    grep -Eq 'OK \(1 test\)' smoke-results/old-audio-tests.txt
+    ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/old-audio-tests.txt
     adb shell cmd connectivity airplane-mode enable
     adb logcat -c
     adb shell settings get global airplane_mode_on | tee smoke-results/offline-network-state.txt
     grep -q '^1' smoke-results/offline-network-state.txt
     timeout 300s adb shell am instrument -w -r -e class fr.makoff.music.playback.OfflinePlayerInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/offline-player-tests.txt
     adb pull /data/local/tmp/offline-player-failure.png smoke-results/ || true
-    adb logcat -d > smoke-results/offline-player-logcat.txt
-    adb exec-out screencap -p > smoke-results/offline-player.png
+    adb_retry logcat -d > smoke-results/offline-player-logcat.txt
+    adb_retry exec-out screencap -p > smoke-results/offline-player.png
     adb pull /data/local/tmp/glass-mini-player.png smoke-results/ || true
     adb pull /data/local/tmp/glass-player.png smoke-results/ || true
     adb pull /data/local/tmp/glass-player-menu.png smoke-results/ || true
@@ -168,7 +172,7 @@ PY
     for capture in foldable-player-video foldable-player-video-enlarged foldable-player-video-folded player-menu-light-unfolded player-menu-light-folded player-menu-dark-folded; do
       adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
     done
-    adb shell cmd connectivity airplane-mode disable
+    adb_retry shell cmd connectivity airplane-mode disable
     grep -Eq 'OK \(1 test\)' smoke-results/offline-player-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/offline-player-tests.txt
     # Unfolding must keep the running activity and use the wide display.

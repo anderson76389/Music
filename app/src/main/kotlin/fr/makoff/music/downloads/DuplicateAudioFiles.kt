@@ -85,7 +85,7 @@ internal object DuplicateAudioFiles {
     }.getOrDefault(false)
 
     /** Every song of the phone, see [AudioCopy.fromApp]. */
-    private suspend fun readIndex(context: Context): List<AudioCopy> {
+    internal suspend fun readIndex(context: Context): List<AudioCopy> {
         val downloads = FolderAudioDownloads.downloadUtil(context)
         val played = downloads.downloads.value.values
             .filter { it.state == Download.STATE_COMPLETED && it.request.uri.scheme == "content" }
