@@ -548,11 +548,13 @@ class ButtonCrawlInstrumentedTest {
 
     private fun touch(description: Int) {
         val label = context.getString(description)
-        fun target() = readUi().controls.firstOrNull { it.label.startsWith(label.take(60)) }
+        // While the list still glides after a swipe, a tap only stops it.
+        fun target() = stableUi().controls.firstOrNull { it.label.startsWith(label.take(60)) }
         // A swipe can go past the control, which is then above.
         for (forward in listOf(true, false)) repeat(12) { if (target() == null) scroll(forward) }
-        await("Control $label", 5_000) { target() != null }
-        val bounds = target()!!.bounds
+        var found: Control? = null
+        await("Control $label", 5_000) { target().also { found = it } != null }
+        val bounds = found!!.bounds
         device.click(bounds.centerX(), bounds.centerY())
         SystemClock.sleep(900)
     }

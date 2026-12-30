@@ -3,7 +3,7 @@ package fr.makoff.music.downloads
 import java.text.Normalizer
 import kotlin.math.abs
 
-/** One audio file of the phone, whatever app put it there. */
+/** One audio file of the phone. */
 internal data class AudioCopy(
     val uri: String,
     val name: String,
@@ -17,39 +17,63 @@ internal data class AudioCopy(
     val use: CopyUse = CopyUse.NONE,
     /** Document the app plays for this song, when [use] is not [CopyUse.NONE]. */
     val document: String? = null,
+    /** False for music that came from elsewhere, which must be left alone. */
+    val fromApp: Boolean = true,
 )
 
 /** [PLAYED] is the app's latest download of a song; [LIKED] is only remembered as a former automatic download. */
 internal enum class CopyUse { NONE, LIKED, PLAYED }
 
-/** [certain] is false when a missing artist leaves room for another song with the same name. */
+/** [certain] is true only for the same song saved again in the same folder; anything else is left for the user to decide. */
 internal data class OldCopy(val copy: AudioCopy, val kept: AudioCopy, val certain: Boolean)
 
 /**
- * Files to remove so that one copy of each recording is left. Files the app plays are never returned:
- * rewriting tags gives an old file a new date, so the app's own record of its last download wins over dates.
+ * Files to remove so that one copy of each recording is left. Files the app plays are never returned, and a
+ * song that is in two playlists is only a suggestion, since removing one leaves a hole in the other folder.
  */
 internal fun findOldCopies(copies: List<AudioCopy>): List<OldCopy> {
-    val songs = copies.filter { it.durationMs > 0 && it.size > 0 }.map(::ComparableCopy).groupBy { it.title }
+    val songs = copies.filter { it.fromApp && it.durationMs > 0 && it.size > 0 }.map(::ComparableCopy).groupBy { it.title }
     return songs.values.flatMap { sameTitle ->
-        val found = mutableListOf<OldCopy>()
-        var remaining = sameTitle.sortedWith(compareByDescending<ComparableCopy> { it.copy.use }
-            .thenByDescending { it.copy.modified }.thenByDescending { it.copy.uri.length }.thenByDescending { it.copy.uri })
-        while (remaining.size > 1) {
-            val kept = remaining.first()
-            val old = remaining.drop(1).filter { it.copy.use != CopyUse.PLAYED }
-                .mapNotNull { other -> sameRecording(kept, other)?.let { OldCopy(other.copy, kept.copy, it) } }
-            found += old
-            val handled = old.map { it.copy }.toSet()
-            remaining = remaining.drop(1).filter { it.copy !in handled }
-        }
-        found
+        val savedAgain = sameTitle.groupBy { it.savedAs }.values.flatMap { findOldCopies(it, ::isSavedAgain) }
+        val removed = savedAgain.map { it.copy }.toSet()
+        savedAgain + findOldCopies(sameTitle.filter { it.copy !in removed }, ::isSameRecording).map { it.copy(certain = false) }
     }.sortedBy { it.copy.title.lowercase() }
 }
+
+private fun findOldCopies(copies: List<ComparableCopy>, same: (ComparableCopy, ComparableCopy) -> Boolean): List<OldCopy> {
+    val found = mutableListOf<OldCopy>()
+    var remaining = copies.sortedWith(compareByDescending<ComparableCopy> { it.copy.use }
+        .thenByDescending { it.copy.modified }.thenByDescending { it.copy.uri.length }.thenByDescending { it.copy.uri })
+    while (remaining.size > 1) {
+        val kept = remaining.first()
+        val (old, others) = remaining.drop(1).partition { it.copy.use != CopyUse.PLAYED && same(kept, it) }
+        found += old.map { OldCopy(it.copy, kept.copy, certain = true) }
+        remaining = others
+    }
+    return found
+}
+
+/** The same download gives the same length; a newer or much larger file is not an obvious leftover. */
+private fun isSavedAgain(kept: ComparableCopy, other: ComparableCopy): Boolean =
+    abs(kept.copy.durationMs - other.copy.durationMs) <= SAVED_AGAIN_GAP_MS && other.copy.modified <= kept.copy.modified &&
+        (kept.artists.isEmpty() || other.artists.isEmpty() || kept.artists.any { it in other.artists }) &&
+        kept.copy.size >= other.copy.size * SMALLEST_SIZE
+
+private val LAYOUT = Regex("(?:(.*)/)?(?:audio|j'aime|(?:albums|playlists|sélections)/[^/]+)")
+private val EXPORTED = setOf("m4a", "aac", "opus", "ogg", "webm")
+
+/** Folder chosen for downloads, deduced from where the app put a file; null outside the app's own subfolders. */
+internal fun exportRoot(folder: String): String? = LAYOUT.matchEntire(folder.trim('/').lowercase())?.groupValues?.get(1)
+
+/** Music from elsewhere is left alone, even beside the app's downloads. */
+internal fun isAppExport(folder: String, name: String, title: String, roots: Set<String>): Boolean =
+    exportRoot(folder) in roots && name.substringAfterLast('.').lowercase() in EXPORTED &&
+        (isExportedName(name, title) || title == name.substringBeforeLast('.'))
 
 private class ComparableCopy(val copy: AudioCopy) {
     val title: String
     val artists: Set<String>
+    val savedAs = "${copy.folder}/${copy.name.substringBeforeLast('.').replace(COPY_NUMBER, "")}".lowercase()
 
     init {
         val stem = copy.name.substringBeforeLast('.')
@@ -70,15 +94,10 @@ private class ComparableCopy(val copy: AudioCopy) {
     }
 }
 
-/** Null for different recordings, true for the same one, false when only the artist is unknown. */
-private fun sameRecording(kept: ComparableCopy, other: ComparableCopy): Boolean? {
+private fun isSameRecording(kept: ComparableCopy, other: ComparableCopy): Boolean {
     val gap = abs(kept.copy.durationMs - other.copy.durationMs)
-    if (kept.artists.isEmpty() || other.artists.isEmpty()) return when {
-        gap == 0L && kept.copy.size == other.copy.size -> true
-        gap <= UNKNOWN_ARTIST_GAP_MS -> false
-        else -> null
-    }
-    return if (gap <= SAME_RECORDING_GAP_MS && kept.artists.any { it in other.artists }) true else null
+    return if (kept.artists.isEmpty() || other.artists.isEmpty()) gap <= UNKNOWN_ARTIST_GAP_MS
+    else gap <= SAME_RECORDING_GAP_MS && kept.artists.any { it in other.artists }
 }
 
 private fun titleKey(title: String): String {
@@ -98,6 +117,8 @@ private fun artistNames(artist: String?): Set<String> {
 private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
     .replace(APOSTROPHES, "").replace(PUNCTUATION, " ").trim()
 
+private const val SAVED_AGAIN_GAP_MS = 250L
+private const val SMALLEST_SIZE = 0.8
 private const val SAME_RECORDING_GAP_MS = 2_000L
 private const val UNKNOWN_ARTIST_GAP_MS = 5_000L
 private val COPY_NUMBER = Regex("(?:\\s*\\(\\d{1,2}\\))+$")

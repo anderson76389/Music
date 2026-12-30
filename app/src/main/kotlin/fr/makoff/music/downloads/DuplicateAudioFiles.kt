@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.media3.exoplayer.offline.Download
+import fr.makoff.music.constants.FolderAudioTreeKey
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,7 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** Finds old copies among all the music of the phone and moves them to Android's bin, where they stay 30 days. */
+/** Finds old copies among the songs this app downloaded and moves them to Android's bin, where they stay 30 days. */
 @RequiresApi(30)
 internal object DuplicateAudioFiles {
     /** Android shows one confirmation per request and refuses very large ones. */
@@ -83,6 +84,7 @@ internal object DuplicateAudioFiles {
         context.contentResolver.openAssetFileDescriptor(Uri.parse(uri), "r")?.use { it.length != 0L } == true
     }.getOrDefault(false)
 
+    /** Every song of the phone, see [AudioCopy.fromApp]. */
     private suspend fun readIndex(context: Context): List<AudioCopy> {
         val downloads = FolderAudioDownloads.downloadUtil(context)
         val played = downloads.downloads.value.values
@@ -96,7 +98,7 @@ internal object DuplicateAudioFiles {
         for ((songId, _, document) in likedDocuments(context.dataStore.data.first())) remember(document, songId, CopyUse.LIKED)
         for (download in played) remember(download.request.uri.toString(), download.request.id, CopyUse.PLAYED)
 
-        val copies = mutableListOf<AudioCopy>()
+        val copies = mutableListOf<Pair<String, AudioCopy>>()
         @Suppress("DEPRECATION") // Only compared with document addresses, never opened.
         val path = MediaStore.Audio.Media.DATA
         val columns = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME, MediaStore.Audio.Media.DISPLAY_NAME,
@@ -115,7 +117,7 @@ internal object DuplicateAudioFiles {
                 val use = location?.let(uses::get)
                 // Raw .aac exports carry no tags, but the app knows the songs it downloaded.
                 val song = location?.let(songIds::get)?.let(downloads.database::getSongByIdBlocking)
-                copies += AudioCopy(
+                copies += "$volume:/$folder" to AudioCopy(
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(volume), id).toString(),
                     name = name,
                     folder = folder.trim('/'),
@@ -129,7 +131,16 @@ internal object DuplicateAudioFiles {
                 )
             }
         }
-        return copies
+        val tree = context.dataStore.data.first()[FolderAudioTreeKey]?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        val chosen = tree?.takeIf { it.authority == "com.android.externalstorage.documents" }
+            ?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }?.let { id ->
+                val volume = id.substringBefore(':').let { if (it == "primary") MediaStore.VOLUME_EXTERNAL_PRIMARY else it }
+                "$volume:/${id.substringAfter(':', "")}".trimEnd('/').lowercase()
+            }
+        val roots = copies.filter { it.second.use != CopyUse.NONE }.mapNotNull { exportRoot(it.first) }.toSet() + listOfNotNull(chosen)
+        return copies.map { (folder, copy) ->
+            copy.copy(fromApp = copy.use != CopyUse.NONE || isAppExport(folder, copy.name, copy.title, roots))
+        }
     }
 
     /** The same file has one address for the folder picker and another in the audio index. */
