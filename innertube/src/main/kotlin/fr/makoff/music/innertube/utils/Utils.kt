@@ -39,6 +39,7 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
 suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
     val page = getOrThrow()
     val items = page.items.toMutableList()
+    var isPartial = page.isPartial
     var continuation = page.continuation
     val seenContinuations = mutableSetOf<String>()
     var requestCount = 0
@@ -49,9 +50,10 @@ suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
 
         val continuationPage = YouTube.libraryContinuation(continuation, isUploaded = page.isUploaded).getOrThrow()
         items += continuationPage.items
+        isPartial = isPartial || continuationPage.items.isEmpty()
         continuation = continuationPage.continuation
     }
-    page.copy(items = items, continuation = null)
+    page.copy(items = items, continuation = null, isPartial = isPartial)
 }
 
 fun ByteArray.toHex(): String = joinToString(separator = "") { eachByte -> "%02x".format(eachByte) }

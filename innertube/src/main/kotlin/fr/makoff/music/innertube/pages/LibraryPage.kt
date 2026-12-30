@@ -18,6 +18,8 @@ data class LibraryPage(
     val items: List<YTItem>,
     val continuation: String?,
     val isUploaded: Boolean = false,
+    /** A page came back empty: entries may be missing, so nothing can be said about absent ones. */
+    val isPartial: Boolean = false,
 ) {
     companion object {
         fun fromMusicTwoRowItemRenderer(renderer: MusicTwoRowItemRenderer): YTItem? {
