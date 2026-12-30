@@ -442,7 +442,9 @@ class SettingsNavigationTest {
             // The editor opens with the keyboard, which can hide its buttons on a small screen.
             val keyboardDeadline = SystemClock.elapsedRealtime() + 3000
             while (!keyboardShown() && SystemClock.elapsedRealtime() < keyboardDeadline) SystemClock.sleep(200)
-            if (keyboardShown()) device.pressBack()
+            // Back also closes the editor when the keyboard is not ready to take it, so use it only for a hidden button.
+            device.waitForIdle()
+            if (keyboardShown() && visibleControls().none { it.text == label(android.R.string.cancel) }) device.pressBack()
             open(android.R.string.cancel)
             open(R.string.switch_youtube_channel)
             findText(R.string.switch_youtube_channel)
