@@ -173,6 +173,9 @@ android {
         }
     }
 
+    // Lets tests open real screens, with their texts and icons.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     buildFeatures {
         compose = true
         buildConfig = true

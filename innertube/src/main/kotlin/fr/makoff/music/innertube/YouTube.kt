@@ -2427,6 +2427,7 @@ object YouTube {
     suspend fun savedPodcastShows(): Result<List<PodcastItem>> =
         runCatching {
             val libraryPage = libraryPodcastEpisodes().completed().getOrThrow()
+            check(!libraryPage.isPartial) { "Saved podcasts came back incomplete" }
             libraryPage.items.filterIsInstance<PodcastItem>()
         }
 

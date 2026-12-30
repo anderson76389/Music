@@ -61,6 +61,7 @@ import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.io.File
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
@@ -268,6 +269,7 @@ class SyncUtils @Inject constructor(
     )
     @Volatile private var fullSyncInProgress = false
     @Volatile private var fullSyncHadFailure = false
+    @Volatile private var leavingChannel = false
     private val playlistsBeingModified = ConcurrentHashMap<String, AtomicInteger>()
     private val playlistEditMutex = Mutex()
     /** Finished edits per playlist: a list fetched before an edit must not overwrite its result. */
@@ -558,6 +560,8 @@ class SyncUtils @Inject constructor(
         }
     }
 
+    private class ChannelChangedException : IOException("The YouTube channel changed during the request")
+
     private suspend fun <T> withRetry(
         maxRetries: Int = MAX_RETRIES,
         initialDelay: Long = INITIAL_RETRY_DELAY_MS,
@@ -566,15 +570,19 @@ class SyncUtils @Inject constructor(
         var currentDelay = initialDelay
         repeat(maxRetries) { attempt ->
             try {
+                // The answer of one channel must never be compared with the library of another.
+                if (leavingChannel || !awaitSession()) throw ChannelChangedException()
+                val account = currentAccount()
                 val result = block()
                 result.getOrThrow()
+                if (leavingChannel || currentAccount() != account) throw ChannelChangedException()
                 return Result.success(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "Attempt ${attempt + 1}/$maxRetries failed")
                 noteSessionState(e)
-                if (attempt == maxRetries - 1 || e is SignedOutException) {
+                if (attempt == maxRetries - 1 || e is SignedOutException || e is ChannelChangedException) {
                     noteSyncFailure(e)
                     return Result.failure(e)
                 }
@@ -723,6 +731,60 @@ class SyncUtils @Inject constructor(
         syncExecutionMutex.withLock {
             executeSyncPlaylist(browseId, playlistId)
         }
+
+    /**
+     * Each channel has its own library. Takes out what the channel being left holds on YouTube,
+     * so that it does not mix with the next one. Nothing is removed on YouTube: it all comes back
+     * with that channel. What exists only on this device stays.
+     */
+    suspend fun leaveChannel(authUser: String, cookie: String, dataSyncId: String) {
+        leavingChannel = true
+        try {
+            syncExecutionMutex.withLock {
+                withContext(Dispatchers.IO) { takeOutChannelLibrary(authUser, cookie, dataSyncId) }
+            }
+        } finally {
+            leavingChannel = false
+        }
+    }
+
+    private suspend fun takeOutChannelLibrary(authUser: String, cookie: String, dataSyncId: String) {
+        fun scoped(name: String) = accountScopedSyncSnapshotFileName(name, authUser, cookie, dataSyncId)
+        val account = scoped("account") ?: return
+        val waiting = outbox.changes(account).filter { it.enabled }.groupBy({ it.type }, { it.id })
+        fun held(snapshot: String, type: RemoteChange): Set<String> {
+            val listed = scoped(snapshot)?.let(context.filesDir::resolve)?.takeIf(File::exists)?.readLines().orEmpty()
+            return (listed + waiting[type].orEmpty()).toSet()
+        }
+
+        val hiddenLikes = RemoteListState.decode(remoteListStates.getString("$account/$SNAPSHOT_LIKED_SONGS", null)).hidden
+        val likes = held(SNAPSHOT_LIKED_SONGS, RemoteChange.SONG_LIKE) + hiddenLikes
+        val library = held(SNAPSHOT_LIBRARY_SONGS, RemoteChange.LIBRARY) + held(SNAPSHOT_EPISODES, RemoteChange.EPISODE)
+        val albums = held(SNAPSHOT_LIKED_ALBUMS, RemoteChange.ALBUM)
+        val artists = held(SNAPSHOT_ARTISTS, RemoteChange.ARTIST)
+        val podcasts = held(SNAPSHOT_PODCASTS, RemoteChange.PODCAST)
+        val playlists = held(SNAPSHOT_SAVED_PLAYLISTS, RemoteChange.PLAYLIST)
+
+        database.withTransaction {
+            for (id in likes + library) {
+                val song = songEntity(id) ?: continue
+                update(
+                    // Liking also put the song in the library here.
+                    if (id in likes) song.copy(liked = false, likedDate = null, inLibrary = null) else song.copy(inLibrary = null),
+                )
+            }
+            uploadedSongEntitiesByNameAsc().forEach { update(it.copy(isUploaded = false)) }
+            uploadedAlbumEntitiesByNameAsc().forEach { update(it.copy(isUploaded = false)) }
+            likedAlbumEntitiesByNameAsc().filter { it.id in albums }.forEach { update(it.localToggleLike()) }
+            bookmarkedArtistEntitiesByNameAsc().filter { it.id in artists }.forEach { update(it.localToggleLike()) }
+            playlistEntitiesByNameAsc().filter { it.bookmarkedAt != null && it.browseId in playlists }
+                .forEach { update(it.localToggleLike()) }
+        }
+        database.subscribedPodcasts().first().filter { it.id in podcasts }
+            .forEach { podcast -> database.withTransaction { update(podcast.copy(bookmarkedAt = null)) } }
+        // Coming back within the cooldown must fill the library again at once.
+        scopedSyncEpochs.edit().clear().commit()
+    }
 
     suspend fun clearAllLibraryData() = syncExecutionMutex.withLock {
         executeClearAllLibraryData()
@@ -1133,9 +1195,10 @@ class SyncUtils @Inject constructor(
                 try {
                     val remoteSongs = page.items.filterIsInstance<SongItem>().reversed()
                     val remoteIds = remoteSongs.map { it.id }.toSet()
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
                     // An empty page is more likely a failed fetch than an emptied library.
                     val removed =
-                        if (remoteIds.isEmpty()) {
+                        if (incomplete) {
                             emptySet()
                         } else {
                             idsRemovedRemotely(database.librarySongEntitiesByNameAsc().map { it.id }, readSyncSnapshot(SNAPSHOT_LIBRARY_SONGS), remoteIds)
@@ -1168,7 +1231,7 @@ class SyncUtils @Inject constructor(
                         }
                     }
 
-                    if (remoteIds.isNotEmpty()) {
+                    if (!incomplete) {
                         confirmAbsentBookmarkIntents(RemoteChange.LIBRARY, remoteIds)
                         writeSyncSnapshot(SNAPSHOT_LIBRARY_SONGS, remoteIds)
                     }
@@ -1200,11 +1263,12 @@ class SyncUtils @Inject constructor(
                 try {
                     val remoteSongs = page.items.filterIsInstance<SongItem>().reversed()
                     val remoteIds = remoteSongs.map { it.id }.toSet()
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
                     val localSongs = database.uploadedSongEntitiesByNameAsc()
                     val songIdsWithoutArtists = findSongIdsWithoutArtists(remoteIds)
 
                     // Remove uploaded flag from songs no longer in remote
-                    localSongs.filterNot { remoteIds.isEmpty() || it.id in remoteIds }.forEach { song ->
+                    localSongs.filterNot { incomplete || it.id in remoteIds }.forEach { song ->
                         try {
                             database.update(song.toggleUploaded())
                             delay(DB_OPERATION_DELAY_MS)
@@ -1265,7 +1329,8 @@ class SyncUtils @Inject constructor(
                 try {
                     val remoteAlbums = page.items.filterIsInstance<AlbumItem>().reversed()
                     val remoteIds = remoteAlbums.map { it.id }.toSet()
-                    if (remoteIds.isNotEmpty()) {
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
+                    if (!incomplete) {
                         val localAlbums = database.likedAlbumEntitiesByNameAsc()
                         val removed = idsRemovedRemotely(localAlbums.map { it.id }, readSyncSnapshot(SNAPSHOT_LIKED_ALBUMS), remoteIds)
                         localAlbums.filter {
@@ -1280,7 +1345,7 @@ class SyncUtils @Inject constructor(
                         }
                         writeSyncSnapshot(SNAPSHOT_LIKED_ALBUMS, remoteIds)
                     }
-                    confirmAbsentBookmarkIntents(RemoteChange.ALBUM, remoteIds)
+                    if (!page.isPartial) confirmAbsentBookmarkIntents(RemoteChange.ALBUM, remoteIds)
 
                     remoteAlbums.forEach { album ->
                         try {
@@ -1336,9 +1401,10 @@ class SyncUtils @Inject constructor(
                 try {
                     val remoteAlbums = page.items.filterIsInstance<AlbumItem>().reversed()
                     val remoteIds = remoteAlbums.map { it.id }.toSet()
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
                     val localAlbums = database.uploadedAlbumEntitiesByNameAsc()
 
-                    localAlbums.filterNot { remoteIds.isEmpty() || it.id in remoteIds }.forEach { album ->
+                    localAlbums.filterNot { incomplete || it.id in remoteIds }.forEach { album ->
                         try {
                             database.update(album.toggleUploaded())
                             delay(DB_OPERATION_DELAY_MS)
@@ -1393,9 +1459,10 @@ class SyncUtils @Inject constructor(
                 try {
                     val remoteArtists = page.items.filterIsInstance<ArtistItem>()
                     val remoteIds = remoteArtists.map { it.id }.toSet()
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
                     val localArtists = database.bookmarkedArtistEntitiesByNameAsc()
 
-                    val removed = if (remoteIds.isEmpty()) {
+                    val removed = if (incomplete) {
                         emptySet()
                     } else {
                         idsRemovedRemotely(localArtists.map { it.id }, readSyncSnapshot(SNAPSHOT_ARTISTS), remoteIds)
@@ -1451,7 +1518,7 @@ class SyncUtils @Inject constructor(
                         }
                     }
 
-                    if (remoteIds.isNotEmpty()) {
+                    if (!incomplete) {
                         confirmAbsentBookmarkIntents(RemoteChange.ARTIST, remoteIds)
                         writeSyncSnapshot(SNAPSHOT_ARTISTS, remoteIds)
                     }
@@ -1795,6 +1862,7 @@ class SyncUtils @Inject constructor(
                         .reversed()
                         .distinctBy { it.id }
                     val remoteIds = remotePlaylists.map { it.id }.toSet()
+                    val incomplete = remoteIds.isEmpty() || page.isPartial
 
                     executeCleanupDuplicatePlaylists()
 
@@ -1803,7 +1871,7 @@ class SyncUtils @Inject constructor(
                     // unlike. Only remove a playlist previously confirmed in a
                     // completed remote snapshot, never one just liked locally.
                     val previouslySynced = readSyncSnapshot(SNAPSHOT_SAVED_PLAYLISTS)
-                    val removedIds = if (remoteIds.isNotEmpty()) {
+                    val removedIds = if (!incomplete) {
                         idsRemovedRemotely(
                             localPlaylists.filter { it.bookmarkedAt != null }.mapNotNull { it.browseId },
                             previouslySynced,
@@ -1884,9 +1952,9 @@ class SyncUtils @Inject constructor(
                         }
                     }
 
-                    confirmAbsentBookmarkIntents(RemoteChange.PLAYLIST, remoteIds)
-                    confirmAbsentBookmarkIntents(RemoteChange.PLAYLIST_DELETE, remoteIds)
-                    if (remoteIds.isNotEmpty()) writeSyncSnapshot(SNAPSHOT_SAVED_PLAYLISTS, remoteIds)
+                    if (!page.isPartial) confirmAbsentBookmarkIntents(RemoteChange.PLAYLIST, remoteIds)
+                    if (!page.isPartial) confirmAbsentBookmarkIntents(RemoteChange.PLAYLIST_DELETE, remoteIds)
+                    if (!incomplete) writeSyncSnapshot(SNAPSHOT_SAVED_PLAYLISTS, remoteIds)
                     Timber.d("Synced ${remotePlaylists.size} saved playlists")
                 } catch (e: Exception) {
                     noteSyncFailure(e)
@@ -2255,12 +2323,8 @@ class SyncUtils @Inject constructor(
 
 private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 
-/** YouTube gives "channel||" or "channel||user"; requests take a single part. */
-internal fun normalizeDataSyncId(dataSyncId: String?): String? =
-    dataSyncId?.let {
-        when {
-            "||" !in it -> it
-            it.endsWith("||") -> it.substringBefore("||")
-            else -> it.substringAfter("||")
-        }
-    }
+/**
+ * YouTube gives "user||" for the main channel and "channel||user" for the others. Requests take
+ * the first part: the second would always lead to the main channel.
+ */
+internal fun normalizeDataSyncId(dataSyncId: String?): String? = dataSyncId?.substringBefore("||")

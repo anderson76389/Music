@@ -1,0 +1,2 @@
+- Changer de chaîne YouTube : chaque chaîne garde sa propre bibliothèque. Celle que tu quittes revient quand tu la reprends, et rien n’est supprimé sur YouTube.
+- Synchronisation : une liste reçue incomplète n’enlève plus d’albums, d’artistes ou de playlists.

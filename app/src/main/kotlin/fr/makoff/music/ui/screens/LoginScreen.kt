@@ -6,6 +6,7 @@
 package fr.makoff.music.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
@@ -66,6 +67,7 @@ import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.YouTubeAccount
 import fr.makoff.music.innertube.utils.parseCookieString
 import fr.makoff.music.LocalPlayerAwareWindowInsets
+import fr.makoff.music.LocalSyncUtils
 import fr.makoff.music.R
 import fr.makoff.music.constants.AccountChannelHandleKey
 import fr.makoff.music.constants.AccountEmailKey
@@ -102,14 +104,24 @@ private data class AuthData(
     val authUser: String,
 )
 
+private fun restartApp(context: Context) {
+    context.packageManager
+        .getLaunchIntentForPackage(context.packageName)
+        ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) }
+        ?.let(context::startActivity)
+    Runtime.getRuntime().exit(0)
+}
+
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
     navController: NavController,
     isSwitchingChannel: Boolean = false,
+    onSessionSaved: (Context) -> Unit = ::restartApp,
 ) {
     val context = LocalContext.current
+    val syncUtils = LocalSyncUtils.current
     val coroutineScope = rememberCoroutineScope()
     val jsInterface = remember { LoginJsInterface() }
     var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
@@ -202,6 +214,9 @@ fun LoginScreen(
 
         try {
             val accountInfo = YouTube.accountInfo().getOrThrow()
+            if (previousSession.dataSyncId.isNotBlank() && previousSession.dataSyncId != authData.dataSyncId) {
+                syncUtils.leaveChannel(previousSession.authUser, previousSession.cookie, previousSession.dataSyncId)
+            }
             val saved =
                 withContext(Dispatchers.IO) {
                     context.safeDataStoreEdit { settings ->
@@ -225,11 +240,7 @@ fun LoginScreen(
             CookieManager.getInstance().flush()
 
             withContext(Dispatchers.Main) {
-                context.packageManager
-                    .getLaunchIntentForPackage(context.packageName)
-                    ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) }
-                    ?.let(context::startActivity)
-                Runtime.getRuntime().exit(0)
+                onSessionSaved(context)
             }
         } catch (exception: CancellationException) {
             throw exception
