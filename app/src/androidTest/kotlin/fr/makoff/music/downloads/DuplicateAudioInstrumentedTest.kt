@@ -4,7 +4,9 @@ import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.datastore.preferences.core.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -13,7 +15,10 @@ import androidx.test.uiautomator.Until
 import fr.makoff.music.FoldableDisplay
 import fr.makoff.music.MainActivity
 import fr.makoff.music.R
+import fr.makoff.music.constants.FolderAudioTreeKey
 import fr.makoff.music.models.MediaMetadata
+import fr.makoff.music.utils.dataStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,7 +40,7 @@ class DuplicateAudioInstrumentedTest {
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
         .bufferedReader().use { it.readText() }
 
-    private fun present() = shell("ls $music").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    private fun present() = shell("find $music -type f -not -name .*").lines().map { it.trim().removePrefix("$music/") }.filter { it.isNotEmpty() }.toSet()
 
     /** What Android answers to the app, then to the shell. */
     private fun index(): String {
@@ -87,28 +92,40 @@ class DuplicateAudioInstrumentedTest {
             writeBytes(android.util.Base64.decode(instrumentation.context.assets.open("audio/player-aac.m4a.base64").use { it.readBytes() },
                 android.util.Base64.DEFAULT))
         }
+        val script = File(work, "script.sh")
+        // Names with spaces need a real shell.
+        fun run(command: String): String {
+            script.writeText(command)
+            return shell("sh ${script.path}")
+        }
+        val preferences = context.dataStore.data.first()
         suspend fun add(name: String, title: String, artist: String, album: String, date: String) {
             val media = MediaMetadata("duplicates1", title, listOf(MediaMetadata.Artist(null, artist)), 0)
             val tagged = writeAudioTags(context, source, media, 0, File(work, "tags"), null, album, null)
             val staged = File(work, "staged.m4a").also { tagged.copyTo(it, overwrite = true) }
-            shell("cp ${staged.path} $music/$name")
-            shell("touch -t $date $music/$name")
-            check(shell("stat -c %s $music/$name").trim() == staged.length().toString()) { "Cannot prepare $name" }
+            run("mkdir -p \"$music/${name.substringBeforeLast('/', "")}\"; cp ${staged.path} \"$music/$name\"")
+            run("touch -t $date \"$music/$name\"")
+            check(run("stat -c %s \"$music/$name\"").trim() == staged.length().toString()) { "Cannot prepare $name" }
         }
         try {
-            add("old.m4a", "Dup song (Official Video)", "Dup singer", "Old album", "202001010000")
-            add("older.m4a", "Dup song", "Dup singer, Guest", "Album", "201901010000")
-            add("latest.m4a", "Dup song", "Dup singer", "Album", "202101010000")
-            add("live.m4a", "Dup song (Live)", "Dup singer", "Album", "201801010000")
-            add("other.m4a", "Dup song", "Another singer", "Album", "201801010000")
+            context.dataStore.edit { it[FolderAudioTreeKey] = DocumentsContract
+                .buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Music/DuplicateTest").toString() }
+            add("Playlists/Mix/Dup song.m4a", "Dup song", "Dup singer", "Album", "202001010000")
+            add("Playlists/Mix/Dup song (2).m4a", "Dup song", "Dup singer", "Album", "202101010000")
+            add("Playlists/Other/Dup song.m4a", "Dup song", "Dup singer", "Album", "201901010000")
+            add("Playlists/Mix/Dup song (Live).m4a", "Dup song (Live)", "Dup singer", "Album", "201801010000")
+            add("Playlists/Mix/Dup alone.m4a", "Dup alone", "Dup singer", "Album", "201801010000")
+            // Not one of the app's folders, so not the app's file.
+            add("Dup song.m4a", "Dup song", "Dup singer", "Album", "201801010000")
             val files = present()
             val scanned = CountDownLatch(files.size)
             MediaScannerConnection.scanFile(context, files.map { "$music/$it" }.toTypedArray(), null) { _, _ -> scanned.countDown() }
             assertTrue("Files indexed", scanned.await(30, TimeUnit.SECONDS))
 
-            val found = DuplicateAudioFiles.find(context).filter { it.copy.folder.endsWith("DuplicateTest") }
-            assertEquals("Index: ${index()}", setOf("old.m4a", "older.m4a"), found.map { it.copy.name }.toSet())
-            assertTrue(found.all { it.kept.name == "latest.m4a" && it.certain })
+            val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
+            assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false),
+                found.map { it.copy.folder.substringAfter("DuplicateTest/") + "/" + it.copy.name to it.certain }.toSet())
+            assertTrue(found.all { it.kept.name == "Dup song (2).m4a" })
 
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -122,12 +139,12 @@ class DuplicateAudioInstrumentedTest {
             SystemClock.sleep(1500)
             val activity = FoldableDisplay.activity() as MainActivity
             instrumentation.runOnMainSync { activity.navController!!.navigate("settings/duplicates") }
-            tap(context.getString(R.string.duplicates_remove, 2, ""))
+            tap(context.getString(R.string.duplicates_remove_one, ""))
             allow()
-            await("Old copies in the bin") { present() == setOf("latest.m4a", "live.m4a", "other.m4a") }
-            await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == 2 } }
+            await("Old copies in the bin") { present() == files - "Playlists/Mix/Dup song.m4a" }
+            await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == 1 } }
 
-            tap(context.getString(R.string.duplicates_restore, 2))
+            tap(context.getString(R.string.duplicates_restore, 1))
             allow()
             await("Old copies back") { present() == files }
             await("Restore remembered") { runBlocking { DuplicateAudioFiles.binned(context).isEmpty() } }
@@ -137,6 +154,7 @@ class DuplicateAudioInstrumentedTest {
             val texts = device.findObjects(By.text(Pattern.compile("(?s).+"))).mapNotNull { runCatching { it.text }.getOrNull() }
             throw AssertionError("${failure.message} screen=$texts", failure)
         } finally {
+            context.dataStore.updateData { preferences }
             val activity = FoldableDisplay.activity()
             instrumentation.runOnMainSync { activity?.finish() }
             shell("rm -rf $music")

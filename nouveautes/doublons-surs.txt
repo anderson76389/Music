@@ -1,0 +1,2 @@
+- Doublons : seuls les sons téléchargés avec l’application sont comparés, la musique venue d’ailleurs n’est jamais proposée.
+- Doublons : un même son présent dans deux playlists n’est plus coché d’avance, vous choisissez.
