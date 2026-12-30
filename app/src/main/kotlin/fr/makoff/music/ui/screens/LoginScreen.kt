@@ -41,8 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,6 +117,19 @@ fun LoginScreen(
     var accounts by remember { mutableStateOf<List<YouTubeAccount>>(emptyList()) }
     var selectedAccount by remember { mutableStateOf<YouTubeAccount?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val previousSession =
+        remember { AuthData(YouTube.cookie.orEmpty(), YouTube.visitorData.orEmpty(), YouTube.dataSyncId.orEmpty(), YouTube.authUser) }
+
+    // The page signs in with its own default channel while the user chooses. Leaving without a
+    // choice must not leave the app, and its sync, on that channel. A completed login restarts the app.
+    DisposableEffect(Unit) {
+        onDispose {
+            YouTube.cookie = previousSession.cookie.ifBlank { null }
+            YouTube.visitorData = previousSession.visitorData.ifBlank { null }
+            YouTube.dataSyncId = previousSession.dataSyncId.ifBlank { null }
+            YouTube.authUser = previousSession.authUser
+        }
+    }
 
     suspend fun extractAuthData(webView: WebView?): AuthData? {
         val view = webView ?: return null
@@ -252,10 +267,11 @@ fun LoginScreen(
             errorMessage = context.getString(R.string.youtube_channels_failed)
             loginStage = LoginStage.Authenticating
         } else if (availableAccounts.size > 1) {
+            val currentDataSyncId = previousSession.dataSyncId.takeIf { isSwitchingChannel && it.isNotBlank() } ?: authData.dataSyncId
             val currentAccount =
                 availableAccounts.firstOrNull { account ->
-                    account.pageId == authData.dataSyncId ||
-                        account.dataSyncId?.substringBefore("||") == authData.dataSyncId
+                    account.pageId == currentDataSyncId ||
+                        account.dataSyncId?.substringBefore("||") == currentDataSyncId
                 } ?: availableAccounts.firstOrNull { it.isSelected }
             accounts = availableAccounts.map { it.copy(isSelected = it == currentAccount) }
             selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.first()
@@ -390,6 +406,11 @@ fun LoginScreen(
     if (loginStage == LoginStage.SelectingAccount) {
         AlertDialog(
             onDismissRequest = {},
+            dismissButton = {
+                TextButton(onClick = { navController.navigateUp() }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
             title = { Text(stringResource(R.string.choose_youtube_channel)) },
             text = {
                 Column(
@@ -426,7 +447,9 @@ fun LoginScreen(
                     enabled = selectedAccount?.let { it.isSelected || it.signinUrl != null } == true,
                     onClick = {
                         val account = selectedAccount ?: return@Button
-                        if (account.isSelected) {
+                        if (isSwitchingChannel && account.isSelected) {
+                            navController.navigateUp()
+                        } else if (account.isSelected) {
                             loginStage = LoginStage.Completing
                             coroutineScope.launch {
                                 val authData =

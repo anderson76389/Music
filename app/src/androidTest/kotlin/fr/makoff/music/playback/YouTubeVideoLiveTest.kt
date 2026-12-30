@@ -33,9 +33,9 @@ class YouTubeVideoLiveTest {
                 artists = listOf("Oasis"),
             ).getOrNull()
         }
-        println("VIDEO_PAIR_PROBE: " + (result ?: "not_returned_by_youtube"))
+        println("VIDEO_PAIR_PROBE: " + (result ?: "not_returned_by_youtube").toString())
         val resolved = withTimeoutOrNull(60_000L) {
-            InnerTubeXPlayer.resolveVideoStream(result ?: fallbackOfficialVideoId)
+            InnerTubeXPlayer.resolveVideoStream(result?.videoId ?: fallbackOfficialVideoId)
         }
         if (resolved != null) {
             println("VIDEO_STREAM_PROBE_OK: mime=" + resolved.mimeType +

@@ -24,6 +24,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import fr.makoff.music.innertube.VideoCounterpart
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.constants.PlayerVideoQuality
 import fr.makoff.music.utils.InnerTubeXPlayer
@@ -49,6 +50,7 @@ internal data class PlayerVideoClip(
     val id: String,
     val stream: InnerTubeXPlayer.VideoStream,
     val maxHeight: Int,
+    val segments: List<VideoCounterpart.Segment> = emptyList(),
 )
 
 internal data class PlayerVideoPreview(
@@ -93,11 +95,11 @@ internal fun rememberPlayerVideoPreview(
     casting: Boolean,
     title: String?,
     artists: List<String>,
-    knownCompanionVideoId: String?,
+    knownCompanion: VideoCounterpart?,
     knownPlayableClipId: String?,
     failedClipIds: Set<String>,
     playbackState: StateFlow<Int>,
-    onCompanionResolved: (String) -> Unit,
+    onCompanionResolved: (VideoCounterpart) -> Unit,
     onPlayableResolved: (String) -> Unit,
 ): PlayerVideoPreview {
     // Hide the selector and release the decoder in the SAME recomposition
@@ -121,7 +123,10 @@ internal fun rememberPlayerVideoPreview(
         // Finding and prebuffering a clip competes with the song for the network and the CPU.
         withTimeoutOrNull(AUDIO_START_TIMEOUT_MS) { playbackState.first { it == Player.STATE_READY } }
         val attempted = mutableSetOf<String>()
-        suspend fun resolve(candidate: String): PlayerVideoClip? {
+        suspend fun resolve(
+            candidate: String,
+            segments: List<VideoCounterpart.Segment> = emptyList(),
+        ): PlayerVideoClip? {
             if (candidate in failedClipIds || !attempted.add(candidate)) return null
             val stream = try {
                 withContext(Dispatchers.IO) {
@@ -132,7 +137,7 @@ internal fun rememberPlayerVideoPreview(
             } catch (_: Exception) {
                 null
             }
-            return stream?.let { PlayerVideoClip(candidate, it, quality.maxHeight) }
+            return stream?.let { PlayerVideoClip(candidate, it, quality.maxHeight, segments) }
         }
 
         fun publish(clip: PlayerVideoClip) {
@@ -143,7 +148,8 @@ internal fun rememberPlayerVideoPreview(
         // A previously proven clip is retried before any counterpart lookup.
         // Its signed URL is never persisted.
         if (knownPlayableClipId != null) {
-            resolve(knownPlayableClipId)?.let {
+            val segments = knownCompanion?.takeIf { it.videoId == knownPlayableClipId }?.segments.orEmpty()
+            resolve(knownPlayableClipId, segments)?.let {
                 publish(it)
                 return@LaunchedEffect
             }
@@ -158,7 +164,7 @@ internal fun rememberPlayerVideoPreview(
             coroutineScope {
                 val winner = CompletableDeferred<PlayerVideoClip?>()
                 val counterpartJob = launch {
-                    val counterpart = knownCompanionVideoId ?: try {
+                    val counterpart = knownCompanion ?: try {
                         withContext(Dispatchers.IO) {
                             withTimeoutOrNull(COUNTERPART_TIMEOUT_MS) {
                                 YouTube.videoCounterpart(videoId = id, title = title, artists = artists).getOrNull()
@@ -169,9 +175,9 @@ internal fun rememberPlayerVideoPreview(
                     } catch (_: Exception) {
                         null
                     }
-                    if (counterpart != null && counterpart != id) {
+                    if (counterpart != null && counterpart.videoId != id) {
                         onCompanionResolved(counterpart)
-                        resolve(counterpart)?.let { winner.complete(it) }
+                        resolve(counterpart.videoId, counterpart.segments)?.let { winner.complete(it) }
                     }
                 }
                 val sameSongJob = launch {
@@ -247,8 +253,10 @@ internal fun rememberPreparedVideoPlayer(
                             .build(),
                     )
                     seekTo(
-                        runCatching { audioPlayer.currentPosition }
-                            .getOrDefault(0L).coerceAtLeast(0L),
+                        VideoCounterpart.clipPositionMs(
+                            selected.segments,
+                            runCatching { audioPlayer.currentPosition }.getOrDefault(0L).coerceAtLeast(0L),
+                        ),
                     )
                     prepare()
                 }
@@ -256,7 +264,7 @@ internal fun rememberPreparedVideoPlayer(
     }
     val synchronizer = remember(player, audioId, audioPlayer) {
         if (player != null && audioId != null && audioPlayer != null) {
-            PlayerVideoSynchronizer(audioPlayer, player, audioId) {
+            PlayerVideoSynchronizer(audioPlayer, player, audioId, clip?.segments.orEmpty()) {
                 android.os.SystemClock.elapsedRealtime()
             }
         } else null
@@ -282,8 +290,7 @@ internal fun rememberPreparedVideoPlayer(
         if (!videoActive) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
-                delay(500L)
-                session.tick()
+                delay(session.tick())
             }
         }
     }

@@ -160,7 +160,7 @@ PY
     adb pull /data/local/tmp/glass-player-menu.png smoke-results/ || true
     adb pull /data/local/tmp/foldable-player-unfolded.png smoke-results/ || true
     adb pull /data/local/tmp/foldable-player-folded.png smoke-results/ || true
-    for capture in foldable-player-video foldable-player-video-enlarged player-menu-light-unfolded player-menu-light-folded player-menu-dark-folded; do
+    for capture in foldable-player-video foldable-player-video-enlarged foldable-player-video-folded player-menu-light-unfolded player-menu-light-folded player-menu-dark-folded; do
       adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
     done
     adb shell cmd connectivity airplane-mode disable

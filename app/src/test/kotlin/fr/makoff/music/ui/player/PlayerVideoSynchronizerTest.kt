@@ -4,6 +4,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.FlagSet
+import fr.makoff.music.innertube.VideoCounterpart
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +15,7 @@ import java.lang.reflect.Proxy
 class PlayerVideoSynchronizerTest {
     private class ClockPlayer(var id: String = "test-song") {
         var position = 0L
+        var buffered = Long.MAX_VALUE
         var state = Player.STATE_READY
         var playing = true
         var ready = true
@@ -26,6 +28,7 @@ class PlayerVideoSynchronizerTest {
             when (method.name) {
                 "getCurrentMediaItem" -> MediaItem.Builder().setMediaId(id).build()
                 "getCurrentPosition" -> position
+                "getBufferedPosition" -> buffered
                 "getPlaybackState" -> state
                 "isPlaying" -> playing
                 "getPlayWhenReady" -> ready
@@ -154,12 +157,52 @@ class PlayerVideoSynchronizerTest {
         session.tick()
         assertEquals(listOf(10_000L), video.seeks)
         audio.position = 15_000L
-        now += 1_500L
+        now += 400L
         session.tick()
-        assertEquals(1, video.seeks.size)
+        assertEquals("No seek loop right after a correction", 1, video.seeks.size)
         now += 5_000L
         session.tick()
-        assertEquals(listOf(10_000L, 15_000L), video.seeks)
+        assertEquals(2, video.seeks.size)
+    }
+
+    @Test fun slowNetworkCannotLeaveTheVideoBehindTheSong() {
+        session.attach()
+        audio.position = 60_000L
+        video.buffered = 12_000L
+        session.setActive(true)
+        assertEquals("Aims ahead of the song while the clip loads", listOf(60_500L), video.seeks)
+        video.state = Player.STATE_BUFFERING
+        now += 2_000L
+        audio.position += 2_000L
+        video.state = Player.STATE_READY
+        session.tick()
+        assertEquals("The next seek uses the measured delay", listOf(60_500L, 64_000L), video.seeks)
+        now += 1_200L
+        audio.position += 1_200L
+        session.tick()
+        assertFalse("An early picture waits for the song", video.ready)
+        audio.position = 63_990L
+        session.tick()
+        assertTrue(video.ready)
+        assertEquals(2, video.seeks.size)
+        assertTrue(audio.mutations.isEmpty())
+    }
+
+    @Test fun clipWithAnIntroStartsAtTheSongItself() {
+        val withIntro = PlayerVideoSynchronizer(
+            audio.player, video.player, "test-song",
+            listOf(VideoCounterpart.Segment(0L, 15_000L, 60_000L), VideoCounterpart.Segment(60_000L, 95_000L, 60_000L)),
+        ) { now }
+        withIntro.attach()
+        audio.position = 10_000L
+        withIntro.setActive(true)
+        assertEquals(listOf(25_000L), video.seeks)
+        withIntro.tick()
+        audio.position = 61_000L
+        video.position = 76_000L
+        now += 60_000L
+        withIntro.tick()
+        assertEquals("Follows the song over an added scene", listOf(25_000L, 96_000L), video.seeks)
     }
 
     @Test fun repeatAndExplicitSeeksFollowTheAudioTimelineImmediately() {
@@ -169,10 +212,10 @@ class PlayerVideoSynchronizerTest {
         val end = Player.PositionInfo(null, 0, null, 0, 19_000L, 19_000L, -1, -1)
         val start = Player.PositionInfo(null, 0, null, 0, 0L, 0L, -1, -1)
         session.onPositionDiscontinuity(end, start, Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
-        assertEquals(listOf(0L), video.seeks)
+        assertEquals(listOf(500L), video.seeks)
         val sought = Player.PositionInfo(null, 0, null, 0, 8_000L, 8_000L, -1, -1)
         session.onPositionDiscontinuity(start, sought, Player.DISCONTINUITY_REASON_SEEK)
-        assertEquals(listOf(0L, 8_000L), video.seeks)
+        assertEquals(listOf(500L, 8_000L), video.seeks)
         assertTrue(audio.mutations.isEmpty())
     }
 

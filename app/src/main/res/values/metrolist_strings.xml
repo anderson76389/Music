@@ -163,9 +163,8 @@
     <string name="token_hidden">Tap to show token</string>
     <string name="token_shown">Tap again to copy or edit</string>
     <string name="token_adv_login_description">Connexion avancée par jeton : coller un jeton valide pour vous connecter.</string>
-    <string name="yt_sync">Auto-sync with account</string>
+    <string name="yt_sync">Sync</string>
     <string name="sync_session_expired">YouTube Music session expired: nothing syncs. Sign in again.</string>
-    <string name="last_synced_at">Last synced: %1$s</string>
     <string name="more_content">More content</string>
 
     <string name="sort_ascending">Sort ascending</string>

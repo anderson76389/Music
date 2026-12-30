@@ -1,0 +1,4 @@
+- Compte : la ligne de synchronisation est plus courte, sans date.
+- Synchronisation : une playlist refusée par YouTube n’empêche plus la synchronisation de se terminer.
+- Synchronisation : si l’application est fermée en cours de route, elle reprend par les playlists en retard.
+- Changer de chaîne YouTube : revenir en arrière garde bien ta chaîne actuelle.

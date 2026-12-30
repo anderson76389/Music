@@ -1,5 +1,6 @@
 package fr.makoff.music.ui.player
 
+import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
 import androidx.compose.animation.fadeOut
@@ -48,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -69,6 +71,7 @@ import fr.makoff.music.ui.utils.ScaledContent
 import fr.makoff.music.ui.utils.playerScale
 import fr.makoff.music.ui.utils.spanPanes
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 /**
  * The regular audio session remains the source of truth. When a video is requested,
@@ -131,6 +134,8 @@ internal fun PlayerArtworkSwitcher(
         waitingForClip = videoModeEnabled && !videoPreview.lookupFinished,
         modeEnabled = videoModeEnabled && isExpanded,
     )
+    // The cover gives way to the clip only once its picture is drawn, never to a black frame.
+    var clipDrawn by remember(videoPlayer) { mutableStateOf(false) }
     val playerImage: @Composable () -> Unit = {
         if (showModeBar && videoId != null && clip != null && videoPlayer != null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -144,11 +149,20 @@ internal fun PlayerArtworkSwitcher(
                     onTogglePlayPause = { playerConnection.togglePlayPause() },
                     onUnavailable = { onVideoUnavailable(clip.id) },
                     onEnlarge = onEnlargeVideo,
+                    onPictureDrawn = { clipDrawn = it },
                     modifier = Modifier.fillMaxSize()
                         .padding(horizontal = if (onEnlargeVideo != null) UnfoldedCoverPadding else 0.dp),
                 )
-                if (PlayerVideoModePolicy.showSongArtwork(showVideo)) {
+                if (PlayerVideoModePolicy.showSongArtwork(showVideo, clipDrawn)) {
                     artwork(PlayerVideoModePolicy.suppressLegacyThumbnailHeader(videoModeEnabled, isExpanded))
+                    if (showVideo) {
+                        Box(
+                            Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.46f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                    }
                 }
             }
         } else {
@@ -437,6 +451,7 @@ internal fun VideoOnlySurface(
     fullscreen: Boolean = false,
     onSurfaceTap: (() -> Unit)? = null,
     onEnlarge: (() -> Unit)? = null,
+    onPictureDrawn: (Boolean) -> Unit = {},
 ) {
     // The stream is already resolved and the muted ExoPlayer is already
     // prepared above. Switching tabs only attaches its TextureView.
@@ -444,6 +459,9 @@ internal fun VideoOnlySurface(
     // A READY decoder can still take a frame to attach to a TextureView.
     // Keep the song artwork visible until the FIRST REAL video frame renders.
     var firstFrameRendered by remember(videoPlayer) { mutableStateOf(false) }
+    // Son keeps the decoder paused far behind: its old picture must not flash when Vidéo opens.
+    val shownSince = remember(videoPlayer, visible) { SystemClock.elapsedRealtime() }
+    val shownSinceLatest by rememberUpdatedState(shownSince)
     var displayRatio by remember(videoPlayer) { mutableStateOf(videoDisplayAspectRatio(videoPlayer.videoSize)) }
     DisposableEffect(videoPlayer) {
         val listener = object : Player.Listener {
@@ -459,6 +477,19 @@ internal fun VideoOnlySurface(
                 firstFrameRendered = true
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK &&
+                    abs(newPosition.positionMs - oldPosition.positionMs) > 1_000L &&
+                    SystemClock.elapsedRealtime() - shownSinceLatest < 500L
+                ) {
+                    firstFrameRendered = false
+                }
+            }
+
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 displayRatio = videoDisplayAspectRatio(videoSize)
             }
@@ -466,6 +497,12 @@ internal fun VideoOnlySurface(
         videoPlayer.addListener(listener)
         displayRatio = videoDisplayAspectRatio(videoPlayer.videoSize)
         onDispose { videoPlayer.removeListener(listener) }
+    }
+    val onPictureDrawnLatest by rememberUpdatedState(onPictureDrawn)
+    LaunchedEffect(videoPlayer, visible, firstFrameRendered) {
+        // The decoder announces its frame slightly before the view draws it.
+        if (visible && firstFrameRendered) delay(100L)
+        onPictureDrawnLatest(visible && firstFrameRendered)
     }
     // Clock synchronization is owned above both orientation-specific surfaces.
     // Detaching this view must not stop or seek the shared video session.
@@ -484,7 +521,7 @@ internal fun VideoOnlySurface(
             modifier = Modifier
                 .size(videoWidth, videoWidth / displayRatio)
                 .then(if (fullscreen) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                .then(if (visible) Modifier.background(Color.Black) else Modifier),
+                .then(if (visible && (fullscreen || firstFrameRendered)) Modifier.background(Color.Black) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
@@ -521,7 +558,7 @@ internal fun VideoOnlySurface(
             AnimatedVisibility(
                 // Keep the last valid video frame displayed during short rebuffering
                 // rather than flashing back to an opaque loading screen.
-                visible = visible && !firstFrameRendered,
+                visible = fullscreen && visible && !firstFrameRendered,
                 enter = fadeIn(animationSpec = tween(100)),
                 exit = fadeOut(animationSpec = tween(180)),
             ) {
@@ -549,7 +586,7 @@ internal fun VideoOnlySurface(
                 },
             )
             AnimatedVisibility(
-                visible = !fullscreen && visible && videoReady && (!isPlaying || controlsVisible),
+                visible = !fullscreen && visible && firstFrameRendered && videoReady && (!isPlaying || controlsVisible),
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -570,11 +607,11 @@ internal fun VideoOnlySurface(
                     )
                 }
             }
-            if (onEnlarge != null && visible) {
+            if (onEnlarge != null && visible && firstFrameRendered) {
                 IconButton(
                     onClick = onEnlarge,
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopEnd)
                         .padding(10.dp)
                         .size(48.dp)
                         .background(Color.Black.copy(alpha = 0.46f), CircleShape),

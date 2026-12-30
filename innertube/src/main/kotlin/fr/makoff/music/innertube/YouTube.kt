@@ -2982,7 +2982,7 @@ object YouTube {
         videoId: String,
         title: String? = null,
         artists: List<String> = emptyList(),
-    ): Result<String?> =
+    ): Result<VideoCounterpart?> =
         try {
             if (!VideoCounterpartParser.isYouTubeId(videoId)) {
                 Result.success(null)
@@ -3006,7 +3006,8 @@ object YouTube {
                     null
                 }
 
-                val fromQueue = if (fromNext == null) {
+                // The clip needs its segments to follow the song: look further when they are missing.
+                val fromQueue = if (fromNext?.segments.isNullOrEmpty()) {
                     try {
                         VideoCounterpartParser.fromResponse(
                             innerTube.getQueue(
@@ -3036,9 +3037,13 @@ object YouTube {
                     results?.items
                         ?.filterIsInstance<SongItem>()
                         ?.let { VideoCounterpartParser.verifiedSearchVideo(it, videoId, title, artist) }
+                        ?.let { VideoCounterpart(it) }
                 } else null
 
-                Result.success(fromNext ?: fromQueue ?: fromSearch)
+                Result.success(
+                    listOfNotNull(fromNext, fromQueue).firstOrNull { it.segments.isNotEmpty() }
+                        ?: fromNext ?: fromQueue ?: fromSearch,
+                )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -158,6 +158,7 @@ import fr.makoff.music.LocalDatabase
 import fr.makoff.music.LocalDownloadUtil
 import fr.makoff.music.LocalPlayerConnection
 import fr.makoff.music.R
+import fr.makoff.music.innertube.VideoCounterpart
 import fr.makoff.music.constants.CropAlbumArtKey
 import fr.makoff.music.constants.DarkModeKey
 import fr.makoff.music.constants.HidePlayerThumbnailKey
@@ -332,6 +333,8 @@ fun BottomSheetPlayer(
     // turning the phone can reuse the official Song/Video pairing immediately.
     var verifiedVideoPairOwner by rememberSaveable { mutableStateOf<String?>(null) }
     var verifiedVideoPairId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Song start, clip start and duration of each segment, flattened so that it can be saved.
+    var verifiedVideoPairSegments by rememberSaveable { mutableStateOf(longArrayOf()) }
     // Store a successfully extracted clip's ID, not its expiring URL. This
     // preserves the buttons for direct-video tracks across layout recreation.
     var playableClipOwner by rememberSaveable { mutableStateOf<String?>(null) }
@@ -361,14 +364,23 @@ fun BottomSheetPlayer(
         casting = isCasting,
         title = mediaMetadata?.title ?: currentSong?.song?.title,
         artists = videoArtistNames,
-        knownCompanionVideoId = if (verifiedVideoPairOwner == activeVideoId) verifiedVideoPairId else null,
+        knownCompanion = verifiedVideoPairId?.takeIf { verifiedVideoPairOwner == activeVideoId }?.let { pairedId ->
+            VideoCounterpart(
+                pairedId,
+                verifiedVideoPairSegments.toList().chunked(3) { (song, clip, duration) ->
+                    VideoCounterpart.Segment(song, clip, duration)
+                },
+            )
+        },
         knownPlayableClipId = if (playableClipOwner == activeVideoId) playableClipId else null,
         failedClipIds = failedVideoClipIds,
         playbackState = playerConnection.playbackState,
         onCompanionResolved = { paired ->
             if (activeVideoId != null) {
                 verifiedVideoPairOwner = activeVideoId
-                verifiedVideoPairId = paired
+                verifiedVideoPairId = paired.videoId
+                verifiedVideoPairSegments =
+                    paired.segments.flatMap { listOf(it.songStartMs, it.clipStartMs, it.durationMs) }.toLongArray()
             }
         },
         onPlayableResolved = { clipId ->
@@ -414,12 +426,13 @@ fun BottomSheetPlayer(
             }
         }
     }
-    val videoRotated = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // An unfolded display is nearly square: rotating it is no way to enlarge the video.
+    // An unfolded display is nearly square: rotating it is no way to enlarge the video, its button is.
+    val videoUnfolded = isUnfoldedWindow()
+    val videoRotated = !videoUnfolded && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var videoEnlarged by rememberSaveable { mutableStateOf(false) }
     val fullscreenLandscapeVideo = PlayerVideoModePolicy.fullscreenLandscapeVideo(
         videoActive = videoModeActive,
-        isLandscape = videoRotated || (videoEnlarged && isUnfoldedWindow()),
+        isLandscape = videoRotated || (videoEnlarged && videoUnfolded),
     )
     val exitFullscreenVideo = {
         // An enlarged video goes back beside its controls; a rotated one goes back to the song.
@@ -432,13 +445,14 @@ fun BottomSheetPlayer(
 
     // Video alone enables device-sensor rotation (including with orientation
     // lock on). Returning to Son restores the previous Activity policy.
-    DisposableEffect(videoModeActive) {
+    val videoFollowsSensor = videoModeActive && !videoUnfolded
+    DisposableEffect(videoFollowsSensor) {
         val previousOrientation = activity?.requestedOrientation
-        if (videoModeActive && activity != null) {
+        if (videoFollowsSensor && activity != null) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         }
         onDispose {
-            if (videoModeActive && activity != null && previousOrientation != null &&
+            if (videoFollowsSensor && activity != null && previousOrientation != null &&
                 activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR &&
                 !activity.isChangingConfigurations
             ) {
