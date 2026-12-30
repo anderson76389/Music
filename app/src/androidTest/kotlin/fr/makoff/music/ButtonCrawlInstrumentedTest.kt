@@ -542,6 +542,7 @@ class ButtonCrawlInstrumentedTest {
         CrawlScreen("settings/player", 9, 130_000L) { navigate("settings/player") },
         CrawlScreen("settings/audio", 9, 130_000L) { navigate("settings/audio") },
         screen("settings/storage", pages = 4),
+        screen("settings/duplicates", pages = 1),
         screen("settings/backup_restore", pages = 2),
     )
 
@@ -697,6 +698,7 @@ class ButtonCrawlInstrumentedTest {
             screen("settings/audio_sources", pages = 2),
             screen("settings/downloads", pages = 2),
             screen("settings/storage", pages = 2),
+            screen("settings/duplicates", pages = 1),
             screen("settings/backup_restore", pages = 1),
             screen("settings/updater", pages = 1),
             menu("menu-album", "album/LBcrawlAlbum", R.string.more_options, pages = 1),

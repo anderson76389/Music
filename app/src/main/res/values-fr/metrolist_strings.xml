@@ -822,4 +822,29 @@
     <string name="download_diag_cause_format">Format indisponible</string>
     <string name="download_diag_cause_space">Espace insuffisant</string>
     <string name="download_diag_cause_folder">Dossier inaccessible</string>
+
+    <string name="duplicates_title">Supprimer les vieux doublons</string>
+    <string name="duplicates_description">Garde l’exemplaire le plus récent de chaque son du téléphone</string>
+    <string name="duplicates_permission">Pour trouver les doublons, l’application doit lire la musique du téléphone. Rien n’est supprimé sans votre accord.</string>
+    <string name="duplicates_allow">Autoriser l’accès à la musique</string>
+    <string name="duplicates_open_settings">Ouvrir les réglages Android</string>
+    <string name="duplicates_searching">Recherche des doublons…</string>
+    <string name="duplicates_failed">La musique du téléphone n’a pas pu être lue.</string>
+    <string name="duplicates_none">Aucun vieux doublon trouvé.</string>
+    <string name="duplicates_again">Chercher à nouveau</string>
+    <string name="duplicates_rule">L’exemplaire le plus récent de chaque son est gardé, ainsi que les fichiers lus par l’application. Les fichiers supprimés restent 30 jours dans la corbeille Android.</string>
+    <string name="duplicates_certain">Vieux doublons (%1$d)</string>
+    <string name="duplicates_certain_help">Même titre, même artiste et même durée.</string>
+    <string name="duplicates_unsure">À vérifier (%1$d)</string>
+    <string name="duplicates_unsure_help">Même titre et presque la même durée, mais le fichier n’indique pas l’artiste. Cochez seulement ce que vous voulez supprimer.</string>
+    <string name="duplicates_select_all">Tout cocher</string>
+    <string name="duplicates_old">Ancien : %1$s</string>
+    <string name="duplicates_kept">Gardé : %1$s</string>
+    <string name="duplicates_remove">Supprimer %1$d fichiers · %2$s</string>
+    <string name="duplicates_remove_one">Supprimer 1 fichier · %1$s</string>
+    <string name="duplicates_remove_none">Cochez les fichiers à supprimer</string>
+    <string name="duplicates_removed">Fichiers mis à la corbeille : %1$d</string>
+    <string name="duplicates_restore">Remettre les fichiers supprimés (%1$d)</string>
+    <string name="duplicates_restored">Fichiers remis en place : %1$d</string>
+    <string name="duplicates_request_failed">Android a refusé la demande. Cherchez à nouveau, puis réessayez.</string>
 </resources>

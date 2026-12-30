@@ -1168,4 +1168,29 @@
     <string name="download_diag_advice_folder">Choisissez à nouveau le dossier de destination dans Stockage.</string>
     <string name="download_diag_cause_unknown">Cause non identifiée</string>
     <string name="download_diag_advice_unknown">Relancez. Si l’échec se répète, partagez le rapport.</string>
+
+    <string name="duplicates_title">Remove old duplicate songs</string>
+    <string name="duplicates_description">Keeps the latest copy of each song on the phone</string>
+    <string name="duplicates_permission">To find duplicates, the app needs to read the music on your phone. Nothing is removed without your approval.</string>
+    <string name="duplicates_allow">Allow access to music</string>
+    <string name="duplicates_open_settings">Open Android settings</string>
+    <string name="duplicates_searching">Looking for duplicates…</string>
+    <string name="duplicates_failed">The music on the phone could not be read.</string>
+    <string name="duplicates_none">No old duplicate found.</string>
+    <string name="duplicates_again">Search again</string>
+    <string name="duplicates_rule">The latest copy of each song is kept, as well as the files this app plays. Removed files stay in the Android bin for 30 days.</string>
+    <string name="duplicates_certain">Old duplicates (%1$d)</string>
+    <string name="duplicates_certain_help">Same title, same artist and same length.</string>
+    <string name="duplicates_unsure">To check (%1$d)</string>
+    <string name="duplicates_unsure_help">Same title and nearly the same length, but the file does not name the artist. Tick only what you want to remove.</string>
+    <string name="duplicates_select_all">Select all</string>
+    <string name="duplicates_old">Old: %1$s</string>
+    <string name="duplicates_kept">Kept: %1$s</string>
+    <string name="duplicates_remove">Remove %1$d files · %2$s</string>
+    <string name="duplicates_remove_one">Remove 1 file · %1$s</string>
+    <string name="duplicates_remove_none">Tick the files to remove</string>
+    <string name="duplicates_removed">Files moved to the bin: %1$d</string>
+    <string name="duplicates_restore">Put removed files back (%1$d)</string>
+    <string name="duplicates_restored">Files put back: %1$d</string>
+    <string name="duplicates_request_failed">Android refused the request. Search again, then retry.</string>
 </resources>

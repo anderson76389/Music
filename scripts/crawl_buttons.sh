@@ -16,6 +16,7 @@ for name in "$@"; do
   adb shell pm clear "$package" || true
   adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS || true
   adb shell pm grant "$package" android.permission.RECORD_AUDIO || true
+  adb shell pm grant "$package" android.permission.READ_MEDIA_AUDIO || true
   adb logcat -c || true
   command timeout 640s adb shell am instrument -w -r -e class "fr.makoff.music.ButtonCrawlInstrumentedTest#$name" \
     "$package.test/androidx.test.runner.AndroidJUnitRunner" > "crawl-results/$name.txt" 2>&1
