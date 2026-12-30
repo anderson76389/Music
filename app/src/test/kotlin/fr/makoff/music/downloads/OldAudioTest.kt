@@ -40,12 +40,14 @@ class OldAudioTest {
         val found = match(old, song("Song (Live)", "Singer"), song("Song", "Another"), song("Song", "Singer", 230), song("Song", "Singer", null), good)
         assertEquals(good, found?.song)
         assertEquals(MatchKind.SURE, found?.kind)
-        assertNull(match(old, song("Song (Remix)", "Singer"), song("Other", "Singer")))
+        assertNull(match(old, song("Other", "Singer"), song("Song (Remix)", "Another"), song("Song (Remix)", "Singer", 240)))
+        assertNull("No artist", match(old, song("Song", "")))
     }
 
     @Test fun asksTheUserWhenUnsure() {
         val song = song("Song", "Singer")
         assertEquals(MatchKind.CHECK, match(file("Song.mp3"), song)?.kind)
+        assertEquals(MatchKind.CHECK, match(file("Singer - Song.mp3"), song("Song (Radio Edit)", "Singer"))?.kind)
         assertEquals(MatchKind.SURE, match(file("Singer - Song.mp3"), song)?.kind)
         assertEquals(MatchKind.CHECK, match(file("Song.mp3", "Song", "Singer"), song, video = true)?.kind)
         assertEquals(MatchKind.CHECK, match(file("Song.mp3", "Song", "Singer"), song, song("Song", "Singer", explicit = true))?.kind)

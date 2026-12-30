@@ -24,22 +24,30 @@ internal fun findOldAudio(copies: List<AudioCopy>): List<AudioCopy> {
 }
 
 internal fun matchOldAudio(old: OldAudio, results: List<SongItem>, video: Boolean = false): OldAudioMatch? {
+    val songs = results.filter { song -> !song.isEpisode && FolderAudioDownloads.videoId.matches(song.id) && song.artists.any { it.name.isNotBlank() } }
     val wanted = ComparableCopy(old.file)
-    val matches = results.filter { !it.isEpisode && FolderAudioDownloads.videoId.matches(it.id) }.mapNotNull { song ->
-        val found = ComparableCopy(AudioCopy("", song.title, "", song.title, song.artists.joinToString { it.name },
-            (song.duration ?: return@mapNotNull null) * 1000L, 0, 0))
-        if (found.title != wanted.title || !isSameRecording(wanted, found)) return@mapNotNull null
-        song to (wanted.artists.isNotEmpty() && found.artists.isNotEmpty())
+    val matches = songs.filter { isMatch(wanted, it, it.title) }
+    val song = matches.firstOrNull() ?: run {
+        // "Song (Radio Edit)" can be the file named "Song": the same length makes it worth showing.
+        val short = ComparableCopy(old.file.copy(title = withoutBrackets(old.file.title), name = withoutBrackets(old.file.name)))
+        return songs.firstOrNull { isMatch(short, it, withoutBrackets(it.title)) }?.let { OldAudioMatch(old, it, MatchKind.CHECK) }
     }
-    val (song, certain) = matches.firstOrNull { it.second } ?: matches.firstOrNull() ?: return null
     // Clean and explicit versions share title, artist and length: only the user knows which one the file holds.
-    val twoVersions = matches.any { it.second == certain && it.first.explicit != song.explicit }
+    val twoVersions = matches.any { it.explicit != song.explicit }
     return OldAudioMatch(old, song, when {
-        !certain || twoVersions || video -> MatchKind.CHECK
+        wanted.artists.isEmpty() || twoVersions || video -> MatchKind.CHECK
         isBetterThanYouTube(old) -> MatchKind.BETTER
         else -> MatchKind.SURE
     })
 }
+
+private fun isMatch(wanted: ComparableCopy, song: SongItem, title: String): Boolean {
+    val found = ComparableCopy(AudioCopy("", title, "", title, song.artists.joinToString { it.name },
+        (song.duration ?: return false) * 1000L, 0, 0))
+    return found.title == wanted.title && isSameRecording(wanted, found)
+}
+
+private fun withoutBrackets(text: String) = text.replace(Regex("[(\\[][^()\\[\\]]*[)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
 
 /** YouTube's M4A is usually 128 kbit/s: replacing these files would lose quality. */
 internal fun isBetterThanYouTube(old: OldAudio): Boolean =

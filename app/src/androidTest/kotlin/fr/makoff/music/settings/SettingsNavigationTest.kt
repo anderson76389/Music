@@ -443,8 +443,18 @@ class SettingsNavigationTest {
             val keyboardDeadline = SystemClock.elapsedRealtime() + 3000
             while (!keyboardShown() && SystemClock.elapsedRealtime() < keyboardDeadline) SystemClock.sleep(200)
             // Back also closes the editor when the keyboard is not ready to take it, so use it only for a hidden button.
+            // A slow keyboard can still slide over the button: swiping there to look for it would type words.
             device.waitForIdle()
-            if (keyboardShown() && visibleControls().none { it.text == label(android.R.string.cancel) }) device.pressBack()
+            var steady = 0
+            val cancelDeadline = SystemClock.elapsedRealtime() + 15_000
+            while (steady < 3 && SystemClock.elapsedRealtime() < cancelDeadline) {
+                if (visibleControls().any { it.text == label(android.R.string.cancel) }) steady++
+                else {
+                    steady = 0
+                    if (keyboardShown()) device.pressBack()
+                }
+                SystemClock.sleep(500)
+            }
             open(android.R.string.cancel)
             open(R.string.switch_youtube_channel)
             findText(R.string.switch_youtube_channel)

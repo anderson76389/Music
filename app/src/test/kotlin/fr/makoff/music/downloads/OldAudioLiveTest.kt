@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** Finds real songs on YouTube Music the way the storage tool does; run by scripts/check_online_services.sh. */
 class OldAudioLiveTest {
-    private class Wanted(val name: String, val title: String, val artist: String, val seconds: Long, val certain: Boolean)
+    private class Wanted(val name: String, val title: String, val artist: String, val seconds: Long, val certain: Boolean, val singer: String = artist)
 
     @Test fun findsRealSongs() = runBlocking {
         assumeTrue(System.getenv("OLD_AUDIO_LIVE") == "1")
@@ -19,9 +19,9 @@ class OldAudioLiveTest {
         YouTube.locale = YouTubeLocale(gl = "FR", hl = "fr")
         val songs = listOf(
             Wanted("01 - Get Lucky.mp3", "Get Lucky (feat. Pharrell Williams & Nile Rodgers)", "Daft Punk", 369, true),
-            Wanted("Stromae - Alors on danse.mp3", "Stromae - Alors on danse", "<unknown>", 206, true),
+            Wanted("Stromae - Alors on danse.mp3", "Stromae - Alors on danse", "<unknown>", 207, false, "Stromae"),
             Wanted("x.mp3", "Rolling in the Deep", "Adele", 228, true),
-            Wanted("Rolling in the Deep.mp3", "Rolling in the Deep", "<unknown>", 228, false),
+            Wanted("Rolling in the Deep.mp3", "Rolling in the Deep", "<unknown>", 228, false, "Adele"),
         )
         val failures = songs.mapNotNull { wanted ->
             val file = AudioCopy(wanted.name, wanted.name, "Music", wanted.title, wanted.artist, wanted.seconds * 1000, 4_000_000, 1, fromApp = false)
@@ -30,7 +30,7 @@ class OldAudioLiveTest {
             val match = matchOldAudio(OldAudio(file, 128_000), items)
             println("OLD_AUDIO_LIVE ${wanted.name} -> ${match?.song?.title} / ${match?.song?.artists?.map { it.name }} ${match?.kind} " +
                 items.take(4).joinToString { "[${it.title} ${it.artists.map { artist -> artist.name }} ${it.duration} ${it.explicit}]" })
-            wanted.name.takeIf { match == null || (match.kind == MatchKind.SURE) != wanted.certain }
+            wanted.name.takeIf { match == null || match.song.artists.none { artist -> artist.name == wanted.singer } || (match.kind == MatchKind.SURE) != wanted.certain }
         }
         assertEquals(emptyList<String>(), failures)
     }
