@@ -548,7 +548,8 @@ class ButtonCrawlInstrumentedTest {
     private fun touch(description: Int) {
         val label = context.getString(description)
         fun target() = readUi().controls.firstOrNull { it.label.startsWith(label.take(60)) }
-        repeat(12) { if (target() == null) scroll() }
+        // A swipe can go past the control, which is then above.
+        for (forward in listOf(true, false)) repeat(12) { if (target() == null) scroll(forward) }
         await("Control $label", 5_000) { target() != null }
         val bounds = target()!!.bounds
         device.click(bounds.centerX(), bounds.centerY())
@@ -574,7 +575,7 @@ class ButtonCrawlInstrumentedTest {
         touch(R.string.download_diag_tab_diagnostics)
         repeat(12) { if (!shows("Crawl stopped")) scroll() }
         touch(R.string.download_diag_failed)
-        repeat(3) { if (!shows("Crawl refused")) scroll() }
+        for (forward in listOf(true, false)) repeat(3) { if (!shows("Crawl refused")) scroll(forward) }
         assertTrue("The failed filter hides the failed download", shows("Crawl refused"))
         assertTrue("The failed filter keeps the other downloads", !shows("Crawl saved") && !shows("Crawl stopped"))
         touch(R.string.download_diag_clear)
