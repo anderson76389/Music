@@ -65,6 +65,16 @@ class DuplicateAudioInstrumentedTest {
         error("Nothing to tap for $text")
     }
 
+    /** Android's question ignores a touch until its list of files is ready. */
+    private fun allow() {
+        val button = By.text(Pattern.compile("(?i)allow"))
+        check(device.wait(Until.hasObject(button), 10_000)) { "Android asks nothing" }
+        await("Android's question closed") {
+            runCatching { device.findObject(button)?.click() }
+            device.wait(Until.gone(button), 2_000)
+        }
+    }
+
     @Test(timeout = 180_000) fun oldCopiesGoToTheBinAndComeBack() = runBlocking {
         // The shell copies the files so that they belong to no app; on Android 11 it cannot read Android/data.
         @Suppress("DEPRECATION")
@@ -112,14 +122,13 @@ class DuplicateAudioInstrumentedTest {
             SystemClock.sleep(1500)
             val activity = FoldableDisplay.activity() as MainActivity
             instrumentation.runOnMainSync { activity.navController!!.navigate("settings/duplicates") }
-            val allow = Pattern.compile("(?i)(allow|autoriser|move to (trash|bin))")
             tap(context.getString(R.string.duplicates_remove, 2, ""))
-            tap(allow)
+            allow()
             await("Old copies in the bin") { present() == setOf("latest.m4a", "live.m4a", "other.m4a") }
             await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == 2 } }
 
             tap(context.getString(R.string.duplicates_restore, 2))
-            tap(allow)
+            allow()
             await("Old copies back") { present() == files }
             await("Restore remembered") { runBlocking { DuplicateAudioFiles.binned(context).isEmpty() } }
             println("DUPLICATES_OK")
