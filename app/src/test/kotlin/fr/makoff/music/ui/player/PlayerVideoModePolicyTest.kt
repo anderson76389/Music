@@ -144,7 +144,9 @@ class PlayerVideoModePolicyTest {
         assertFalse(PlayerVideoModePolicy.shouldSeekOnVideoSelection(-1L, 0L))
         assertFalse(PlayerVideoModePolicy.shouldSeekOnVideoSelection(1_000L, -1L))
         assertFalse(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 23_000L, false, 10_000L))
-        assertFalse(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 23_000L, true, 2_000L))
+        assertFalse(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 23_000L, true, 300L))
+        assertFalse(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 23_000L, true, 2_000L, corrections = 3))
+        assertFalse("An early picture waits", PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 32_000L, true, 10_000L))
         assertTrue(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 28_000L, true, 10_000L))
         assertTrue(PlayerVideoModePolicy.shouldCorrectVideoDrift(30_000L, 23_000L, true, 10_000L))
         // A seek on the main audio timeline follows even small explicit jumps.
@@ -154,6 +156,7 @@ class PlayerVideoModePolicyTest {
     @Test fun videoModeNeverPaintsVideoOverAlbumArtwork() {
         assertTrue(PlayerVideoModePolicy.showSongArtwork(videoSelected = false))
         assertFalse(PlayerVideoModePolicy.showSongArtwork(videoSelected = true))
+        assertTrue("No black frame while the clip loads", PlayerVideoModePolicy.showSongArtwork(true, clipDrawn = false))
     }
 
     @Test fun collapseOrRotationDoesNotCancelSelectedVideoWhenClipRemainsPlayable() {
