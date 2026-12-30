@@ -90,7 +90,7 @@ class SettingsNavigationTest {
             }
         }
         captureFailure()
-        error("Missing control: $text")
+        error("Missing control: $text; visible: ${visibleControls().map { it.text }.filter(String::isNotBlank)}")
     }
 
     private fun freshDescriptionBounds(label: String): android.graphics.Rect? {
@@ -182,6 +182,9 @@ class SettingsNavigationTest {
             xml.toString("UTF-8").replace("><", ">\n<").lineSequence().forEach { println("SETTINGS_FAILURE_UI: $it") }
         }
     }
+
+    private fun keyboardShown() =
+        device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
 
     private fun open(id: Int, switchOnly: Boolean = false) {
         var title = findText(id)
@@ -436,6 +439,10 @@ class SettingsNavigationTest {
             awaitPreference("Automatic sync disabled") { context.dataStore.data.first()[YtmSyncKey] == false }
             open(R.string.token_hidden)
             open(R.string.token_shown)
+            // The editor opens with the keyboard, which can hide its buttons on a small screen.
+            val keyboardDeadline = SystemClock.elapsedRealtime() + 3000
+            while (!keyboardShown() && SystemClock.elapsedRealtime() < keyboardDeadline) SystemClock.sleep(200)
+            if (keyboardShown()) device.pressBack()
             open(android.R.string.cancel)
             open(R.string.switch_youtube_channel)
             findText(R.string.switch_youtube_channel)
