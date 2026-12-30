@@ -221,6 +221,7 @@ PY
     # Online video diagnostic uses the SAME signed video extractor as the
     # Son/Vidéo toggle. External YouTube networking must not block releases.
     timeout 150s adb shell am instrument -w -r -e class fr.makoff.music.playback.YouTubeVideoLiveTest "$package.test/androidx.test.runner.AndroidJUnitRunner" > smoke-results/youtube-video-live-test.txt || echo "Essai clip YouTube interrompu ou délai dépassé" >> smoke-results/youtube-video-live-test.txt
+    grep -E 'VIDEO_|Error|INSTRUMENTATION_RESULT|^OK' smoke-results/youtube-video-live-test.txt | cut -c1-600 || true
     if ! grep -Fq 'VIDEO_STREAM_PROBE_OK' smoke-results/youtube-video-live-test.txt; then
       echo "::warning::Clip vidéo YouTube non vérifié sur le réseau de l’émulateur ; voir youtube-video-live-test.txt."
     fi
