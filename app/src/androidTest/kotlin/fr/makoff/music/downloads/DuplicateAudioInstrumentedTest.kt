@@ -66,7 +66,10 @@ class DuplicateAudioInstrumentedTest {
     }
 
     @Test(timeout = 180_000) fun oldCopiesGoToTheBinAndComeBack() = runBlocking {
-        val work = File(context.getExternalFilesDir(null), "duplicates").apply { deleteRecursively(); mkdirs() }
+        // The shell copies the files so that they belong to no app; on Android 11 it cannot read Android/data.
+        @Suppress("DEPRECATION")
+        val work = File(context.externalMediaDirs.first(), "duplicates").apply { deleteRecursively(); mkdirs() }
+        File(work, ".nomedia").createNewFile()
         shell("rm -rf $music")
         shell("mkdir -p $music")
         shell("pm grant ${context.packageName} ${if (android.os.Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_AUDIO" else "android.permission.READ_EXTERNAL_STORAGE"}")
@@ -80,7 +83,7 @@ class DuplicateAudioInstrumentedTest {
             val staged = File(work, "staged.m4a").also { tagged.copyTo(it, overwrite = true) }
             shell("cp ${staged.path} $music/$name")
             shell("touch -t $date $music/$name")
-            check(name in present()) { "Cannot prepare $name" }
+            check(shell("stat -c %s $music/$name").trim() == staged.length().toString()) { "Cannot prepare $name" }
         }
         try {
             add("old.m4a", "Dup song (Official Video)", "Dup singer", "Old album", "202001010000")
