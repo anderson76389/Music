@@ -148,6 +148,10 @@ PY
     adb logcat -d > smoke-results/folder-audio-logcat.txt
     grep -Eq 'OK \([0-9]+ tests?\)' smoke-results/yt-dlp-saf-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/yt-dlp-saf-tests.txt
+    # Old copies of songs: Android's real index, confirmation and bin.
+    timeout 200s adb shell am instrument -w -r -e class fr.makoff.music.downloads.DuplicateAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/duplicates-tests.txt
+    grep -Eq 'OK \(1 test\)' smoke-results/duplicates-tests.txt
+    ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/duplicates-tests.txt
     adb shell cmd connectivity airplane-mode enable
     adb logcat -c
     adb shell settings get global airplane_mode_on | tee smoke-results/offline-network-state.txt

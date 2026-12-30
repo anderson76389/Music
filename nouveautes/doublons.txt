@@ -1,0 +1,2 @@
+- Stockage : un nouvel outil trouve les vieux doublons de musique du téléphone et garde l’exemplaire le plus récent de chaque son.
+- Stockage : la liste s’affiche avant la suppression, et les fichiers supprimés restent 30 jours dans la corbeille Android.

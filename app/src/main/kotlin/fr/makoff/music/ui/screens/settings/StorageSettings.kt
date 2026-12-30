@@ -331,7 +331,7 @@ fun StorageSettings(
         Material3SettingsGroup(
             title = stringResource(R.string.storage),
             items =
-                listOf(
+                listOfNotNull(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.storage),
                         title = { Text(stringResource(R.string.downloaded_songs)) },
@@ -341,6 +341,13 @@ fun StorageSettings(
                                 " · " + Formatter.formatShortFileSize(context, downloadCacheSize))
                         },
                     ),
+                    // Android's bin for music files exists since Android 11.
+                    if (android.os.Build.VERSION.SDK_INT >= 30) Material3SettingsItem(
+                        icon = painterResource(R.drawable.content_copy),
+                        title = { Text(stringResource(R.string.duplicates_title)) },
+                        description = { Text(stringResource(R.string.duplicates_description)) },
+                        onClick = { navController.navigate("settings/duplicates") },
+                    ) else null,
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.clear_all),
                         title = { Text(stringResource(R.string.clear_all_downloads)) },
