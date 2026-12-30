@@ -128,6 +128,16 @@ class OfflinePlayerInstrumentedTest {
                 android.graphics.Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
             }
         }
+        /** The picture is really drawn: neither the black background nor an empty surface. */
+        fun pictureShown(): Boolean {
+            val bounds = surfaceBounds()?.takeIf { it.width() > 0 && it.height() > 0 } ?: return false
+            val screen = instrumentation.uiAutomation.takeScreenshot()
+                ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return false
+            val points = (1..9).flatMap { x -> (1..9).map { y ->
+                screen.getPixel(bounds.left + bounds.width() * x / 10, bounds.top + bounds.height() * y / 10)
+            } }
+            return points.count { android.graphics.Color.luminance(it) > 0.03f } > points.size / 2
+        }
         try {
             InnerTubeXPlayer.videoStreamForTests =
                 InnerTubeXPlayer.VideoStream(android.net.Uri.fromFile(clip).toString(), "video/mp4", emptyMap())
@@ -172,6 +182,10 @@ class OfflinePlayerInstrumentedTest {
                 await("Song shows the cover") { main { videoSurface(activity.window.decorView)?.alpha == 0f } }
                 clickDescription(R.string.player_video_label)
                 await("Video shows the clip") { main { videoSurface(activity.window.decorView)?.alpha == 1f } }
+                val revealed = SystemClock.elapsedRealtime()
+                device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-folded-$it.png")
+                await("The clip is drawn once revealed, switch $it") { pictureShown() }
+                println("VIDEO_PICTURE_DELAY: switch $it, ${SystemClock.elapsedRealtime() - revealed} ms after the reveal")
             }
             device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-folded.png")
             FoldableDisplay.unfold()

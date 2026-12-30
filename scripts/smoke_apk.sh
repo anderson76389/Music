@@ -164,6 +164,7 @@ PY
       adb pull "/data/local/tmp/$capture.png" smoke-results/ || true
     done
     # TEMPORARY visual review, removed before merging.
+    for n in 0 1 2; do adb pull "/data/local/tmp/foldable-player-video-folded-$n.png" smoke-results/ || true; done; grep -E 'VIDEO_PICTURE|MediaCodecVideo|SurfaceTexture|BufferQueue' smoke-results/offline-player-logcat.txt | tail -150 || true
     for shot in smoke-results/foldable-player-video*.png; do echo "SHOT_BEGIN $shot"; base64 -w 3000 "$shot"; echo "SHOT_END"; done
     adb shell cmd connectivity airplane-mode disable
     grep -Eq 'OK \(1 test\)' smoke-results/offline-player-tests.txt
