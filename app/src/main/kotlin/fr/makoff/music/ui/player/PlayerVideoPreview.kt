@@ -1,5 +1,6 @@
 package fr.makoff.music.ui.player
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -222,6 +223,7 @@ internal fun rememberPreparedVideoPlayer(
     audioPlayer: Player?,
     onUnavailable: (String) -> Unit,
     videoActive: Boolean,
+    findSegments: suspend (Context, String, String) -> List<VideoCounterpart.Segment> = ClipAlignmentLoader::load,
 ): ExoPlayer? {
     val context = LocalContext.current
     val onUnavailableLatest by rememberUpdatedState(onUnavailable)
@@ -254,7 +256,7 @@ internal fun rememberPreparedVideoPlayer(
                     )
                     seekTo(
                         VideoCounterpart.clipPositionMs(
-                            selected.segments,
+                            selected.segments.ifEmpty { ClipAlignmentLoader.known(audioId, selected.id) },
                             runCatching { audioPlayer.currentPosition }.getOrDefault(0L).coerceAtLeast(0L),
                         ),
                     )
@@ -264,7 +266,8 @@ internal fun rememberPreparedVideoPlayer(
     }
     val synchronizer = remember(player, audioId, audioPlayer) {
         if (player != null && audioId != null && audioPlayer != null) {
-            PlayerVideoSynchronizer(audioPlayer, player, audioId, clip?.segments.orEmpty()) {
+            val segments = clip?.let { it.segments.ifEmpty { ClipAlignmentLoader.known(audioId, it.id) } }.orEmpty()
+            PlayerVideoSynchronizer(audioPlayer, player, audioId, segments) {
                 android.os.SystemClock.elapsedRealtime()
             }
         } else null
@@ -272,6 +275,16 @@ internal fun rememberPreparedVideoPlayer(
     DisposableEffect(synchronizer) {
         synchronizer?.attach()
         onDispose { synchronizer?.detach() }
+    }
+    // Without the correspondence of YouTube Music, the intro of the clip is found by ear, once it is watched.
+    var watched by remember(synchronizer) { mutableStateOf(false) }
+    LaunchedEffect(synchronizer, videoActive) { if (videoActive) watched = true }
+    LaunchedEffect(synchronizer, watched) {
+        val session = synchronizer ?: return@LaunchedEffect
+        val selected = clip ?: return@LaunchedEffect
+        if (!watched || audioId == null || selected.id == audioId || selected.segments.isNotEmpty()) return@LaunchedEffect
+        val segments = findSegments(context.applicationContext, audioId, selected.id)
+        if (segments.isNotEmpty()) session.setSegments(segments)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val videoActiveLatest by rememberUpdatedState(videoActive)

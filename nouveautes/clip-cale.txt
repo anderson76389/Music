@@ -1,0 +1,1 @@
+- Vidéo : quand un clip commence par une introduction ou ajoute une scène, l’application écoute le clip et la chanson pour caler l’image sur la musique. Cela prend quelques secondes à la première ouverture du clip.

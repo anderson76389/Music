@@ -577,7 +577,8 @@ class ButtonCrawlInstrumentedTest {
         touch(R.string.download_diag_failed)
         for (forward in listOf(true, false)) repeat(3) { if (!shows("Crawl refused")) scroll(forward) }
         assertTrue("The failed filter hides the failed download", shows("Crawl refused"))
-        assertTrue("The failed filter keeps the other downloads", !shows("Crawl saved") && !shows("Crawl stopped"))
+        // "Crawl refused" can be on screen before the filter is applied.
+        await("The failed filter hides the other downloads") { !shows("Crawl saved") && !shows("Crawl stopped") }
         touch(R.string.download_diag_clear)
         touch(android.R.string.ok)
         await("Diagnostics cleared") { DownloadDiagnostics.attempts.value?.isEmpty() == true }

@@ -112,9 +112,10 @@ PY
     adb install apk-tests/*.apk
     # Exercise real video decoders and the production Son/Video controls using
     # local fixtures; YouTube availability cannot turn this into a false pass.
-    timeout 210s adb shell am instrument -w -r -e class fr.makoff.music.playback.PlayerVideoSwitchInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/video-switch-local-tests.txt
+    timeout 270s adb shell am instrument -w -r -e class fr.makoff.music.playback.PlayerVideoSwitchInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/video-switch-local-tests.txt
     grep -Fq 'VIDEO_SWITCH_LOCAL_OK' smoke-results/video-switch-local-tests.txt
-    grep -Eq 'OK \(1 test\)' smoke-results/video-switch-local-tests.txt
+    grep -Fq 'CLIP_ALIGNMENT_OK' smoke-results/video-switch-local-tests.txt
+    grep -Eq 'OK \(2 tests\)' smoke-results/video-switch-local-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/video-switch-local-tests.txt
     # SoundProof real parser and cached offline filtering must work on all API levels.
     timeout 90s adb shell am instrument -w -r -e class fr.makoff.music.playback.SoundProofInstrumentedTest#cachedRealSchemaMatchesYouTubeMusicDisplayNames "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/soundproof-local-test.txt
@@ -221,6 +222,7 @@ PY
     # Online video diagnostic uses the SAME signed video extractor as the
     # Son/Vidéo toggle. External YouTube networking must not block releases.
     timeout 150s adb shell am instrument -w -r -e class fr.makoff.music.playback.YouTubeVideoLiveTest "$package.test/androidx.test.runner.AndroidJUnitRunner" > smoke-results/youtube-video-live-test.txt || echo "Essai clip YouTube interrompu ou délai dépassé" >> smoke-results/youtube-video-live-test.txt
+    grep -E 'VIDEO_|Error|INSTRUMENTATION_RESULT|^OK' smoke-results/youtube-video-live-test.txt | cut -c1-600 || true
     if ! grep -Fq 'VIDEO_STREAM_PROBE_OK' smoke-results/youtube-video-live-test.txt; then
       echo "::warning::Clip vidéo YouTube non vérifié sur le réseau de l’émulateur ; voir youtube-video-live-test.txt."
     fi

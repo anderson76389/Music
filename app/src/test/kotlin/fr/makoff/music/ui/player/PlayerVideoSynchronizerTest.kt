@@ -227,4 +227,18 @@ class PlayerVideoSynchronizerTest {
         assertEquals(listOf(25_000L), video.seeks)
         assertTrue(audio.mutations.isEmpty())
     }
+
+    @Test fun anIntroFoundDuringPlaybackMovesOnlyTheClip() {
+        audio.position = 25_000L
+        video.position = 25_000L
+        session.attach()
+        session.setActive(true)
+        video.seeks.clear()
+        val intro = listOf(VideoCounterpart.Segment(0L, 12_000L, 200_000L))
+        session.setSegments(intro)
+        session.setSegments(intro)
+        assertEquals(1, video.seeks.size)
+        assertTrue(video.seeks.single() in 37_000L..37_500L)
+        assertTrue(audio.mutations.isEmpty())
+    }
 }
