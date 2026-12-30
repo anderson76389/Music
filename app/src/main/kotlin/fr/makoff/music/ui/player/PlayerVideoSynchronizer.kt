@@ -10,7 +10,7 @@ internal class PlayerVideoSynchronizer(
     private val audio: Player,
     private val video: Player,
     private val audioId: String,
-    private val segments: List<VideoCounterpart.Segment> = emptyList(),
+    private var segments: List<VideoCounterpart.Segment> = emptyList(),
     private val nowMs: () -> Long,
 ) : Player.Listener {
     private var active = false
@@ -32,6 +32,13 @@ internal class PlayerVideoSynchronizer(
         if (active == value) return
         active = value
         synchronize(alignPosition = value)
+    }
+
+    /** The place of the song in the clip was found while the clip was already playing. */
+    fun setSegments(value: List<VideoCounterpart.Segment>) {
+        if (segments == value) return
+        segments = value
+        synchronize(alignPosition = true)
     }
 
     /** Returns the delay before the next check, short while the picture is being lined up. */

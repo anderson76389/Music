@@ -55,12 +55,7 @@ internal object PlaybackAudioEngine {
             if (extension != "m4a")
                 throw IOException("Resolved source is not M4A")
             val file = File(resolved, "audio.$extension")
-            downloadResolvedAudio(
-                client, stream.streamUrl, stream.streamHeaders,
-                stream.format.contentLength?.takeIf { it > 0L }, file,
-                stream.rangeChunkSizeBytes.takeIf { it > 0 }?.coerceAtMost(1024L * 1024) ?: (1024L * 1024),
-                progress,
-            )
+            save(stream, file, progress)
             withContext(Dispatchers.IO) {
                 val extractor = MediaExtractor()
                 try {
@@ -78,6 +73,14 @@ internal object PlaybackAudioEngine {
         }
         return extract(context, videoId, directory, processId, cookie, format, progress)
     }
+
+    suspend fun save(stream: InnerTubeXPlayer.PlaybackData, file: File, progress: (Float) -> Unit = {}): File =
+        downloadResolvedAudio(
+            client, stream.streamUrl, stream.streamHeaders,
+            stream.format.contentLength?.takeIf { it > 0L }, file,
+            stream.rangeChunkSizeBytes.takeIf { it > 0 }?.coerceAtMost(1024L * 1024) ?: (1024L * 1024),
+            progress,
+        )
 
     private suspend fun extract(context: Context, videoId: String, directory: File, processId: String,
         cookie: String, format: DownloadAudioFormat, progress: (Float) -> Unit): File {

@@ -39,6 +39,9 @@ import fr.makoff.music.ui.player.PlayerModePills
 import fr.makoff.music.ui.player.PlayerVideoClip
 import fr.makoff.music.ui.player.VideoOnlySurface
 import fr.makoff.music.ui.player.rememberPreparedVideoPlayer
+import fr.makoff.music.innertube.VideoCounterpart
+import fr.makoff.music.ui.player.ClipAlignment
+import fr.makoff.music.ui.player.ClipAlignmentLoader
 import fr.makoff.music.utils.InnerTubeXPlayer
 import org.junit.Assert.*
 import org.junit.Test
@@ -88,6 +91,20 @@ class PlayerVideoSwitchInstrumentedTest {
         ))
     }
 
+    @Test(timeout = 60_000L)
+    fun clipIntroIsFoundByEar() = kotlinx.coroutines.runBlocking {
+        // The song starts after seven seconds in the clip, with another volume, codec and bitrate.
+        val started = SystemClock.elapsedRealtime()
+        val song = ClipAlignmentLoader.profile(fixture("clip-song.m4a"))
+        val clip = ClipAlignmentLoader.profile(fixture("clip-intro.webm"))
+        val segments = ClipAlignment.align(song, clip)
+        assertEquals("One intro and no other cut: $segments", 1, segments.size)
+        assertEquals(7_000f, (segments[0].clipStartMs - segments[0].songStartMs).toFloat(), 80f)
+        val proof = "CLIP_ALIGNMENT_OK: intro ${segments[0].clipStartMs} ms, ${SystemClock.elapsedRealtime() - started} ms for 87 s of sound"
+        instrumentation.addResults(android.os.Bundle().apply { putString("clip_alignment_proof", proof) })
+        println(proof)
+    }
+
     @Test(timeout = 180_000L)
     fun realVideoSwitchPauseSeekSpeedRotationAndBackground() {
         val audioFile = fixture("player-aac.m4a")
@@ -104,6 +121,7 @@ class PlayerVideoSwitchInstrumentedTest {
         val expanded = mutableStateOf(true)
         val videoRef = AtomicReference<ExoPlayer?>()
         val failure = AtomicReference<String?>()
+        val found = kotlinx.coroutines.CompletableDeferred<List<VideoCounterpart.Segment>>()
         var activity: MainActivity? = null
         try {
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -124,6 +142,7 @@ class PlayerVideoSwitchInstrumentedTest {
                             clip = clip, audioId = "fixture-song", audioPlayer = audio,
                             onUnavailable = { failure.set(it) },
                             videoActive = selected.value && expanded.value,
+                            findSegments = { _, _, _ -> found.await() },
                         )
                         val playing = androidx.compose.runtime.remember { mutableStateOf(audio.isPlaying) }
                         DisposableEffect(audio) {
@@ -239,6 +258,13 @@ class PlayerVideoSwitchInstrumentedTest {
             assertTrue(main { audio.playWhenReady })
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             await("Foreground did not resume video") { main { video.playWhenReady } }
+            main { audio.pause(); audio.seekTo(6_000L) }
+            await("Seek before the alignment did not reach the video") { main { kotlin.math.abs(video.currentPosition - 6_000L) < 600L } }
+            found.complete(listOf(VideoCounterpart.Segment(0L, 5_000L, 20_000L)))
+            await("The clip did not skip its intro once found") {
+                main { videoRef.get() === video && kotlin.math.abs(video.currentPosition - 11_000L) < 600L }
+            }
+            assertTrue("Finding the intro moved the song", main { kotlin.math.abs(audio.currentPosition - 6_000L) < 600L })
             assertNull(failure.get())
             assertNull(main { audio.playerError })
             assertNull(main { video.playerError })

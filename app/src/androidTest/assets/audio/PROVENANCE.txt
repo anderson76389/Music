@@ -13,3 +13,7 @@ Ce débit sert à un petit fichier de test ; il ne représente pas la qualité d
 
 Fixture vidéo synthétique du swap Son/Vidéo : player-video.mp4.base64, mire animée de 20 s, sans son.
 ffmpeg -f lavfi -i testsrc2=size=160x90:rate=15 -t 20 -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 32 -movflags +faststart player-video.mp4
+
+Fixtures du calage du clip par le son : clip-song.m4a.base64, musique synthétique de 40 s ;
+clip-intro.webm.base64, la même après 7 s d'une autre musique, comme l'introduction d'un clip.
+Notes et percussions générées par calcul, encodées avec ffmpeg en AAC 24 kb/s et en Opus 20 kb/s.
