@@ -162,7 +162,9 @@ assert "val matchedVideoSong = currentSong?.takeIf { it.song.id == activeVideoId
 assert "matchedVideoSong?.song?.isVideo" in player
 assert "matchedVideoSong?.orderedArtists" in player
 assert "if (visible && firstFrameRendered) 1f else 0f" in switcher
-assert "visible = visible && !firstFrameRendered" in switcher
+assert "visible = fullscreen && visible && !firstFrameRendered" in switcher
+# Outside full screen, the cover stays above the clip until its picture is drawn.
+assert "showSongArtwork(showVideo, clipDrawn)" in switcher
 print("PASS: current-song timer, valid seek ranges, Cast, mini ring, and fresh video surface guarded")
 
 # A mode selector must not appear 5 seconds after expanding the player.
