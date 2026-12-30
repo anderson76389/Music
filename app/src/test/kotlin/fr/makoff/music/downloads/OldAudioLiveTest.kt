@@ -2,6 +2,7 @@ package fr.makoff.music.downloads
 
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.SongItem
+import fr.makoff.music.innertube.models.YouTubeLocale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,6 +15,8 @@ class OldAudioLiveTest {
 
     @Test fun findsRealSongs() = runBlocking {
         assumeTrue(System.getenv("OLD_AUDIO_LIVE") == "1")
+        // The app sets it at startup; a CI machine has no country of its own.
+        YouTube.locale = YouTubeLocale(gl = "FR", hl = "fr")
         val songs = listOf(
             Wanted("01 - Get Lucky.mp3", "Get Lucky (feat. Pharrell Williams & Nile Rodgers)", "Daft Punk", 369, true),
             Wanted("Stromae - Alors on danse.mp3", "Stromae - Alors on danse", "<unknown>", 206, true),
