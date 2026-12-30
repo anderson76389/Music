@@ -134,6 +134,8 @@ internal fun PlayerArtworkSwitcher(
         waitingForClip = videoModeEnabled && !videoPreview.lookupFinished,
         modeEnabled = videoModeEnabled && isExpanded,
     )
+    // The cover gives way to the clip only once its picture is drawn, never to a black frame.
+    var clipDrawn by remember(videoPlayer) { mutableStateOf(false) }
     val playerImage: @Composable () -> Unit = {
         if (showModeBar && videoId != null && clip != null && videoPlayer != null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,11 +149,20 @@ internal fun PlayerArtworkSwitcher(
                     onTogglePlayPause = { playerConnection.togglePlayPause() },
                     onUnavailable = { onVideoUnavailable(clip.id) },
                     onEnlarge = onEnlargeVideo,
+                    onPictureDrawn = { clipDrawn = it },
                     modifier = Modifier.fillMaxSize()
                         .padding(horizontal = if (onEnlargeVideo != null) UnfoldedCoverPadding else 0.dp),
                 )
-                if (PlayerVideoModePolicy.showSongArtwork(showVideo)) {
+                if (PlayerVideoModePolicy.showSongArtwork(showVideo, clipDrawn)) {
                     artwork(PlayerVideoModePolicy.suppressLegacyThumbnailHeader(videoModeEnabled, isExpanded))
+                    if (showVideo) {
+                        Box(
+                            Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.46f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                    }
                 }
             }
         } else {
@@ -440,6 +451,7 @@ internal fun VideoOnlySurface(
     fullscreen: Boolean = false,
     onSurfaceTap: (() -> Unit)? = null,
     onEnlarge: (() -> Unit)? = null,
+    onPictureDrawn: (Boolean) -> Unit = {},
 ) {
     // The stream is already resolved and the muted ExoPlayer is already
     // prepared above. Switching tabs only attaches its TextureView.
@@ -486,6 +498,12 @@ internal fun VideoOnlySurface(
         displayRatio = videoDisplayAspectRatio(videoPlayer.videoSize)
         onDispose { videoPlayer.removeListener(listener) }
     }
+    val onPictureDrawnLatest by rememberUpdatedState(onPictureDrawn)
+    LaunchedEffect(videoPlayer, visible, firstFrameRendered) {
+        // The decoder announces its frame slightly before the view draws it.
+        if (visible && firstFrameRendered) delay(100L)
+        onPictureDrawnLatest(visible && firstFrameRendered)
+    }
     // Clock synchronization is owned above both orientation-specific surfaces.
     // Detaching this view must not stop or seek the shared video session.
     var controlsVisible by remember(videoPlayer) { mutableStateOf(false) }
@@ -503,7 +521,7 @@ internal fun VideoOnlySurface(
             modifier = Modifier
                 .size(videoWidth, videoWidth / displayRatio)
                 .then(if (fullscreen) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                .then(if (visible) Modifier.background(Color.Black) else Modifier),
+                .then(if (visible && (fullscreen || firstFrameRendered)) Modifier.background(Color.Black) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
@@ -540,7 +558,7 @@ internal fun VideoOnlySurface(
             AnimatedVisibility(
                 // Keep the last valid video frame displayed during short rebuffering
                 // rather than flashing back to an opaque loading screen.
-                visible = visible && !firstFrameRendered,
+                visible = fullscreen && visible && !firstFrameRendered,
                 enter = fadeIn(animationSpec = tween(100)),
                 exit = fadeOut(animationSpec = tween(180)),
             ) {
@@ -568,7 +586,7 @@ internal fun VideoOnlySurface(
                 },
             )
             AnimatedVisibility(
-                visible = !fullscreen && visible && videoReady && (!isPlaying || controlsVisible),
+                visible = !fullscreen && visible && firstFrameRendered && videoReady && (!isPlaying || controlsVisible),
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -589,7 +607,7 @@ internal fun VideoOnlySurface(
                     )
                 }
             }
-            if (onEnlarge != null && visible) {
+            if (onEnlarge != null && visible && firstFrameRendered) {
                 IconButton(
                     onClick = onEnlarge,
                     modifier = Modifier

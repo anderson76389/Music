@@ -156,6 +156,7 @@ class PlayerVideoModePolicyTest {
     @Test fun videoModeNeverPaintsVideoOverAlbumArtwork() {
         assertTrue(PlayerVideoModePolicy.showSongArtwork(videoSelected = false))
         assertFalse(PlayerVideoModePolicy.showSongArtwork(videoSelected = true))
+        assertTrue("No black frame while the clip loads", PlayerVideoModePolicy.showSongArtwork(true, clipDrawn = false))
     }
 
     @Test fun collapseOrRotationDoesNotCancelSelectedVideoWhenClipRemainsPlayable() {

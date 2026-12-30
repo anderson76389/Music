@@ -99,10 +99,10 @@ internal object PlayerVideoModePolicy {
         (audioPositionMs - videoPositionMs > 400L || videoPositionMs - audioPositionMs > 5_000L) &&
         shouldSeekOnVideoSelection(audioPositionMs, videoPositionMs, toleranceMs = 400L)
 
-    /** Exclusive rendering: Son always owns the cover; Vidéo never
-     * composes the cover behind a native TextureView.
+    /** Exclusive rendering: Son always owns the cover; Vidéo keeps it above
+     * the native TextureView only until the clip's picture is drawn.
      */
-    fun showSongArtwork(videoSelected: Boolean): Boolean = !videoSelected
+    fun showSongArtwork(videoSelected: Boolean, clipDrawn: Boolean = true): Boolean = !videoSelected || !clipDrawn
 
     /** Collapse and temporary layout detach do not invalidate a user's
      * selected video. Only disabling, Cast, or proven clip failure does.

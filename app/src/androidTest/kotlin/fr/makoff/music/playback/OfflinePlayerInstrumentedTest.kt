@@ -182,10 +182,10 @@ class OfflinePlayerInstrumentedTest {
                 await("Song shows the cover") { main { videoSurface(activity.window.decorView)?.alpha == 0f } }
                 clickDescription(R.string.player_video_label)
                 await("Video shows the clip") { main { videoSurface(activity.window.decorView)?.alpha == 1f } }
-                val revealed = SystemClock.elapsedRealtime()
-                device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-folded-$it.png")
-                await("The clip is drawn once revealed, switch $it") { pictureShown() }
-                println("VIDEO_PICTURE_DELAY: switch $it, ${SystemClock.elapsedRealtime() - revealed} ms after the reveal")
+                await("The cover gives way to the clip, switch $it") {
+                    freshControlBounds(context.getString(R.string.player_cover_toggle)) == null
+                }
+                await("The clip is drawn, switch $it") { pictureShown() }
             }
             device.executeShellCommand("screencap -p /data/local/tmp/foldable-player-video-folded.png")
             FoldableDisplay.unfold()
