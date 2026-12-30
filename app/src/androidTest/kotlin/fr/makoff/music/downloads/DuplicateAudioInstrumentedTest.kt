@@ -4,6 +4,7 @@ import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -35,6 +36,15 @@ class DuplicateAudioInstrumentedTest {
         .bufferedReader().use { it.readText() }
 
     private fun present() = shell("ls $music").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+    /** What Android answers to the app, then to the shell. */
+    private fun index(): String {
+        val columns = arrayOf("_display_name", "relative_path", "title", "artist", "duration", "_size", "is_music", "date_modified")
+        val seen = context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns, null, null, null)?.use { cursor ->
+            generateSequence { if (cursor.moveToNext()) columns.indices.joinToString("|") { cursor.getString(it).orEmpty() } else null }.toList()
+        }
+        return "$seen shell=" + shell("content query --uri content://media/external/audio/media --projection ${columns.joinToString(":")}")
+    }
 
     private fun await(message: String, condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 20_000
@@ -84,20 +94,21 @@ class DuplicateAudioInstrumentedTest {
             assertTrue("Files indexed", scanned.await(30, TimeUnit.SECONDS))
 
             val found = DuplicateAudioFiles.find(context).filter { it.copy.folder.endsWith("DuplicateTest") }
-            assertEquals(setOf("old.m4a", "older.m4a"), found.map { it.copy.name }.toSet())
+            assertEquals("Index: ${index()}", setOf("old.m4a", "older.m4a"), found.map { it.copy.name }.toSet())
             assertTrue(found.all { it.kept.name == "latest.m4a" && it.certain })
 
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            fun controller() = (FoldableDisplay.activity() as? MainActivity)?.navController
             fun ready(): Boolean {
+                val activity = FoldableDisplay.activity() as? MainActivity ?: return false
                 var ready = false
-                instrumentation.runOnMainSync { ready = controller()?.currentDestination != null }
+                instrumentation.runOnMainSync { ready = activity.navController?.currentDestination != null }
                 return ready
             }
             await("Main screen", ::ready)
             SystemClock.sleep(1500)
-            instrumentation.runOnMainSync { controller()!!.navigate("settings/duplicates") }
+            val activity = FoldableDisplay.activity() as MainActivity
+            instrumentation.runOnMainSync { activity.navController!!.navigate("settings/duplicates") }
             val allow = Pattern.compile("(?i)(allow|autoriser|move to (trash|bin))")
             tap(context.getString(R.string.duplicates_remove, 2, ""))
             tap(allow)
