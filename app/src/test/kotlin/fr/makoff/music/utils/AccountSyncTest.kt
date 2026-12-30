@@ -63,6 +63,7 @@ class AccountSyncTest {
     private val requests = CopyOnWriteArrayList<String>()
     private var signedOut = false
     private var offline = false
+    private var refusedPlaylist = ""
     private var hiddenLikes = 0
     private var ignoreUnlikes = false
     private var added = 0
@@ -271,6 +272,34 @@ class AccountSyncTest {
     }
 
     @Test
+    fun `a playlist YouTube refuses does not keep the sync from finishing`() = runBlocking {
+        playlists["PLbroken"] = RemotePlaylist("Broken", own = false)
+        playlists["PLmine"] = RemotePlaylist("Mine", own = true, mutableListOf(Entry(song(1), "s1")))
+        refusedPlaylist = "PLbroken"
+        fullSync()
+        assertEquals(listOf(song(1)), songsOf("PLmine"))
+        assertEquals(1, finishedSyncs())
+    }
+
+    @Test
+    fun `an expired session leaves the sync unfinished`() = runBlocking {
+        signedOut = true
+        fullSync()
+        assertEquals(0, finishedSyncs())
+    }
+
+    @Test
+    fun `nothing syncs while another channel is only being previewed`() = runBlocking {
+        likes += song(1)
+        YouTube.dataSyncId = "other-channel"
+        fullSync()
+        assertTrue(database.likedSongIds().isEmpty())
+        YouTube.dataSyncId = "channel"
+        fullSync()
+        assertEquals(listOf(song(1)), database.likedSongIds())
+    }
+
+    @Test
     fun `an artist followed offline is followed on the account`() = runBlocking {
         artists += "UCone"
         fullSync()
@@ -285,6 +314,9 @@ class AccountSyncTest {
     }
 
     private fun song(number: Int) = "song%07d".format(number)
+
+    private fun finishedSyncs() = ApplicationProvider.getApplicationContext<Context>()
+        .getSharedPreferences("ytm_account_sync_epochs", Context.MODE_PRIVATE).all.size
 
     private suspend fun savedAlbums() = database.likedAlbumEntitiesByNameAsc().map { it.id }.toSet()
 
@@ -321,7 +353,7 @@ class AccountSyncTest {
             val path = request.url.encodedPath.substringAfter("/v1/")
             val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
             val answer = if (path == "browse") {
-                browse(body.getValue("browseId").jsonPrimitive.content)
+                if ("VL$refusedPlaylist" == body.getValue("browseId").jsonPrimitive.content) null else browse(body.getValue("browseId").jsonPrimitive.content)
             } else {
                 mutate(path, body)
             }
