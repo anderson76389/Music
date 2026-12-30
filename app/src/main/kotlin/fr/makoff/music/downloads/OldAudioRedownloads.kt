@@ -1,0 +1,267 @@
+package fr.makoff.music.downloads
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.annotation.RequiresApi
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.media3.exoplayer.offline.Download
+import androidx.work.WorkManager
+import fr.makoff.music.App
+import fr.makoff.music.innertube.YouTube
+import fr.makoff.music.innertube.models.SongItem
+import fr.makoff.music.models.toMediaMetadata
+import fr.makoff.music.utils.dataStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+internal data class OldAudioState(
+    val listing: Boolean = false,
+    val failed: Boolean = false,
+    /** Null until the phone's music has been read. */
+    val files: List<OldAudio>? = null,
+    val searching: Boolean = false,
+    /** The last search stopped because YouTube Music did not answer. */
+    val offline: Boolean = false,
+    val searched: Set<String> = emptySet(),
+    val matches: List<OldAudioMatch> = emptyList(),
+    val alreadyInApp: Int = 0,
+    val selected: Set<String> = emptySet(),
+    val starting: Boolean = false,
+) {
+    val missing: Int get() = searched.size - matches.size - alreadyInApp
+}
+
+internal data class ReplacementCounts(val running: Int = 0, val ready: Int = 0, val failed: Int = 0)
+
+/**
+ * Downloads again, as M4A, songs that came to the phone from elsewhere. An old file is never written to:
+ * it only goes to Android's bin, when the user asks for it and the new file is there.
+ */
+@RequiresApi(30)
+internal object OldAudioRedownloads {
+    private val PENDING = stringSetPreferencesKey("oldAudioReplacements")
+    // Thousands of quick searches would make YouTube block the connection, playback included.
+    private const val SEARCHES_AT_ONCE = 2
+    private const val SEARCH_PAUSE_MS = 300L
+    private const val LENGTH_GAP_MS = 6_000L
+
+    private val mutableState = MutableStateFlow(OldAudioState())
+    val state = mutableState.asStateFlow()
+    private var job: Job? = null
+
+    /** The search can last minutes, so it goes on when the screen closes. */
+    private fun launch(context: Context, block: suspend (Context) -> Unit) {
+        if (job?.isActive == true) return
+        val app = context.applicationContext as App
+        job = app.applicationScope.launch(Dispatchers.IO) { block(app) }
+    }
+
+    fun list(context: Context) = launch(context) { app ->
+        mutableState.value = OldAudioState(listing = true)
+        mutableState.value = try {
+            OldAudioState(files = read(app))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            OldAudioState(failed = true)
+        }
+    }
+
+    private suspend fun read(context: Context): List<OldAudio> {
+        val pending = pending(context)
+        val counted = statuses(context, pending)
+        // Failed downloads are offered again.
+        val waiting = pending.filter { counted[it.songId] != Status.FAILED }
+        if (waiting.size != pending.size) save(context) { it - (pending - waiting.toSet()).toSet() }
+        val bitrates = bitrates(context)
+        return findOldAudio(DuplicateAudioFiles.readIndex(context))
+            .filter { copy -> waiting.none { it.isStill(copy) } }
+            .map { OldAudio(it, bitrates[it.uri.substringAfterLast('/')] ?: 0) }
+    }
+
+    private fun bitrates(context: Context): Map<String, Int> = buildMap {
+        context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.BITRATE), null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1))
+        }
+    }
+
+    fun search(context: Context) = launch(context) { app ->
+        val files = mutableState.value.files ?: return@launch
+        mutableState.update { it.copy(searching = true, offline = false) }
+        try {
+            val downloads = FolderAudioDownloads.downloadUtil(app)
+            val left = files.filter { it.file.uri !in mutableState.value.searched }
+            for (group in left.chunked(SEARCHES_AT_ONCE)) {
+                val answers = coroutineScope { group.map { old -> async { old to find(old) } }.awaitAll() }
+                val answered = answers.filter { it.second.isSuccess }
+                val found = answered.mapNotNull { it.second.getOrNull() }
+                val (known, new) = found.partition { downloads.downloads.value[it.song.id]?.isExported() == true }
+                mutableState.update { state ->
+                    state.copy(
+                        searched = state.searched + answered.map { it.first.file.uri },
+                        matches = state.matches + new,
+                        alreadyInApp = state.alreadyInApp + known.size,
+                        selected = state.selected + new.filter { it.kind == MatchKind.SURE }.map { it.old.file.uri },
+                        offline = answered.isEmpty(),
+                    )
+                }
+                if (answered.isEmpty()) break
+                delay(SEARCH_PAUSE_MS)
+            }
+        } finally {
+            mutableState.update { it.copy(searching = false) }
+        }
+    }
+
+    fun stop() { if (mutableState.value.searching) job?.cancel() }
+
+    private suspend fun find(old: OldAudio): Result<OldAudioMatch?> {
+        val query = oldAudioQuery(old.file)
+        if (query.isBlank()) return Result.success(null)
+        suspend fun results(filter: YouTube.SearchFilter) = YouTube.search(query, filter)
+            .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }
+        val songs = results(YouTube.SearchFilter.FILTER_SONG).getOrElse { return Result.failure(it) }
+        matchOldAudio(old, songs)?.let { return Result.success(it) }
+        val videos = results(YouTube.SearchFilter.FILTER_VIDEO).getOrElse { return Result.failure(it) }
+        return Result.success(matchOldAudio(old, videos, video = true))
+    }
+
+    fun select(uris: List<String>, selected: Boolean) = mutableState.update {
+        it.copy(selected = if (selected) it.selected + uris else it.selected - uris.toSet())
+    }
+
+    /** Queues the ticked songs in [tree], in the folder used for songs downloaded one by one. */
+    fun download(context: Context, tree: Uri) = launch(context) { app ->
+        val chosen = mutableState.value.let { state -> state.matches.filter { it.old.file.uri in state.selected } }
+        if (chosen.isEmpty()) return@launch
+        mutableState.update { it.copy(starting = true) }
+        try {
+            fun replacement(match: OldAudioMatch) =
+                PendingReplacement(match.song.id, match.old.file.size, match.old.file.modified, match.old.file.uri)
+            // Remembered first: a file whose download never starts is simply offered again.
+            save(app) { it + chosen.map(::replacement) }
+            val refused = mutableSetOf<String>()
+            for (song in chosen.map { it.song }.distinctBy { it.id }) try {
+                FolderAudioDownloads.enqueue(app, song.toMediaMetadata(), tree, requestedFormat = DownloadAudioFormat.M4A)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                refused += song.id
+            }
+            if (refused.isNotEmpty()) save(app) { all -> all.filter { it.songId !in refused }.toSet() }
+            val queued = chosen.filter { it.song.id !in refused }.map { it.old.file.uri }.toSet()
+            mutableState.update { state ->
+                state.copy(files = state.files?.filter { it.file.uri !in queued }, searched = state.searched - queued,
+                    matches = state.matches.filter { it.old.file.uri !in queued }, selected = state.selected - queued)
+            }
+        } finally {
+            mutableState.update { it.copy(starting = false) }
+        }
+    }
+
+    private enum class Status { RUNNING, READY, FAILED }
+
+    private fun Download.isExported() = state == Download.STATE_COMPLETED && request.uri.scheme == "content"
+
+    private fun statuses(context: Context, pending: Collection<PendingReplacement>,
+        active: Set<String> = activeSongs(WorkManager.getInstance(context).getWorkInfosByTag(FolderAudioDownloads.TAG).get())): Map<String, Status> {
+        val downloads = FolderAudioDownloads.downloadUtil(context).downloads.value
+        return pending.map { it.songId }.distinct().associateWith { id ->
+            when {
+                id in active -> Status.RUNNING
+                downloads[id]?.isExported() == true -> Status.READY
+                else -> Status.FAILED
+            }
+        }
+    }
+
+    private fun activeSongs(jobs: List<androidx.work.WorkInfo>) = jobs.filter { !it.state.isFinished }.flatMap { it.tags }
+        .filter { it.startsWith(FolderAudioDownloads.SONG_TAG) }.map { it.removePrefix(FolderAudioDownloads.SONG_TAG) }.toSet()
+
+    /** Counts old files, not downloads: two of them can be the same song. */
+    fun counts(context: Context): Flow<ReplacementCounts> = combine(
+        context.dataStore.data, WorkManager.getInstance(context).getWorkInfosByTagFlow(FolderAudioDownloads.TAG),
+        FolderAudioDownloads.downloadUtil(context).downloads,
+    ) { preferences, jobs, _ -> preferences[PENDING].orEmpty() to jobs }
+        .conflate()
+        .transform { (saved, jobs) ->
+            val pending = saved.mapNotNull(PendingReplacement::parse)
+            val statuses = statuses(context, pending, activeSongs(jobs))
+            val totals = pending.groupingBy { statuses[it.songId] }.eachCount()
+            emit(ReplacementCounts(totals[Status.RUNNING] ?: 0, totals[Status.READY] ?: 0, totals[Status.FAILED] ?: 0))
+            // A running download reports its progress many times a second.
+            delay(500)
+        }
+        .distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    /** Old files whose new download is readable and as long as they are; the others stay where they are. */
+    suspend fun replaced(context: Context, limit: Int = DuplicateAudioFiles.BATCH): List<OldCopy> = withContext(Dispatchers.IO) {
+        val pending = pending(context)
+        val statuses = statuses(context, pending)
+        val index = DuplicateAudioFiles.readIndex(context).associateBy { it.uri }
+        val downloads = FolderAudioDownloads.downloadUtil(context)
+        val gone = mutableSetOf<PendingReplacement>()
+        val found = mutableListOf<OldCopy>()
+        for (item in pending) {
+            if (found.size == limit) break
+            if (statuses[item.songId] != Status.READY) continue
+            val old = index[item.uri]?.takeIf(item::isStill)
+            val new = downloads.externalAudioUri(item.songId)
+            if (old == null || new == null || abs(length(context, new) - old.durationMs) > LENGTH_GAP_MS) {
+                gone += item
+                continue
+            }
+            val document = new.toString()
+            found += OldCopy(old, old.copy(uri = document, use = CopyUse.PLAYED, document = document, fromApp = true), true)
+        }
+        if (gone.isNotEmpty()) save(context) { it - gone }
+        found
+    }
+
+    suspend fun onBinned(context: Context, removed: List<OldCopy>) {
+        DuplicateAudioFiles.onBinned(context, removed)
+        val uris = removed.map { it.copy.uri }.toSet()
+        save(context) { all -> all.filter { it.uri !in uris }.toSet() }
+    }
+
+    private fun length(context: Context, uri: Uri): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally { retriever.release() }
+    }
+
+    private suspend fun pending(context: Context): Set<PendingReplacement> =
+        context.dataStore.data.first()[PENDING].orEmpty().mapNotNull(PendingReplacement::parse).toSet()
+
+    private suspend fun save(context: Context, change: (Set<PendingReplacement>) -> Set<PendingReplacement>) {
+        context.dataStore.edit { prefs ->
+            prefs[PENDING] = change(prefs[PENDING].orEmpty().mapNotNull(PendingReplacement::parse).toSet()).map { it.encode() }.toSet()
+        }
+    }
+}

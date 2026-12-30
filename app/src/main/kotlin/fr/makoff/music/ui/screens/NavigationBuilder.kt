@@ -53,6 +53,7 @@ import fr.makoff.music.ui.screens.settings.PlayerSettingsTab
 import fr.makoff.music.ui.screens.settings.SettingsScreen
 import fr.makoff.music.ui.screens.settings.DownloadsSettings
 import fr.makoff.music.ui.screens.settings.DuplicateAudioSettings
+import fr.makoff.music.ui.screens.settings.OldAudioSettings
 import fr.makoff.music.ui.screens.settings.StorageSettings
 import fr.makoff.music.ui.screens.settings.ThemeScreen
 import fr.makoff.music.ui.screens.settings.PlayerVideoThemeScreen
@@ -368,6 +369,9 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/duplicates") {
         DuplicateAudioSettings(navController)
+    }
+    composable("settings/old_audio") {
+        OldAudioSettings(navController)
     }
 
 composable("settings/backup_restore") {
