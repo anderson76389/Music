@@ -34,7 +34,7 @@ class OldAudioLiveTest {
         }
         assertEquals(emptyList<String>(), failures)
         // Leaks and fan uploads, which only exist as videos.
-        for ((name, seconds) in listOf("XXXTENTACION - #ImSippinTeaInYoHood.mp3" to 166L, "18 by Kris Wu, Rich Brian, Trippie Redd, Joji.mp3" to 190L)) {
+        for ((name, seconds) in listOf("XXXTENTACION - #ImSippinTeaInYoHood.mp3" to 172L, "18 by Kris Wu, Rich Brian, Trippie Redd, Joji.mp3" to 252L)) {
             val file = AudioCopy(name, name, "Music", name.substringBeforeLast('.'), "<unknown>", seconds * 1000, 4_000_000, 1, fromApp = false)
             val match = findOldAudioMatch(OldAudio(file, 128_000)) { video ->
                 YouTube.search(oldAudioQuery(file), if (video) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
@@ -42,6 +42,7 @@ class OldAudioLiveTest {
                         found.take(5).joinToString { "[${it.title} ${it.artists.map { artist -> artist.name }} ${it.duration}]" }) } }
             }.getOrThrow()
             println("OLD_AUDIO_LIVE $name -> ${match?.song?.title} ${match?.song?.duration} ${match?.kind}")
+            assertTrue("Nothing found for $name", match != null)
         }
     }
 }

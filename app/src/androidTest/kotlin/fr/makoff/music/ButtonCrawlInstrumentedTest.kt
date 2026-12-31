@@ -23,6 +23,7 @@ import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.navigation.NavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import fr.makoff.music.constants.ChipSortTypeKey
 import fr.makoff.music.constants.LastSeenVersionKey
@@ -104,9 +105,18 @@ class ButtonCrawlInstrumentedTest {
         return result!!.getOrThrow()
     }
 
+    /** A slow emulator can freeze its own home screen, whose question then covers the app. */
+    private fun waitForLauncher() {
+        if (mainWindowFocused() || !device.hasObject(By.textContains("Launcher isn't responding"))) return
+        android.util.Log.i("ButtonCrawl", "Emulator launcher not responding, waiting for it")
+        runCatching { device.findObject(By.text("Wait"))?.click() }
+        SystemClock.sleep(500)
+    }
+
     private fun await(message: String, timeout: Long = 15_000, condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + timeout
         while (!condition()) {
+            waitForLauncher()
             check(SystemClock.elapsedRealtime() < deadline) {
                 "$message, focus=${mainWindowFocused()} route=${route()} screen=${readUi().labels.take(40)}"
             }
