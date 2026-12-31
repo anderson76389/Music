@@ -175,7 +175,7 @@ private fun OldAudioContent(model: OldAudioViewModel = viewModel()) {
         }
     }
     if (allowed) OldAudioList(state, counts, model.busy, OldAudioActions(
-        list = { OldAudioRedownloads.list(context) }, search = { OldAudioRedownloads.search(context) }, stop = OldAudioRedownloads::stop,
+        list = { OldAudioRedownloads.list(context) }, search = { OldAudioRedownloads.search(context) }, stop = { OldAudioRedownloads.stop(context) },
         select = OldAudioRedownloads::select, download = download, remove = model::remove))
     else Message(stringResource(R.string.old_audio_permission),
         stringResource(if (refused) R.string.duplicates_open_settings else R.string.duplicates_allow)) {

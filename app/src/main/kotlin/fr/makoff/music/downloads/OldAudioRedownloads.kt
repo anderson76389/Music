@@ -8,7 +8,11 @@ import androidx.annotation.RequiresApi
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.media3.exoplayer.offline.Download
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import fr.makoff.music.App
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.SongItem
@@ -17,6 +21,7 @@ import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -64,23 +69,29 @@ internal object OldAudioRedownloads {
     // Thousands of quick searches would make YouTube block the connection, playback included.
     private const val SEARCHES_AT_ONCE = 2
     private const val SEARCH_PAUSE_MS = 300L
+    private const val SAVE_EVERY = 25
     private const val LENGTH_GAP_MS = 6_000L
+    private const val SEARCH_WORK = "old-audio-search"
+    private val RETRY_DELAYS_MS = listOf(3_000L, 10_000L, 30_000L)
 
     private val mutableState = MutableStateFlow(OldAudioState())
     val state = mutableState.asStateFlow()
     private var job: Job? = null
 
-    /** The search can last minutes, so it goes on when the screen closes. */
     private fun launch(context: Context, block: suspend (Context) -> Unit) {
         if (job?.isActive == true) return
         val app = context.applicationContext as App
         job = app.applicationScope.launch(Dispatchers.IO) { block(app) }
     }
 
-    fun list(context: Context) = launch(context) { app ->
+    fun list(context: Context) {
+        if (!mutableState.value.searching) launch(context, ::readList)
+    }
+
+    private suspend fun readList(app: Context) {
         mutableState.value = OldAudioState(listing = true)
         mutableState.value = try {
-            OldAudioState(files = read(app))
+            withSavedMatches(app, read(app))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -107,14 +118,39 @@ internal object OldAudioRedownloads {
         }
     }
 
-    fun search(context: Context) = launch(context) { app ->
-        val files = mutableState.value.files ?: return@launch
+    private suspend fun withSavedMatches(context: Context, files: List<OldAudio>): OldAudioState {
+        val saved = OldAudioMatches.load(context)
+        val downloads = FolderAudioDownloads.downloadUtil(context).downloads.value
+        val matches = files.mapNotNull { saved[OldAudioMatches.key(it.file)]?.toMatch(it) }
+            .filter { downloads[it.song.id]?.isExported() != true }
+        return OldAudioState(files = files, searched = matches.map { it.old.file.uri }.toSet(), matches = matches,
+            selected = matches.filter { it.kind == MatchKind.SURE }.map { it.old.file.uri }.toSet())
+    }
+
+    /** The search can last many minutes: as a visible task, it goes on when the screen is off. */
+    fun search(context: Context) {
+        if (job?.isActive == true || mutableState.value.searching) return
+        mutableState.update { it.copy(searching = true, offline = false) }
+        WorkManager.getInstance(context).enqueueUniqueWork(SEARCH_WORK, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<OldAudioSearchWorker>().build())
+    }
+
+    internal suspend fun runSearch(app: Context) {
+        // Android restarted the app to go on with the search.
+        if (mutableState.value.files == null) readList(app)
+        val files = mutableState.value.files ?: return
         mutableState.update { it.copy(searching = true, offline = false) }
         try {
             val downloads = FolderAudioDownloads.downloadUtil(app)
             val left = files.filter { it.file.uri !in mutableState.value.searched }
+            var groups = 0
             for (group in left.chunked(SEARCHES_AT_ONCE)) {
-                val answers = coroutineScope { group.map { old -> async { old to find(old) } }.awaitAll() }
+                var answers = answers(group)
+                for (pause in RETRY_DELAYS_MS) {
+                    if (answers.any { it.second.isSuccess }) break
+                    delay(pause)
+                    answers = answers(group)
+                }
                 val answered = answers.filter { it.second.isSuccess }
                 val found = answered.mapNotNull { it.second.getOrNull() }
                 val (known, new) = found.partition { downloads.downloads.value[it.song.id]?.isExported() == true }
@@ -128,14 +164,21 @@ internal object OldAudioRedownloads {
                     )
                 }
                 if (answered.isEmpty()) break
+                if (++groups % SAVE_EVERY == 0) OldAudioMatches.save(app, mutableState.value.matches)
                 delay(SEARCH_PAUSE_MS)
             }
         } finally {
+            withContext(NonCancellable) { OldAudioMatches.save(app, mutableState.value.matches) }
             mutableState.update { it.copy(searching = false) }
         }
     }
 
-    fun stop() { if (mutableState.value.searching) job?.cancel() }
+    private suspend fun answers(group: List<OldAudio>) = coroutineScope { group.map { old -> async { old to find(old) } }.awaitAll() }
+
+    fun stop(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(SEARCH_WORK)
+        mutableState.update { it.copy(searching = false) }
+    }
 
     private suspend fun find(old: OldAudio): Result<OldAudioMatch?> {
         val query = oldAudioQuery(old.file)
@@ -181,12 +224,16 @@ internal object OldAudioRedownloads {
         }
     }
 
+    /** Finished downloads can be thousands: reading them again at each progress step would slow the phone down. */
+    private val ACTIVE_DOWNLOADS = WorkQuery.Builder.fromTags(listOf(FolderAudioDownloads.TAG))
+        .addStates(listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED)).build()
+
     private enum class Status { RUNNING, READY, FAILED }
 
     private fun Download.isExported() = state == Download.STATE_COMPLETED && request.uri.scheme == "content"
 
     private fun statuses(context: Context, pending: Collection<PendingReplacement>,
-        active: Set<String> = activeSongs(WorkManager.getInstance(context).getWorkInfosByTag(FolderAudioDownloads.TAG).get())): Map<String, Status> {
+        active: Set<String> = activeSongs(WorkManager.getInstance(context).getWorkInfos(ACTIVE_DOWNLOADS).get())): Map<String, Status> {
         val downloads = FolderAudioDownloads.downloadUtil(context).downloads.value
         return pending.map { it.songId }.distinct().associateWith { id ->
             when {
@@ -197,12 +244,12 @@ internal object OldAudioRedownloads {
         }
     }
 
-    private fun activeSongs(jobs: List<androidx.work.WorkInfo>) = jobs.filter { !it.state.isFinished }.flatMap { it.tags }
+    private fun activeSongs(jobs: List<WorkInfo>) = jobs.filter { !it.state.isFinished }.flatMap { it.tags }
         .filter { it.startsWith(FolderAudioDownloads.SONG_TAG) }.map { it.removePrefix(FolderAudioDownloads.SONG_TAG) }.toSet()
 
     /** Counts old files, not downloads: two of them can be the same song. */
     fun counts(context: Context): Flow<ReplacementCounts> = combine(
-        context.dataStore.data, WorkManager.getInstance(context).getWorkInfosByTagFlow(FolderAudioDownloads.TAG),
+        context.dataStore.data, WorkManager.getInstance(context).getWorkInfosFlow(ACTIVE_DOWNLOADS),
         FolderAudioDownloads.downloadUtil(context).downloads,
     ) { preferences, jobs, _ -> preferences[PENDING].orEmpty() to jobs }
         .conflate()

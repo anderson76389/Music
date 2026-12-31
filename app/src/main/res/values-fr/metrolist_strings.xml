@@ -862,6 +862,7 @@
     <string name="old_audio_search">Les chercher sur YouTube Music</string>
     <string name="old_audio_search_help">L’application cherche chaque titre sur YouTube Music, puis vous montre la liste. Rien n’est téléchargé avant votre confirmation.</string>
     <string name="old_audio_searching">Recherche sur YouTube Music : %1$d sur %2$d</string>
+    <string name="old_audio_search_running">Recherche sur YouTube Music</string>
     <string name="old_audio_stop">Arrêter la recherche</string>
     <string name="old_audio_continue">Continuer la recherche (%1$d restants)</string>
     <string name="old_audio_offline">YouTube Music ne répond pas. Vérifiez votre connexion, puis continuez la recherche.</string>

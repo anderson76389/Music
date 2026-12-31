@@ -1208,6 +1208,7 @@
     <string name="old_audio_search">Find them on YouTube Music</string>
     <string name="old_audio_search_help">The app looks for each title on YouTube Music, then shows you the list. Nothing is downloaded before you confirm.</string>
     <string name="old_audio_searching">Searching YouTube Music: %1$d of %2$d</string>
+    <string name="old_audio_search_running">Searching YouTube Music</string>
     <string name="old_audio_stop">Stop the search</string>
     <string name="old_audio_continue">Continue the search (%1$d left)</string>
     <string name="old_audio_offline">YouTube Music does not answer. Check your connection, then continue the search.</string>
