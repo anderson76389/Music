@@ -464,7 +464,8 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                     if (fromCache) downloads.download(media, requestedFormat = format)
                     downloads.resumeInterruptedDownloads()
                     // Android killed the app before this song was handed to the download manager.
-                    if (!downloads.isPreparing(videoId) && downloads.downloadManager.downloadIndex.getDownload(videoId) == null)
+                    // A song removed by the user since then must not start again.
+                    if (!downloads.wasRequested(videoId) && downloads.downloadManager.downloadIndex.getDownload(videoId) == null)
                         downloads.download(media, requestedFormat = format)
                     awaitOfflineAudio(preparing = { downloads.isPreparing(videoId) }) {
                         // A failure recorded before this request belongs to an earlier attempt.

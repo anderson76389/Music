@@ -104,8 +104,11 @@ constructor(
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
     private val unavailableSongs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    /** Songs waiting for their turn in this process; the queue is lost when Android kills the app. */
+    /** Songs asked for since the app started; one that is missing here was asked for before Android killed it. */
+    private val requested: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val preparing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    internal fun wasRequested(songId: String): Boolean = songId in requested
 
     internal fun isPreparing(songId: String): Boolean = songId in preparing
 
@@ -407,6 +410,7 @@ constructor(
 
     fun download(mediaMetadata: MediaMetadata, requestedFormat: DownloadAudioFormat? = null) {
         if (clearingDownloads) return
+        requested += mediaMetadata.id
         preparing += mediaMetadata.id
         preparationScope.launch {
             downloadPreparations.withPermit {
