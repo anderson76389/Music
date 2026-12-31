@@ -104,6 +104,11 @@ constructor(
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
     private val unavailableSongs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /** Songs waiting for their turn in this process; the queue is lost when Android kills the app. */
+    private val preparing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    internal fun isPreparing(songId: String): Boolean = songId in preparing
+
     internal fun isUnavailable(songId: String): Boolean = songId in unavailableSongs
 
     private val dataSourceFactory =
@@ -402,6 +407,7 @@ constructor(
 
     fun download(mediaMetadata: MediaMetadata, requestedFormat: DownloadAudioFormat? = null) {
         if (clearingDownloads) return
+        preparing += mediaMetadata.id
         preparationScope.launch {
             downloadPreparations.withPermit {
                 if (clearingDownloads) return@withPermit
@@ -454,12 +460,20 @@ constructor(
                         .setCustomCacheKey(mediaMetadata.id)
                         .setData(mediaMetadata.title.toByteArray())
                         .build()
-                DownloadService.sendAddDownload(
-                    context,
-                    ExoDownloadService::class.java,
-                    request,
-                    false,
-                )
+                try {
+                    DownloadService.sendAddDownload(
+                        context,
+                        ExoDownloadService::class.java,
+                        request,
+                        false,
+                    )
+                } catch (_: IllegalStateException) {
+                    // Android refuses to start the service in the background; the manager also works without it.
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        downloadManager.addDownload(request)
+                        downloadManager.resumeDownloads()
+                    }
+                }
 
                 val albumArtwork = database.getSongByIdBlocking(mediaMetadata.id)?.album?.thumbnailUrl
                 downloadArtworkUrls(mediaMetadata.thumbnailUrl, albumArtwork).forEach { artworkUrl ->
@@ -476,7 +490,7 @@ constructor(
                     }
                 }
             }
-        }
+        }.invokeOnCompletion { preparing -= mediaMetadata.id }
     }
 
     fun download(songId: String) {

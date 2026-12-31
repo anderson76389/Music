@@ -463,7 +463,10 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                     // A partial, evicted or incompatible stream still needs the requested original format.
                     if (fromCache) downloads.download(media, requestedFormat = format)
                     downloads.resumeInterruptedDownloads()
-                    awaitOfflineAudio {
+                    // Android killed the app before this song was handed to the download manager.
+                    if (!downloads.isPreparing(videoId) && downloads.downloadManager.downloadIndex.getDownload(videoId) == null)
+                        downloads.download(media, requestedFormat = format)
+                    awaitOfflineAudio(preparing = { downloads.isPreparing(videoId) }) {
                         // A failure recorded before this request belongs to an earlier attempt.
                         downloads.downloadManager.downloadIndex.getDownload(videoId)
                             ?.takeUnless { isStaleFailure(it.state, it.updateTimeMs, requestedAt) }
@@ -632,13 +635,14 @@ internal fun isStaleFailure(state: Int, updatedAt: Long, requestedAt: Long): Boo
     state == androidx.media3.exoplayer.offline.Download.STATE_FAILED && updatedAt < requestedAt
 
 /** Export follows the native download; cancellation/failure must never start a second transfer. */
-internal suspend fun awaitOfflineAudio(read: () -> androidx.media3.exoplayer.offline.Download?) {
+internal suspend fun awaitOfflineAudio(preparing: () -> Boolean = { false }, read: () -> androidx.media3.exoplayer.offline.Download?) {
     var seen = false
-    val started = android.os.SystemClock.elapsedRealtime()
+    var started = android.os.SystemClock.elapsedRealtime()
     while (true) {
         currentCoroutineContext().ensureActive()
         val download = withContext(Dispatchers.IO) { read() }
         if (download != null) seen = true
+        else if (!seen && preparing()) started = android.os.SystemClock.elapsedRealtime()
         when (download?.state) {
             androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> return
             androidx.media3.exoplayer.offline.Download.STATE_FAILED,

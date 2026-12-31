@@ -65,6 +65,27 @@ class OldAudioTest {
         assertEquals(MatchKind.CHECK, match(file("Song.mp3", "Song", "Singer"), song, song("Song", "Singer", explicit = true))?.kind)
     }
 
+    @Test fun showsTheClosestUploadForLeaksAndFanVideos() = kotlinx.coroutines.runBlocking {
+        suspend fun find(file: AudioCopy, vararg videos: SongItem) = findOldAudioMatch(OldAudio(file, 128_000)) { video ->
+            Result.success(if (video) videos.toList() else listOf(song("Something else", "Nobody")))
+        }.getOrThrow()
+        val leak = file("ImSippinTeaInYoHood.mp3", "#ImSippinTeaInYoHood", "XXXTENTACION", 161.0)
+        val upload = song("XXXTENTACION - #ImSippinTeaInYoHood (Audio)", "Some fan", 166)
+        assertEquals(upload, find(leak, song("ImSippinTeaInYoHood", "Another", 161), upload)?.song)
+        assertEquals(MatchKind.CHECK, find(leak, upload)?.kind)
+        val nobody = song("Rare snippet nobody released", "", 90)
+        assertEquals(nobody, find(file("Rare snippet nobody released.mp3", seconds = 90.0), nobody)?.song)
+        assertNull("Version", find(leak, song("XXXTENTACION - #ImSippinTeaInYoHood (Slowed)", "Some fan", 166)))
+        assertNull("Length", find(leak, song("XXXTENTACION - #ImSippinTeaInYoHood", "Some fan", 190)))
+        assertNull("Title", find(leak, song("XXXTENTACION - Look At Me", "Some fan", 161)))
+    }
+
+    @Test fun offersFormerFormatsTheAppForgot() {
+        assertEquals(setOf("raw.aac"), offered(file("raw.aac", fromApp = true), file("known.aac", fromApp = true).copy(use = CopyUse.PLAYED),
+            file("good.m4a", fromApp = true)))
+        assertEquals(OldAudioCount(3, 1, 1), countOldAudio(listOf(file("a.m4a", fromApp = true), file("b.mp3"), file("b.mp3")), 1))
+    }
+
     @Test fun neverTicksFilesThatSoundBetter() {
         val song = song("Song", "Singer")
         assertEquals(MatchKind.BETTER, match(file("Song.flac", "Song", "Singer"), song, bitrate = 0)?.kind)
@@ -83,7 +104,7 @@ class OldAudioTest {
         assertEquals(pending, PendingReplacement.parse(pending.encode()))
         assertTrue(pending.isStill(old))
         assertFalse(pending.isStill(old.copy(size = 1)))
-        assertFalse(pending.isStill(old.copy(fromApp = true)))
+        assertFalse(pending.isStill(old.copy(use = CopyUse.PLAYED)))
         assertNull(PendingReplacement.parse("broken"))
     }
 }
