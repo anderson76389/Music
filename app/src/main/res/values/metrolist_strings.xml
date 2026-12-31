@@ -1193,6 +1193,11 @@
     <string name="duplicates_restore">Put removed files back (%1$d)</string>
     <string name="duplicates_restored">Files put back: %1$d</string>
     <string name="duplicates_request_failed">Android refused the request. Search again, then retry.</string>
+    <string name="duplicates_request_error">Android refused the request (%1$s). Search again, then retry.</string>
+    <string name="duplicates_removing">Removing files: %1$d of %2$d</string>
+    <string name="duplicates_restoring">Putting files back: %1$d of %2$d</string>
+    <string name="duplicates_batches">Android asks for your approval every %1$d files. Tap “Allow” each time until the end.</string>
+    <string name="duplicates_not_moved">Files Android could not move: %1$d</string>
     <string name="old_audio_title">Download old songs again in M4A</string>
     <string name="old_audio_description">Replaces songs that came from elsewhere, with your approval</string>
     <string name="old_audio_permission">To find old songs, the app needs to read the music on your phone. Nothing is replaced without your approval.</string>

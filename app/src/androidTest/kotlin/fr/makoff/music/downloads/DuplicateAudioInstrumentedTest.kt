@@ -51,10 +51,10 @@ class DuplicateAudioInstrumentedTest {
         return "$seen shell=" + shell("content query --uri content://media/external/audio/media --projection ${columns.joinToString(":")}")
     }
 
-    private fun await(message: String, condition: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 20_000
+    private fun await(message: String, seconds: Int = 20, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + seconds * 1_000L
         while (!condition()) {
-            check(SystemClock.elapsedRealtime() < deadline) { "$message, files=${present()}" }
+            check(SystemClock.elapsedRealtime() < deadline) { "$message, files=${present().take(20)}" }
             SystemClock.sleep(200)
         }
     }
@@ -80,7 +80,41 @@ class DuplicateAudioInstrumentedTest {
         }
     }
 
-    @Test(timeout = 180_000) fun oldCopiesGoToTheBinAndComeBack() = runBlocking {
+    private inner class Files(val work: File, val source: File) {
+        private val script = File(work, "script.sh")
+
+        // Names with spaces need a real shell.
+        fun run(command: String): String {
+            script.writeText(command)
+            return shell("sh ${script.path}")
+        }
+
+        fun index(files: Set<String>) {
+            val scanned = CountDownLatch(files.size)
+            MediaScannerConnection.scanFile(context, files.map { "$music/$it" }.toTypedArray(), null) { _, _ -> scanned.countDown() }
+            assertTrue("Files indexed", scanned.await(120, TimeUnit.SECONDS))
+        }
+    }
+
+    /** Shown in the test log. */
+    private fun report(text: String) = instrumentation.sendStatus(0, android.os.Bundle().apply { putString("stream", "\n$text\n") })
+
+    private fun openScreen() {
+        context.startActivity(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        fun ready(): Boolean {
+            val activity = FoldableDisplay.activity() as? MainActivity ?: return false
+            var ready = false
+            instrumentation.runOnMainSync { ready = activity.navController?.currentDestination != null }
+            return ready
+        }
+        await("Main screen") { ready() }
+        SystemClock.sleep(1500)
+        val activity = FoldableDisplay.activity() as MainActivity
+        instrumentation.runOnMainSync { activity.navController!!.navigate("settings/duplicates") }
+    }
+
+    private fun withFiles(test: suspend Files.() -> Unit) = runBlocking {
         // The shell copies the files so that they belong to no app; on Android 11 it cannot read Android/data.
         @Suppress("DEPRECATION")
         val work = File(context.externalMediaDirs.first(), "duplicates").apply { deleteRecursively(); mkdirs() }
@@ -92,62 +126,11 @@ class DuplicateAudioInstrumentedTest {
             writeBytes(android.util.Base64.decode(instrumentation.context.assets.open("audio/player-aac.m4a.base64").use { it.readBytes() },
                 android.util.Base64.DEFAULT))
         }
-        val script = File(work, "script.sh")
-        // Names with spaces need a real shell.
-        fun run(command: String): String {
-            script.writeText(command)
-            return shell("sh ${script.path}")
-        }
         val preferences = context.dataStore.data.first()
-        suspend fun add(name: String, title: String, artist: String, album: String, date: String) {
-            val media = MediaMetadata("duplicates1", title, listOf(MediaMetadata.Artist(null, artist)), 0)
-            val tagged = writeAudioTags(context, source, media, 0, File(work, "tags"), null, album, null)
-            val staged = File(work, "staged.m4a").also { tagged.copyTo(it, overwrite = true) }
-            run("mkdir -p \"$music/${name.substringBeforeLast('/', "")}\"; cp ${staged.path} \"$music/$name\"")
-            run("touch -t $date \"$music/$name\"")
-            check(run("stat -c %s \"$music/$name\"").trim() == staged.length().toString()) { "Cannot prepare $name" }
-        }
         try {
             context.dataStore.edit { it[FolderAudioTreeKey] = DocumentsContract
                 .buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Music/DuplicateTest").toString() }
-            add("Playlists/Mix/Dup song.m4a", "Dup song", "Dup singer", "Album", "202001010000")
-            add("Playlists/Mix/Dup song (2).m4a", "Dup song", "Dup singer", "Album", "202101010000")
-            add("Playlists/Other/Dup song.m4a", "Dup song", "Dup singer", "Album", "201901010000")
-            add("Playlists/Mix/Dup song (Live).m4a", "Dup song (Live)", "Dup singer", "Album", "201801010000")
-            add("Playlists/Mix/Dup alone.m4a", "Dup alone", "Dup singer", "Album", "201801010000")
-            // Not one of the app's folders, so not the app's file.
-            add("Dup song.m4a", "Dup song", "Dup singer", "Album", "201801010000")
-            val files = present()
-            val scanned = CountDownLatch(files.size)
-            MediaScannerConnection.scanFile(context, files.map { "$music/$it" }.toTypedArray(), null) { _, _ -> scanned.countDown() }
-            assertTrue("Files indexed", scanned.await(30, TimeUnit.SECONDS))
-
-            val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
-            assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false),
-                found.map { it.copy.folder.substringAfter("DuplicateTest/") + "/" + it.copy.name to it.certain }.toSet())
-            assertTrue(found.all { it.kept.name == "Dup song (2).m4a" })
-
-            context.startActivity(Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            fun ready(): Boolean {
-                val activity = FoldableDisplay.activity() as? MainActivity ?: return false
-                var ready = false
-                instrumentation.runOnMainSync { ready = activity.navController?.currentDestination != null }
-                return ready
-            }
-            await("Main screen", ::ready)
-            SystemClock.sleep(1500)
-            val activity = FoldableDisplay.activity() as MainActivity
-            instrumentation.runOnMainSync { activity.navController!!.navigate("settings/duplicates") }
-            tap(context.getString(R.string.duplicates_remove_one, ""))
-            allow()
-            await("Old copies in the bin") { present() == files - "Playlists/Mix/Dup song.m4a" }
-            await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == 1 } }
-
-            tap(context.getString(R.string.duplicates_restore, 1))
-            allow()
-            await("Old copies back") { present() == files }
-            await("Restore remembered") { runBlocking { DuplicateAudioFiles.binned(context).isEmpty() } }
+            Files(work, source).test()
             println("DUPLICATES_OK")
         } catch (failure: Throwable) {
             device.takeScreenshot(File(work, "failure.png"))
@@ -160,5 +143,70 @@ class DuplicateAudioInstrumentedTest {
             shell("rm -rf $music")
             work.deleteRecursively()
         }
+    }
+
+    @Test(timeout = 180_000) fun oldCopiesGoToTheBinAndComeBack() = withFiles {
+        suspend fun add(name: String, title: String, artist: String, album: String, date: String) {
+            val media = MediaMetadata("duplicates1", title, listOf(MediaMetadata.Artist(null, artist)), 0)
+            val tagged = writeAudioTags(context, source, media, 0, File(work, "tags"), null, album, null)
+            val staged = File(work, "staged.m4a").also { tagged.copyTo(it, overwrite = true) }
+            run("mkdir -p \"$music/${name.substringBeforeLast('/', "")}\"; cp ${staged.path} \"$music/$name\"")
+            run("touch -t $date \"$music/$name\"")
+            check(run("stat -c %s \"$music/$name\"").trim() == staged.length().toString()) { "Cannot prepare $name" }
+        }
+        add("Playlists/Mix/Dup song.m4a", "Dup song", "Dup singer", "Album", "202001010000")
+        add("Playlists/Mix/Dup song (2).m4a", "Dup song", "Dup singer", "Album", "202101010000")
+        add("Playlists/Other/Dup song.m4a", "Dup song", "Dup singer", "Album", "201901010000")
+        add("Playlists/Mix/Dup song (Live).m4a", "Dup song (Live)", "Dup singer", "Album", "201801010000")
+        add("Playlists/Mix/Dup alone.m4a", "Dup alone", "Dup singer", "Album", "201801010000")
+        // Not one of the app's folders, so not the app's file.
+        add("Dup song.m4a", "Dup song", "Dup singer", "Album", "201801010000")
+        val files = present()
+        index(files)
+
+        val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
+        assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false),
+            found.map { it.copy.folder.substringAfter("DuplicateTest/") + "/" + it.copy.name to it.certain }.toSet())
+        assertTrue(found.all { it.kept.name == "Dup song (2).m4a" })
+
+        openScreen()
+        tap(context.getString(R.string.duplicates_remove_one, ""))
+        allow()
+        await("Old copies in the bin") { present() == files - "Playlists/Mix/Dup song.m4a" }
+        await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == 1 } }
+
+        tap(context.getString(R.string.duplicates_restore, 1))
+        allow()
+        await("Old copies back") { present() == files }
+        await("Restore remembered") { runBlocking { DuplicateAudioFiles.binned(context).isEmpty() } }
+    }
+
+    /** More files than Android is asked about at once, as on a phone where every song was downloaded again. */
+    @Test(timeout = 400_000) fun hundredsOfOldCopiesGoToTheBin() = withFiles {
+        val songs = DuplicateAudioFiles.BATCH + 20
+        // Untagged files: Android's index then gives the file name as the title.
+        run("mkdir -p $music/Audio; cd $music/Audio; i=0; while [ \$i -lt $songs ]; do i=\$((i+1)); " +
+            "cp ${source.path} \"Many \$i.m4a\"; cp ${source.path} \"Many \$i (2).m4a\"; done; touch -t 202001010000 *; touch -t 202101010000 *\\(2\\).m4a")
+        val files = present()
+        assertEquals("Files prepared", songs * 2, files.size)
+        index(files)
+
+        val start = SystemClock.elapsedRealtime()
+        val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
+        report("DUPLICATES_MANY search=${SystemClock.elapsedRealtime() - start}ms")
+        assertEquals("Index: ${index().take(3000)}", songs, found.count { it.certain })
+
+        openScreen()
+        tap(context.getString(R.string.duplicates_remove, songs, ""))
+        val accept = By.text(Pattern.compile("(?i)allow"))
+        await("Every old copy in the bin", 180) {
+            runCatching { device.findObject(accept)?.click() }
+            SystemClock.sleep(500)
+            present().size == songs
+        }
+        assertTrue("The latest copies are kept", present().all { it.endsWith(" (2).m4a") })
+        await("Removal remembered") { runBlocking { DuplicateAudioFiles.binned(context).size == songs } }
+        assertTrue("Nothing left to remove", device.wait(Until.hasObject(By.text(context.getString(R.string.duplicates_none))), 60_000))
+        report("DUPLICATES_MANY total=${SystemClock.elapsedRealtime() - start}ms")
     }
 }

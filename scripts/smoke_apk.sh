@@ -149,8 +149,8 @@ PY
     grep -Eq 'OK \([0-9]+ tests?\)' smoke-results/yt-dlp-saf-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/yt-dlp-saf-tests.txt
     # Old copies of songs: Android's real index, confirmation and bin.
-    timeout 200s adb shell am instrument -w -r -e class fr.makoff.music.downloads.DuplicateAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/duplicates-tests.txt
-    grep -Eq 'OK \(1 test\)' smoke-results/duplicates-tests.txt
+    timeout 600s adb shell am instrument -w -r -e class fr.makoff.music.downloads.DuplicateAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/duplicates-tests.txt
+    grep -Eq 'OK \(2 tests\)' smoke-results/duplicates-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/duplicates-tests.txt
     # Songs from elsewhere downloaded again: an old file goes to the bin only once its new version is there.
     timeout 170s adb shell am instrument -w -r -e class fr.makoff.music.downloads.OldAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/old-audio-tests.txt

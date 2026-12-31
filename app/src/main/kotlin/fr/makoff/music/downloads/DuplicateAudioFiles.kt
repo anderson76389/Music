@@ -15,6 +15,9 @@ import androidx.media3.exoplayer.offline.Download
 import fr.makoff.music.constants.FolderAudioTreeKey
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -25,6 +28,7 @@ import kotlinx.coroutines.withContext
 internal object DuplicateAudioFiles {
     /** Android shows one confirmation per request and refuses very large ones. */
     const val BATCH = 500
+    private const val OPENED_AT_ONCE = 8
     private const val BIN_DAYS = 29L
     private const val LIKED_PREFIX = "likedAudio:"
     private val BINNED = stringSetPreferencesKey("binnedDuplicates")
@@ -32,18 +36,40 @@ internal object DuplicateAudioFiles {
     suspend fun find(context: Context): List<OldCopy> = withContext(Dispatchers.IO) {
         val found = findOldCopies(readIndex(context))
         // The index can list a file that is gone: removing the others would then lose the song.
-        val readable = HashMap<String, Boolean>()
-        found.filter {
-            currentCoroutineContext().ensureActive()
-            readable.getOrPut(it.kept.uri) { isReadable(context, it.kept.uri) }
-        }
+        val readable = readable(context, found.map { it.kept.uri })
+        found.filter { it.kept.uri in readable }
     }
 
     /** Checks the kept files again, since time has passed on the screen, and leaves out copies without one. */
     suspend fun stillSafe(context: Context, selected: List<OldCopy>): List<OldCopy> = withContext(Dispatchers.IO) {
-        val kept = selected.map { it.kept.uri }.distinct().filter { isReadable(context, it) }.toSet()
-        selected.filter { it.kept.uri in kept && isReadable(context, it.copy.uri) }
+        val readable = readable(context, selected.flatMap { listOf(it.kept.uri, it.copy.uri) })
+        selected.filter { it.kept.uri in readable && it.copy.uri in readable }
     }
+
+    /** Opening a file takes Android several milliseconds, which adds up over thousands of songs. */
+    private suspend fun readable(context: Context, uris: List<String>): Set<String> = coroutineScope {
+        val distinct = uris.distinct()
+        distinct.chunked(distinct.size / OPENED_AT_ONCE + 1).map { part ->
+            async { part.filter { ensureActive(); isReadable(context, it) } }
+        }.awaitAll().flatten().toSet()
+    }
+
+    /** Files outside the bin. Android answers "accepted" even when it could not move some of them. */
+    suspend fun outsideBin(context: Context, uris: List<String>): Set<String> = withContext(Dispatchers.IO) {
+        val wanted = uris.toSet()
+        val columns = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME)
+        val found = HashSet<String>()
+        checkNotNull(context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns, null, null, null)).use { cursor ->
+            while (cursor.moveToNext()) {
+                val uri = audioUri(cursor.getString(1) ?: continue, cursor.getLong(0))
+                if (uri in wanted) found += uri
+            }
+        }
+        found
+    }
+
+    private fun audioUri(volume: String, id: Long) =
+        ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(volume), id).toString()
 
     fun binRequest(context: Context, uris: List<String>, restore: Boolean = false): PendingIntent =
         MediaStore.createTrashRequest(context.contentResolver, uris.map(Uri::parse), !restore)
@@ -118,7 +144,7 @@ internal object DuplicateAudioFiles {
                 // Raw .aac exports carry no tags, but the app knows the songs it downloaded.
                 val song = location?.let(songIds::get)?.let(downloads.database::getSongByIdBlocking)
                 copies += "$volume:/$folder" to AudioCopy(
-                    uri = ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(volume), id).toString(),
+                    uri = audioUri(volume, id),
                     name = name,
                     folder = folder.trim('/'),
                     title = song?.song?.title ?: cursor.getString(4).orEmpty(),

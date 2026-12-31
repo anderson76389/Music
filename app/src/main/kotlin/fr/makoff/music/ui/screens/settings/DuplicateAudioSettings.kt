@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -84,12 +85,17 @@ internal fun canReadAudio(context: Context) =
 
 internal data class DuplicatesState(
     val searching: Boolean = false,
-    val failed: Boolean = false,
+    /** Technical reason of a failed search. */
+    val error: String? = null,
+    val moving: MovingFiles? = null,
     /** Null until the first search ends. */
     val found: List<OldCopy>? = null,
     val selected: Set<String> = emptySet(),
     val restorable: List<String> = emptyList(),
 )
+
+/** Files sent to the bin, or back from it, one Android question at a time. */
+internal data class MovingFiles(val done: Int, val total: Int, val restores: Boolean)
 
 /** Kept outside the screen so that folding the phone or answering Android's question loses nothing. */
 @RequiresApi(30)
@@ -100,13 +106,15 @@ class DuplicateAudioViewModel(application: Application) : AndroidViewModel(appli
         private set
 
     private var search: Job? = null
+    /** Batches still to ask about; the first one is the question on screen. */
     private var removing = emptyList<List<OldCopy>>()
     private var restoring = emptyList<List<String>>()
     private var handled = 0
+    private var failed = 0
 
     internal fun search() {
         if (search?.isActive == true) return
-        state = state.copy(searching = true, failed = false)
+        state = state.copy(searching = true, error = null)
         search = viewModelScope.launch {
             state = try {
                 val found = DuplicateAudioFiles.find(getApplication())
@@ -114,8 +122,8 @@ class DuplicateAudioViewModel(application: Application) : AndroidViewModel(appli
                     restorable = DuplicateAudioFiles.binned(getApplication()))
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                state.copy(searching = false, failed = true)
+            } catch (error: Exception) {
+                state.copy(searching = false, error = reason(error))
             }
         }
     }
@@ -125,37 +133,58 @@ class DuplicateAudioViewModel(application: Application) : AndroidViewModel(appli
     }
 
     internal fun remove() {
-        if (isBusy()) return
-        search = viewModelScope.launch {
-            val safe = DuplicateAudioFiles.stillSafe(getApplication(), state.found.orEmpty().filter { it.copy.uri in state.selected })
-            handled = 0
-            removing = safe.chunked(DuplicateAudioFiles.BATCH)
-            if (removing.isEmpty()) requestFailed() else next()
-        }
+        val chosen = state.found.orEmpty().filter { it.copy.uri in state.selected }
+        if (isBusy() || chosen.isEmpty()) return
+        removing = chosen.chunked(DuplicateAudioFiles.BATCH)
+        start(MovingFiles(0, chosen.size, restores = false))
     }
 
     internal fun restore() {
-        if (isBusy()) return
-        handled = 0
+        if (isBusy() || state.restorable.isEmpty()) return
         restoring = state.restorable.chunked(DuplicateAudioFiles.BATCH)
-        next()
+        start(MovingFiles(0, state.restorable.size, restores = true))
     }
 
-    private fun isBusy() = search?.isActive == true || request != null || removing.isNotEmpty() || restoring.isNotEmpty()
+    private fun isBusy() = search?.isActive == true || state.moving != null
 
-    private fun next() {
-        val batch = removing.firstOrNull()?.map { it.copy.uri } ?: restoring.firstOrNull() ?: return
-        try {
-            val intent = DuplicateAudioFiles.binRequest(getApplication(), batch, restore = restoring.isNotEmpty())
-            request = IntentSenderRequest.Builder(intent.intentSender).build()
-        } catch (_: Exception) {
-            requestFailed()
+    private fun start(files: MovingFiles) {
+        handled = 0
+        failed = 0
+        state = state.copy(moving = files)
+        moveFiles { next() }
+    }
+
+    private fun moveFiles(work: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                work()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                toast(getApplication<Application>().getString(R.string.duplicates_request_error, reason(error)))
+                finish()
+            }
         }
     }
 
-    private fun requestFailed() {
-        toast(getApplication<Application>().getString(R.string.duplicates_request_failed))
+    /** Asks Android about the next batch, checked just before since the previous questions took time. */
+    private suspend fun next() {
+        while (removing.isNotEmpty()) {
+            val batch = removing.first()
+            val safe = DuplicateAudioFiles.stillSafe(getApplication(), batch)
+            failed += batch.size - safe.size
+            if (safe.isNotEmpty()) {
+                removing = listOf(safe) + removing.drop(1)
+                return ask(safe.map { it.copy.uri }, restore = false)
+            }
+            removing = removing.drop(1)
+        }
+        restoring.firstOrNull()?.let { return ask(it, restore = true) }
         finish()
+    }
+
+    private fun ask(uris: List<String>, restore: Boolean) {
+        request = IntentSenderRequest.Builder(DuplicateAudioFiles.binRequest(getApplication(), uris, restore).intentSender).build()
     }
 
     internal fun requestShown() { request = null }
@@ -165,30 +194,36 @@ class DuplicateAudioViewModel(application: Application) : AndroidViewModel(appli
         val restored = restoring.firstOrNull().orEmpty()
         // The process was restarted behind Android's question: the new search shows what is left.
         if (removed.isEmpty() && restored.isEmpty()) return
-        viewModelScope.launch {
-            if (accepted) {
-                if (removed.isNotEmpty()) DuplicateAudioFiles.onBinned(getApplication(), removed)
-                else DuplicateAudioFiles.onRestored(getApplication(), restored)
-                handled += removed.size + restored.size
-            }
-            val restores = restored.isNotEmpty()
+        if (!accepted) return finish()
+        moveFiles {
+            val asked = removed.map { it.copy.uri } + restored
+            val outside = DuplicateAudioFiles.outsideBin(getApplication(), asked)
+            val moved = if (restored.isEmpty()) asked.filter { it !in outside } else asked.filter { it in outside }
+            if (restored.isEmpty()) DuplicateAudioFiles.onBinned(getApplication(), removed.filter { it.copy.uri !in outside })
+            else DuplicateAudioFiles.onRestored(getApplication(), moved)
+            handled += moved.size
+            failed += asked.size - moved.size
+            state = state.copy(moving = state.moving?.copy(done = handled + failed))
             removing = removing.drop(1)
             restoring = restoring.drop(1)
-            if (accepted && (removing.isNotEmpty() || restoring.isNotEmpty())) return@launch next()
-            if (handled > 0) toast(getApplication<Application>().getString(
-                if (restores) R.string.duplicates_restored else R.string.duplicates_removed, handled))
-            finish()
+            next()
         }
     }
 
     private fun finish() {
+        val restores = state.moving?.restores == true
+        val changed = handled > 0 || failed > 0
+        if (changed) {
+            val text = getApplication<Application>().getString(if (restores) R.string.duplicates_restored else R.string.duplicates_removed, handled)
+            toast(if (failed == 0) text else text + "\n" + getApplication<Application>().getString(R.string.duplicates_not_moved, failed))
+        }
         removing = emptyList()
         restoring = emptyList()
-        if (handled == 0) return
-        handled = 0
-        search = null
-        search()
+        state = state.copy(moving = null)
+        if (changed) search()
     }
+
+    private fun reason(error: Exception) = listOfNotNull(error.javaClass.simpleName, error.message).joinToString(" : ").take(200)
 
     private fun toast(message: String) = Toast.makeText(getApplication(), message, Toast.LENGTH_LONG).show()
 }
@@ -245,22 +280,26 @@ private fun DuplicateAudioContent(model: DuplicateAudioViewModel = viewModel()) 
     }
 }
 
+@RequiresApi(30)
 @Composable
 internal fun DuplicatesList(state: DuplicatesState, onSelect: (List<String>, Boolean) -> Unit, onRemove: () -> Unit,
     onRestore: () -> Unit, onSearch: () -> Unit) {
     val context = LocalContext.current
     val found = state.found
-    if (state.searching) return Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        Alignment.CenterHorizontally) {
-        CircularProgressIndicator()
-        Text(stringResource(R.string.duplicates_searching))
+    val list = rememberLazyListState()
+    state.moving?.let {
+        return Waiting(stringResource(if (it.restores) R.string.duplicates_restoring else R.string.duplicates_removing, it.done, it.total),
+            if (it.total > DuplicateAudioFiles.BATCH) stringResource(R.string.duplicates_batches, DuplicateAudioFiles.BATCH) else null)
     }
-    if (state.failed || found == null) return Message(stringResource(R.string.duplicates_failed), stringResource(R.string.duplicates_again), onSearch)
+    if (state.searching) return Waiting(stringResource(R.string.duplicates_searching))
+    if (state.error != null || found == null) return Message(
+        listOfNotNull(stringResource(R.string.duplicates_failed), state.error).joinToString("\n\n"), stringResource(R.string.duplicates_again), onSearch)
 
     val (certain, unsure) = remember(found) { found.partition { it.certain } }
     val selected = remember(found, state.selected) { found.filter { it.copy.uri in state.selected } }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
+            state = list,
             modifier = Modifier.weight(1f).widthIn(max = 840.dp).fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
@@ -286,6 +325,16 @@ internal fun DuplicatesList(state: DuplicatesState, onSelect: (List<String>, Boo
                 else -> stringResource(R.string.duplicates_remove, selected.size, size)
             })
         }
+    }
+}
+
+@Composable
+private fun Waiting(text: String, help: String? = null) {
+    Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        Text(text, textAlign = TextAlign.Center)
+        if (help != null) Text(help, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 480.dp))
     }
 }
 
