@@ -212,8 +212,8 @@ L'audit ne trouve aucun point d'accès applicatif Metrolist amont actif connu
 dans les modules de production contrôlés. Le moteur InnerTubeX est embarqué ;
 sa configuration distante est désactivée. Logo local vérifié par 31 empreintes,
 yt-dlp embarqué et vérifié par SHA-256, GPL et provenance conservées.
-Les 359 branchements nommés du lecteur et des paramètres sont inventoriés dans
-INVENTAIRE-LECTEUR-PARAMETRES.txt. Les destinations littérales sont contrôlées,
+Les 359 branchements nommés du lecteur et des paramètres ont été inventoriés.
+Les destinations littérales sont contrôlées,
 130 clés des paramètres ont été examinées et 82 valeurs booléennes par défaut
 comparées aux consommateurs détectables. Ce n'est pas une capture exhaustive
 réseau ni un test de toutes les combinaisons.
