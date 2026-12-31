@@ -44,6 +44,18 @@ class OldAudioTest {
         assertNull("No artist", match(old, song("Song", "")))
     }
 
+    @Test fun recognisesNamesWrittenByOtherTools() {
+        val song = song("One Dance (feat. Wizkid & Kyla)", "Drake", 174)
+        for (name in listOf("Drake One Dance (Official Audio)_320kbps.mp3", "y2mate.com - Drake One Dance_128k.mp3", "ONE DANCE by DRAKE [MP3_160K].mp3"))
+            assertEquals(name, MatchKind.SURE, match(file(name, seconds = 173.5), song)?.kind)
+        assertNull("Version", match(file("Drake One Dance slowed.mp3", seconds = 173.5), song))
+        assertNull("Length", match(file("Drake One Dance_320kbps.mp3", seconds = 190.0), song))
+        assertNull("Artist", match(file("Someone One Dance hits.mp3", seconds = 173.5), song))
+        assertNull("Title", match(file("Drake Other_320kbps.mp3", seconds = 173.5), song))
+        assertNull("Only the artist's name", match(file("Drake Other_320kbps.mp3", seconds = 173.5), song("Drake", "Drake", 174)))
+        assertEquals("Drake One Dance", oldAudioQuery(file("Drake One Dance (Official Audio) [320kbps].mp3")))
+    }
+
     @Test fun asksTheUserWhenUnsure() {
         val song = song("Song", "Singer")
         assertEquals(MatchKind.CHECK, match(file("Song.mp3"), song)?.kind)

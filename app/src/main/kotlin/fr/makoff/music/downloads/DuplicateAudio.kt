@@ -114,7 +114,7 @@ private fun artistNames(artist: String?): Set<String> {
         .map { name -> plain(name).let { if (it.length > 4) it.removeSuffix("vevo") else it } }.filter { it.isNotBlank() }.toSet()
 }
 
-private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
+internal fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
     .replace(APOSTROPHES, "").replace(PUNCTUATION, " ").trim()
 
 private const val SAVED_AGAIN_GAP_MS = 250L

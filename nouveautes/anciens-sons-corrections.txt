@@ -1,0 +1,3 @@
+- Anciens sons en m4a : la recherche continue écran éteint et garde les sons déjà trouvés.
+- Anciens sons en m4a : les fichiers aux noms compliqués, venus d’autres outils, sont mieux reconnus.
+- Téléchargements : une longue série ne s’arrête plus quand l’application passe en arrière-plan.

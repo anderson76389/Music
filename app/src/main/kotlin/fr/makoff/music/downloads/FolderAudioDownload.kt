@@ -442,10 +442,10 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                 explicit = inputData.getBoolean("explicit", false))
         try {
             setProgress(workDataOf("waiting" to true))
-            setForeground(notification(title, -1))
+            showProgress(title, -1)
             return slots.withPermit {
                 setProgress(workDataOf("percent" to 0))
-                setForeground(notification(title, 0))
+                showProgress(title, 0)
                 val format = DownloadAudioFormat.parse(inputData.getString("format"))
                 val fromCache = inputData.getBoolean("fromPlayerCache", false)
                 val cachedAudio = if (fromCache) {
@@ -540,6 +540,15 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
         } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { directory.deleteRecursively() }
         }
+    }
+
+    /** Android refuses this in the background and after six hours a day; the song can still be downloaded without it. */
+    private suspend fun showProgress(title: String, percent: Int) {
+        try {
+            setForeground(notification(title, percent))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) { }
     }
 
     private suspend fun recordOutcome(media: MediaMetadata, outcome: DownloadOutcome, requestedAt: Long,
