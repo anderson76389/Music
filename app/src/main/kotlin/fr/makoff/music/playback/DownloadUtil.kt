@@ -104,6 +104,14 @@ constructor(
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
     private val unavailableSongs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /** Songs asked for since the app started; one that is missing here was asked for before Android killed it. */
+    private val requested: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val preparing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    internal fun wasRequested(songId: String): Boolean = songId in requested
+
+    internal fun isPreparing(songId: String): Boolean = songId in preparing
+
     internal fun isUnavailable(songId: String): Boolean = songId in unavailableSongs
 
     private val dataSourceFactory =
@@ -289,8 +297,8 @@ constructor(
 
     /** Copy a completed local source to temporary staging without accessing YouTube. */
     fun stageExistingAudio(songId: String, directory: java.io.File): java.io.File? {
-        val download = downloads.value[songId] ?: return null
-        if (download.state != Download.STATE_COMPLETED) return null
+        val download = downloads.value[songId]?.takeIf { it.state == Download.STATE_COMPLETED }
+            ?: downloadManager.downloadIndex.getDownload(songId)?.takeIf { it.state == Download.STATE_COMPLETED } ?: return null
         val uri = externalAudioUri(songId)
         val size = download.contentLength.takeIf { it > 0 }
             ?: androidx.media3.datasource.cache.ContentMetadata.getContentLength(downloadCache.getContentMetadata(songId))
@@ -402,6 +410,8 @@ constructor(
 
     fun download(mediaMetadata: MediaMetadata, requestedFormat: DownloadAudioFormat? = null) {
         if (clearingDownloads) return
+        requested += mediaMetadata.id
+        preparing += mediaMetadata.id
         preparationScope.launch {
             downloadPreparations.withPermit {
                 if (clearingDownloads) return@withPermit
@@ -454,12 +464,20 @@ constructor(
                         .setCustomCacheKey(mediaMetadata.id)
                         .setData(mediaMetadata.title.toByteArray())
                         .build()
-                DownloadService.sendAddDownload(
-                    context,
-                    ExoDownloadService::class.java,
-                    request,
-                    false,
-                )
+                try {
+                    DownloadService.sendAddDownload(
+                        context,
+                        ExoDownloadService::class.java,
+                        request,
+                        false,
+                    )
+                } catch (_: IllegalStateException) {
+                    // Android refuses to start the service in the background; the manager also works without it.
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        downloadManager.addDownload(request)
+                        downloadManager.resumeDownloads()
+                    }
+                }
 
                 val albumArtwork = database.getSongByIdBlocking(mediaMetadata.id)?.album?.thumbnailUrl
                 downloadArtworkUrls(mediaMetadata.thumbnailUrl, albumArtwork).forEach { artworkUrl ->
@@ -476,7 +494,7 @@ constructor(
                     }
                 }
             }
-        }
+        }.invokeOnCompletion { preparing -= mediaMetadata.id }
     }
 
     fun download(songId: String) {

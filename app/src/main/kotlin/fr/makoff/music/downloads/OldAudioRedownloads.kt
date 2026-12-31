@@ -45,6 +45,7 @@ internal data class OldAudioState(
     val failed: Boolean = false,
     /** Null until the phone's music has been read. */
     val files: List<OldAudio>? = null,
+    val count: OldAudioCount = OldAudioCount(),
     val searching: Boolean = false,
     /** The last search stopped because YouTube Music did not answer. */
     val offline: Boolean = false,
@@ -67,7 +68,7 @@ internal data class ReplacementCounts(val running: Int = 0, val ready: Int = 0, 
 internal object OldAudioRedownloads {
     private val PENDING = stringSetPreferencesKey("oldAudioReplacements")
     // Thousands of quick searches would make YouTube block the connection, playback included.
-    private const val SEARCHES_AT_ONCE = 2
+    private const val SEARCHES_AT_ONCE = 3
     private const val SEARCH_PAUSE_MS = 300L
     private const val SAVE_EVERY = 25
     private const val LENGTH_GAP_MS = 6_000L
@@ -91,7 +92,9 @@ internal object OldAudioRedownloads {
     private suspend fun readList(app: Context) {
         mutableState.value = OldAudioState(listing = true)
         mutableState.value = try {
-            withSavedMatches(app, read(app))
+            val music = DuplicateAudioFiles.readIndex(app)
+            val offered = findOldAudio(music)
+            withSavedMatches(app, read(app, offered)).copy(count = countOldAudio(music, offered.size))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -99,14 +102,14 @@ internal object OldAudioRedownloads {
         }
     }
 
-    private suspend fun read(context: Context): List<OldAudio> {
+    private suspend fun read(context: Context, offered: List<AudioCopy>): List<OldAudio> {
         val pending = pending(context)
         val counted = statuses(context, pending)
         // Failed downloads are offered again.
         val waiting = pending.filter { counted[it.songId] != Status.FAILED }
         if (waiting.size != pending.size) save(context) { it - (pending - waiting.toSet()).toSet() }
         val bitrates = bitrates(context)
-        return findOldAudio(DuplicateAudioFiles.readIndex(context))
+        return offered
             .filter { copy -> waiting.none { it.isStill(copy) } }
             .map { OldAudio(it, bitrates[it.uri.substringAfterLast('/')] ?: 0) }
     }
@@ -183,12 +186,10 @@ internal object OldAudioRedownloads {
     private suspend fun find(old: OldAudio): Result<OldAudioMatch?> {
         val query = oldAudioQuery(old.file)
         if (query.isBlank()) return Result.success(null)
-        suspend fun results(filter: YouTube.SearchFilter) = YouTube.search(query, filter)
-            .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }
-        val songs = results(YouTube.SearchFilter.FILTER_SONG).getOrElse { return Result.failure(it) }
-        matchOldAudio(old, songs)?.let { return Result.success(it) }
-        val videos = results(YouTube.SearchFilter.FILTER_VIDEO).getOrElse { return Result.failure(it) }
-        return Result.success(matchOldAudio(old, videos, video = true))
+        return findOldAudioMatch(old) { video ->
+            YouTube.search(query, if (video) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
+                .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 
     fun select(uris: List<String>, selected: Boolean) = mutableState.update {

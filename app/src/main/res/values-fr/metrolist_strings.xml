@@ -874,7 +874,8 @@
     <string name="old_audio_sure">Sons retrouvés (%1$d)</string>
     <string name="old_audio_sure_help">Même titre, même artiste et même durée.</string>
     <string name="old_audio_check">À vérifier (%1$d)</string>
-    <string name="old_audio_check_help">L’artiste manque, plusieurs versions existent ou seule une vidéo a été trouvée. Cochez un son seulement si c’est le bon.</string>
+    <string name="old_audio_check_help">L’artiste manque, plusieurs versions existent, ou le résultat ressemble seulement au nom du fichier. Cochez un son seulement si c’est le bon.</string>
+    <string name="old_audio_count">Musique du téléphone : %1$d fichiers, dont %2$d déjà téléchargés avec l’application et %3$d avec un double.</string>
     <string name="old_audio_better">Déjà en meilleure qualité (%1$d)</string>
     <string name="old_audio_better_help">Ces fichiers ont sans doute un meilleur son que celui fourni par YouTube. Mieux vaut les garder.</string>
     <string name="old_audio_explicit">Version explicite</string>

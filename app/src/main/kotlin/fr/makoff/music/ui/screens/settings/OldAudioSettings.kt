@@ -234,6 +234,7 @@ internal fun OldAudioList(state: OldAudioState, counts: ReplacementCounts, remov
                 Help(stringResource(R.string.old_audio_rule))
                 Text(if (files.isEmpty()) stringResource(R.string.old_audio_none) else stringResource(R.string.old_audio_found, files.size),
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+                if (state.count.seen > 0) Help(stringResource(R.string.old_audio_count, state.count.seen, state.count.fromApp, state.count.copies))
                 if (state.searching) {
                     Text(stringResource(R.string.old_audio_searching, state.searched.size, files.size))
                     LinearProgressIndicator(progress = { state.searched.size / files.size.coerceAtLeast(1).toFloat() },
@@ -255,7 +256,7 @@ internal fun OldAudioList(state: OldAudioState, counts: ReplacementCounts, remov
             }
         }
         when {
-            state.matches.isNotEmpty() -> Button(onClick = actions.download, enabled = selected > 0 && !state.searching && !state.starting,
+            state.matches.isNotEmpty() -> Button(onClick = actions.download, enabled = selected > 0 && !state.starting,
                 modifier = main) {
                 Text(when (selected) {
                     0 -> stringResource(R.string.old_audio_download_none)

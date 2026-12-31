@@ -1220,7 +1220,8 @@
     <string name="old_audio_sure">Songs found (%1$d)</string>
     <string name="old_audio_sure_help">Same title, same artist and same length.</string>
     <string name="old_audio_check">To check (%1$d)</string>
-    <string name="old_audio_check_help">The artist is missing, several versions exist, or only a video was found. Tick a song only if it is the right one.</string>
+    <string name="old_audio_check_help">The artist is missing, several versions exist, or the result only resembles the file name. Tick a song only if it is the right one.</string>
+    <string name="old_audio_count">Music on the phone: %1$d files, %2$d already downloaded with the app and %3$d with another copy.</string>
     <string name="old_audio_better">Already in better quality (%1$d)</string>
     <string name="old_audio_better_help">These files probably sound better than what YouTube provides. It is best to keep them.</string>
     <string name="old_audio_explicit">Explicit version</string>

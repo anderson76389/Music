@@ -143,6 +143,10 @@ class OldAudioInstrumentedTest {
             check(device.wait(Until.hasObject(download), 20_000)) { "The song found earlier is not offered: ${OldAudioRedownloads.state.value}" }
             assertEquals("Nothing starts alone", null, downloads.downloads.value[id])
             device.findObject(download).click()
+            // A phone busy with a long list learns late that the audio has arrived.
+            val asked = SystemClock.elapsedRealtime()
+            while (downloads.downloadManager.downloadIndex.getDownload(id) == null && SystemClock.elapsedRealtime() < asked + 20_000) SystemClock.sleep(5)
+            instrumentation.runOnMainSync { SystemClock.sleep(3_000) }
             val deadline = SystemClock.elapsedRealtime() + 90_000
             while (downloads.externalAudioUri(id) == null) {
                 val jobs = WorkManager.getInstance(context).getWorkInfosByTag(FolderAudioDownloads.SONG_TAG + id).get()
