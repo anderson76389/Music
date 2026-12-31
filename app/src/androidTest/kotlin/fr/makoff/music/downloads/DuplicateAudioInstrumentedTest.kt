@@ -168,8 +168,8 @@ class DuplicateAudioInstrumentedTest {
 
         val found = DuplicateAudioFiles.find(context).old.filter { "DuplicateTest" in it.copy.folder }
         assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false,
-            "/Dup singer - Dup song (Official Audio) [320kbps].m4a" to false),
-            found.map { it.copy.folder.substringAfter("DuplicateTest/") + "/" + it.copy.name to it.certain }.toSet())
+            "Dup singer - Dup song (Official Audio) [320kbps].m4a" to false),
+            found.map { "${it.copy.folder}/${it.copy.name}".substringAfter("DuplicateTest/") to it.certain }.toSet())
         assertTrue(found.all { it.kept.name == "Dup song (2).m4a" })
 
         openScreen()
