@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import fr.makoff.music.FoldableDisplay
 import fr.makoff.music.MainActivity
@@ -64,10 +65,21 @@ class DuplicateAudioInstrumentedTest {
     private fun tap(text: Pattern) {
         repeat(4) {
             val target = device.wait(Until.findObject(By.text(text)), 5_000)
-            if (target != null && runCatching { target.click() }.isSuccess) return
+            if (target != null && runCatching { settle(target); target.click() }.isSuccess) return
             device.swipe(device.displayWidth / 2, device.displayHeight * 7 / 10, device.displayWidth / 2, device.displayHeight * 4 / 10, 30)
         }
         error("Nothing to tap for $text")
+    }
+
+    /** A touch on a list that still glides after a swipe only stops it, without pressing the button. */
+    private fun settle(target: UiObject2) {
+        var bounds = target.visibleBounds
+        repeat(20) {
+            SystemClock.sleep(250)
+            val now = target.visibleBounds
+            if (now == bounds) return
+            bounds = now
+        }
     }
 
     /** Android's question ignores a touch until its list of files is ready. */
