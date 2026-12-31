@@ -2,3 +2,4 @@
 - Anciens sons en m4a : vous pouvez retélécharger les sons cochés sans attendre la fin de la recherche.
 - Anciens sons en m4a : l’écran indique combien de fichiers ont été lus et pourquoi certains ne sont pas proposés.
 - Téléchargements : une longue série reprend correctement quand Android a fermé l’application.
+- Téléchargements : un son bien reçu ne finit plus en échec quand le téléphone est occupé.

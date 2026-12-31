@@ -33,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -471,6 +472,10 @@ class FolderAudioWorker(context: Context, parameters: WorkerParameters) : Corout
                         // A failure recorded before this request belongs to an earlier attempt.
                         downloads.downloadManager.downloadIndex.getDownload(videoId)
                             ?.takeUnless { isStaleFailure(it.state, it.updateTimeMs, requestedAt) }
+                    }
+                    // The index knows first; a busy screen hears about it later, and must not then overwrite the exported file.
+                    kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                        downloads.downloads.first { it[videoId]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
                     }
                     val staged = downloads.stageExistingAudio(videoId, directory)
                         ?: throw IOException("Completed offline audio is unavailable")

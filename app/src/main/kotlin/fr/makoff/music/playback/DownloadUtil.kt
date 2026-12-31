@@ -297,8 +297,8 @@ constructor(
 
     /** Copy a completed local source to temporary staging without accessing YouTube. */
     fun stageExistingAudio(songId: String, directory: java.io.File): java.io.File? {
-        val download = downloads.value[songId] ?: return null
-        if (download.state != Download.STATE_COMPLETED) return null
+        val download = downloads.value[songId]?.takeIf { it.state == Download.STATE_COMPLETED }
+            ?: downloadManager.downloadIndex.getDownload(songId)?.takeIf { it.state == Download.STATE_COMPLETED } ?: return null
         val uri = externalAudioUri(songId)
         val size = download.contentLength.takeIf { it > 0 }
             ?: androidx.media3.datasource.cache.ContentMetadata.getContentLength(downloadCache.getContentMetadata(songId))
