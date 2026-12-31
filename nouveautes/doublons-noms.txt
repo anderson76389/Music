@@ -1,0 +1,3 @@
+- Doublons : les vieux fichiers venus d’ailleurs sont proposés quand l’application a déjà téléchargé le même son, qui est toujours gardé. Rien n’est coché d’avance.
+- Doublons : un même son est reconnu par le titre, l’artiste ou le nom du fichier, même écrit autrement.
+- Doublons : l’écran indique combien de sons ont été comparés.

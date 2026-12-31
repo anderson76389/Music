@@ -90,6 +90,8 @@ internal data class DuplicatesState(
     val moving: MovingFiles? = null,
     /** Null until the first search ends. */
     val found: List<OldCopy>? = null,
+    val songs: Int = 0,
+    val fromApp: Int = 0,
     val selected: Set<String> = emptySet(),
     val restorable: List<String> = emptyList(),
 )
@@ -118,7 +120,7 @@ class DuplicateAudioViewModel(application: Application) : AndroidViewModel(appli
         search = viewModelScope.launch {
             state = try {
                 val found = DuplicateAudioFiles.find(getApplication())
-                DuplicatesState(found = found, selected = found.filter { it.certain }.map { it.copy.uri }.toSet(),
+                DuplicatesState(found = found.old, songs = found.songs, fromApp = found.fromApp, selected = found.old.filter { it.certain }.map { it.copy.uri }.toSet(),
                     restorable = DuplicateAudioFiles.binned(getApplication()))
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -295,7 +297,9 @@ internal fun DuplicatesList(state: DuplicatesState, onSelect: (List<String>, Boo
     if (state.error != null || found == null) return Message(
         listOfNotNull(stringResource(R.string.duplicates_failed), state.error).joinToString("\n\n"), stringResource(R.string.duplicates_again), onSearch)
 
-    val (certain, unsure) = remember(found) { found.partition { it.certain } }
+    val certain = remember(found) { found.filter { it.certain } }
+    val replaced = remember(found) { found.filter { !it.certain && it.replaced } }
+    val unsure = remember(found) { found.filter { !it.certain && !it.replaced } }
     val selected = remember(found, state.selected) { found.filter { it.copy.uri in state.selected } }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
@@ -306,8 +310,11 @@ internal fun DuplicatesList(state: DuplicatesState, onSelect: (List<String>, Boo
             item {
                 Text(stringResource(if (found.isEmpty()) R.string.duplicates_none else R.string.duplicates_rule),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                Text(stringResource(R.string.duplicates_compared, state.songs, state.fromApp), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             copies(certain, R.string.duplicates_certain, R.string.duplicates_certain_help, state.selected, onSelect)
+            copies(replaced, R.string.duplicates_replaced, R.string.duplicates_replaced_help, state.selected, onSelect)
             copies(unsure, R.string.duplicates_unsure, R.string.duplicates_unsure_help, state.selected, onSelect)
             item {
                 TextButton(onClick = onSearch) { Text(stringResource(R.string.duplicates_again)) }

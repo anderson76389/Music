@@ -832,7 +832,10 @@
     <string name="duplicates_failed">La musique du téléphone n’a pas pu être lue.</string>
     <string name="duplicates_none">Aucun vieux doublon trouvé.</string>
     <string name="duplicates_again">Chercher à nouveau</string>
-    <string name="duplicates_rule">Seuls les sons téléchargés avec cette application sont comparés. Un son sans double n’est jamais proposé, même ancien. Le plus récent est gardé, et les fichiers supprimés restent 30 jours dans la corbeille Android.</string>
+    <string name="duplicates_rule">Un fichier n’est proposé que si l’application a téléchargé le même son, reconnu par le titre, l’artiste, le nom du fichier et la durée. Le fichier de l’application est toujours gardé. Un son sans double n’est jamais proposé, même ancien. Les fichiers supprimés restent 30 jours dans la corbeille Android.</string>
+    <string name="duplicates_compared">Sons lus sur le téléphone : %1$d, dont %2$d téléchargés avec cette application.</string>
+    <string name="duplicates_replaced">Vieux fichiers venus d’ailleurs (%1$d)</string>
+    <string name="duplicates_replaced_help">Ces fichiers n’ont pas été téléchargés avec cette application, mais elle a téléchargé les mêmes sons depuis. Cochez ceux dont vous ne voulez plus.</string>
     <string name="duplicates_certain">Vieux doublons (%1$d)</string>
     <string name="duplicates_certain_help">Même son, téléchargé plusieurs fois dans le même dossier.</string>
     <string name="duplicates_unsure">À vérifier (%1$d)</string>

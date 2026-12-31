@@ -1178,7 +1178,10 @@
     <string name="duplicates_failed">The music on the phone could not be read.</string>
     <string name="duplicates_none">No old duplicate found.</string>
     <string name="duplicates_again">Search again</string>
-    <string name="duplicates_rule">Only songs downloaded with this app are compared. A song without a duplicate is never listed, even an old one. The latest copy is kept, and removed files stay in the Android bin for 30 days.</string>
+    <string name="duplicates_rule">A file is listed only if this app downloaded the same song, recognised by title, artist, file name and length. The app’s copy is always kept. A song without a duplicate is never listed, even an old one. Removed files stay in the Android bin for 30 days.</string>
+    <string name="duplicates_compared">Songs read on the phone: %1$d, including %2$d downloaded with this app.</string>
+    <string name="duplicates_replaced">Old files from elsewhere (%1$d)</string>
+    <string name="duplicates_replaced_help">These files were not downloaded with this app, but the app has since downloaded the same songs. Tick those you no longer want.</string>
     <string name="duplicates_certain">Old duplicates (%1$d)</string>
     <string name="duplicates_certain_help">Same song downloaded again in the same folder.</string>
     <string name="duplicates_unsure">To check (%1$d)</string>
