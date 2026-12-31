@@ -1,0 +1,1 @@
+- Nettoyage de l’application : douze icônes qui ne servaient plus sont retirées.
