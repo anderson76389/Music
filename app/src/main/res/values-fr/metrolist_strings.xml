@@ -847,6 +847,11 @@
     <string name="duplicates_restore">Remettre les fichiers supprimés (%1$d)</string>
     <string name="duplicates_restored">Fichiers remis en place : %1$d</string>
     <string name="duplicates_request_failed">Android a refusé la demande. Cherchez à nouveau, puis réessayez.</string>
+    <string name="duplicates_request_error">Android a refusé la demande (%1$s). Cherchez à nouveau, puis réessayez.</string>
+    <string name="duplicates_removing">Suppression des fichiers : %1$d sur %2$d</string>
+    <string name="duplicates_restoring">Remise en place des fichiers : %1$d sur %2$d</string>
+    <string name="duplicates_batches">Android demande votre accord tous les %1$d fichiers. Touchez « Autoriser » à chaque fois, jusqu’à la fin.</string>
+    <string name="duplicates_not_moved">Fichiers qu’Android n’a pas pu déplacer : %1$d</string>
     <string name="old_audio_title">Retélécharger les anciens sons en m4a</string>
     <string name="old_audio_description">Remplace les sons venus d’ailleurs, avec votre accord</string>
     <string name="old_audio_permission">Pour trouver les anciens sons, l’application doit lire la musique du téléphone. Rien n’est remplacé sans votre accord.</string>

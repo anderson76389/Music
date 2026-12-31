@@ -1,0 +1,2 @@
+- Doublons : avec des milliers de fichiers, la suppression affiche maintenant son avancement au lieu de sembler bloquée.
+- Doublons : si Android refuse ou ne déplace pas un fichier, l’application le dit et explique pourquoi.
