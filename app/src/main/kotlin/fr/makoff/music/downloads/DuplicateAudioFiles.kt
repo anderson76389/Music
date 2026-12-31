@@ -23,7 +23,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** Finds old copies among the songs this app downloaded and moves them to Android's bin, where they stay 30 days. */
+/** What was compared is shown too, so that an empty list can be understood. */
+internal data class DuplicateSearch(val old: List<OldCopy>, val songs: Int, val fromApp: Int)
+
+/** Finds old copies of the songs this app downloaded and moves them to Android's bin, where they stay 30 days. */
 @RequiresApi(30)
 internal object DuplicateAudioFiles {
     /** Android shows one confirmation per request and refuses very large ones. */
@@ -33,11 +36,12 @@ internal object DuplicateAudioFiles {
     private const val LIKED_PREFIX = "likedAudio:"
     private val BINNED = stringSetPreferencesKey("binnedDuplicates")
 
-    suspend fun find(context: Context): List<OldCopy> = withContext(Dispatchers.IO) {
-        val found = findOldCopies(readIndex(context))
+    suspend fun find(context: Context): DuplicateSearch = withContext(Dispatchers.IO) {
+        val songs = readIndex(context)
+        val found = findOldCopies(songs)
         // The index can list a file that is gone: removing the others would then lose the song.
         val readable = readable(context, found.map { it.kept.uri })
-        found.filter { it.kept.uri in readable }
+        DuplicateSearch(found.filter { it.kept.uri in readable }, songs.size, songs.count { it.fromApp })
     }
 
     /** Checks the kept files again, since time has passed on the screen, and leaves out copies without one. */
@@ -158,15 +162,30 @@ internal object DuplicateAudioFiles {
             }
         }
         val tree = context.dataStore.data.first()[FolderAudioTreeKey]?.takeIf { it.isNotBlank() }?.let(Uri::parse)
-        val chosen = tree?.takeIf { it.authority == "com.android.externalstorage.documents" }
-            ?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }?.let { id ->
-                val volume = id.substringBefore(':').let { if (it == "primary") MediaStore.VOLUME_EXTERNAL_PRIMARY else it }
-                "$volume:/${id.substringAfter(':', "")}".trimEnd('/').lowercase()
-            }
-        val roots = copies.filter { it.second.use != CopyUse.NONE }.mapNotNull { exportRoot(it.first) }.toSet() + listOfNotNull(chosen)
+        val chosen = tree?.let(::treeRoot)
+        val roots = copies.filter { it.second.use != CopyUse.NONE }.mapNotNull { exportRoot(it.first) }.toSet() +
+            copies.mapNotNull { ownRoot(it.first) } + listOfNotNull(chosen)
         return copies.map { (folder, copy) ->
             copy.copy(fromApp = copy.use != CopyUse.NONE || isAppExport(folder, copy.name, copy.title, roots))
         }
+    }
+
+    /** The download folder, written like the folders of the audio index. */
+    internal fun treeRoot(tree: Uri): String? {
+        val id = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
+        val kind = id.substringBefore(':')
+        val value = id.substringAfter(':', "")
+        val primary = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        return when (tree.authority) {
+            "com.android.externalstorage.documents" ->
+                if (kind == "home") "$primary:/Documents/$value" else "${if (kind == "primary") primary else kind}:/$value"
+            "com.android.providers.downloads.documents" -> when {
+                id == "downloads" -> "$primary:/Download"
+                kind == "raw" && value.startsWith("/storage/emulated/") -> "$primary:/" + value.split('/', limit = 5).getOrElse(4) { "" }
+                else -> null
+            }
+            else -> null
+        }?.trimEnd('/')?.lowercase()
     }
 
     /** The same file has one address for the folder picker and another in the audio index. */

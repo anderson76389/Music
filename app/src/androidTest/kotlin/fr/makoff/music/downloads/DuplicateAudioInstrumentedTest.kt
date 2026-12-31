@@ -159,14 +159,17 @@ class DuplicateAudioInstrumentedTest {
         add("Playlists/Other/Dup song.m4a", "Dup song", "Dup singer", "Album", "201901010000")
         add("Playlists/Mix/Dup song (Live).m4a", "Dup song (Live)", "Dup singer", "Album", "201801010000")
         add("Playlists/Mix/Dup alone.m4a", "Dup alone", "Dup singer", "Album", "201801010000")
-        // Not one of the app's folders, so not the app's file.
-        add("Dup song.m4a", "Dup song", "Dup singer", "Album", "201801010000")
+        // Not in the app's folders: the first is the same song, the others have no duplicate from the app.
+        add("Dup singer - Dup song (Official Audio) [320kbps].m4a", "", "", "Album", "202201010000")
+        add("Dup singer - Dup unknown.m4a", "", "", "Album", "201801010000")
+        add("Dup unknown.m4a", "Dup unknown", "Dup singer", "Album", "201801010000")
         val files = present()
         index(files)
 
-        val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
-        assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false),
-            found.map { it.copy.folder.substringAfter("DuplicateTest/") + "/" + it.copy.name to it.certain }.toSet())
+        val found = DuplicateAudioFiles.find(context).old.filter { "DuplicateTest" in it.copy.folder }
+        assertEquals("Index: ${index()}", setOf("Playlists/Mix/Dup song.m4a" to true, "Playlists/Other/Dup song.m4a" to false,
+            "Dup singer - Dup song (Official Audio) [320kbps].m4a" to false),
+            found.map { "${it.copy.folder}/${it.copy.name}".substringAfter("DuplicateTest/") to it.certain }.toSet())
         assertTrue(found.all { it.kept.name == "Dup song (2).m4a" })
 
         openScreen()
@@ -192,7 +195,7 @@ class DuplicateAudioInstrumentedTest {
         index(files)
 
         val start = SystemClock.elapsedRealtime()
-        val found = DuplicateAudioFiles.find(context).filter { "DuplicateTest" in it.copy.folder }
+        val found = DuplicateAudioFiles.find(context).old.filter { "DuplicateTest" in it.copy.folder }
         report("DUPLICATES_MANY search=${SystemClock.elapsedRealtime() - start}ms")
         assertEquals("Index: ${index().take(3000)}", songs, found.count { it.certain })
 
