@@ -205,3 +205,23 @@ jobs:
           release_id=$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)
           test "$(gh api "repos/$GH_REPO/releases/$release_id" --jq '.assets[0].digest')" = "sha256:$(sha256sum dist/Metrolist.apk | cut -d' ' -f1)"
           gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file notes.txt
+      # Asked once by the owner on 2027-01-01; remove this step after it has run.
+      - name: Supprimer les anciennes versions et garder les 4 dernières
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | [.published_at, .id, .tag_name] | @tsv' | sort -r > releases.tsv
+          head -n 4 releases.tsv > kept.tsv
+          test "$(wc -l < kept.tsv)" = 4
+          test "$(head -n 1 kept.tsv | cut -f 3)" = "$RELEASE_TAG"
+          echo "Versions gardées :"; cut -f 3 kept.tsv
+          tail -n +5 releases.tsv | while IFS=$'\t' read -r published id tag; do
+            # Nothing published after the request can be deleted.
+            [[ "$published" < 2027-01-01T12:00:00Z ]] || continue
+            gh api --method DELETE "repos/$GH_REPO/releases/$id" < /dev/null
+            echo "Supprimée : $tag"
+            sleep 1
+          done
