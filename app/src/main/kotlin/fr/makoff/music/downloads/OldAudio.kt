@@ -79,9 +79,12 @@ private suspend fun bestMatch(old: OldAudio, search: suspend (String, Boolean) -
 /** The best result; only an official song with the same title, artist, version and length is sure. */
 internal fun matchOldAudio(old: OldAudio, songs: List<SongItem>, videos: List<SongItem> = emptyList()): OldAudioMatch? {
     val clues = SongClues(old.file)
-    val official = songs.distinctBy { it.id }.mapNotNull(clues::score)
-    val best = (official + videos.distinctBy { it.id }.mapNotNull(clues::score).map { it.copy(score = it.score - VIDEO_HANDICAP) })
-        .maxByOrNull { it.score + if (it.exact) 1 else 0 } ?: return null
+    // YouTube Music puts the best known recording first, which tells it from its covers.
+    fun scores(results: List<SongItem>) = results.distinctBy { it.id }.mapIndexedNotNull { rank, song ->
+        clues.score(song)?.let { it.copy(score = it.score - (rank * RANK_HANDICAP).coerceAtMost(VIDEO_HANDICAP)) }
+    }
+    val official = scores(songs).map { if (it.exact) it.copy(score = it.score + 1) else it }
+    val best = (official + scores(videos).map { it.copy(score = it.score - VIDEO_HANDICAP) }).maxByOrNull { it.score } ?: return null
     // Clean and explicit versions share title, artist and length: only the user knows which one the file holds.
     val twoVersions = official.any { it.exact && it.artistNamed && it.song.explicit != best.song.explicit }
     val sure = best.song.id == clues.videoId || best in official && best.exact && best.artistNamed && !twoVersions
@@ -113,7 +116,8 @@ internal data class PendingReplacement(val songId: String, val size: Long, val m
 }
 
 private const val SHORTEST_SONG_MS = 30_000L
-private const val VIDEO_HANDICAP = 0.05
+private const val VIDEO_HANDICAP = 0.1
+private const val RANK_HANDICAP = 0.02
 private val FORMER_FORMATS = setOf("aac", "opus", "ogg", "webm")
 private const val BEST_USUAL_BITRATE = 160_000
 private val LOSSLESS_EXTENSIONS = setOf("flac", "wav", "aif", "aiff", "ape", "wv", "alac", "dsf")

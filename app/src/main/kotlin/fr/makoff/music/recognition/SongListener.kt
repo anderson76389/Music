@@ -25,7 +25,7 @@ import kotlin.coroutines.coroutineContext
 /** Recognises a file of the phone by its sound. Only a fingerprint leaves the phone, never the file. */
 internal object SongListener {
     private const val EXCERPT_MS = 12_000L
-    private const val PAUSE_MS = 1_500L
+    private const val PAUSE_MS = 3_000L
     private const val REST_MS = 120_000L
     private const val DECODING_LIMIT_MS = 15_000L
     private const val DEQUEUE_US = 10_000L
@@ -34,10 +34,13 @@ internal object SongListener {
 
     @Volatile private var restUntil = 0L
 
+    /** How long Shazam still wants to be left alone. */
+    fun restMs(): Long = (restUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+
     /** Null when the song is unknown, unreadable, or when Shazam asked to slow down. */
     suspend fun identify(context: Context, uri: Uri, durationMs: Long): RecognitionResult? = oneAtATime.withLock {
         for (place in PLACES) {
-            if (SystemClock.elapsedRealtime() < restUntil) return null
+            if (restMs() > 0) return null
             val (pcm, rate) = try {
                 excerpt(context, uri, (durationMs * place).toLong().coerceAtMost((durationMs - EXCERPT_MS).coerceAtLeast(0)))
             } catch (cancelled: CancellationException) {
@@ -48,7 +51,7 @@ internal object SongListener {
             }
             if (pcm.size < rate * 3 || pcm.all { it == 0.toShort() }) continue
             val samples = withContext(Dispatchers.Default) { AudioResampler.resample(pcm, rate, ShazamSignatureGenerator.SAMPLE_RATE) }
-            val answer = Shazam.recognize(ShazamSignatureGenerator.generate(samples), samples.size * 1000L / ShazamSignatureGenerator.SAMPLE_RATE, 2)
+            val answer = Shazam.recognize(ShazamSignatureGenerator.generate(samples), samples.size * 1000L / ShazamSignatureGenerator.SAMPLE_RATE, 1)
             delay(PAUSE_MS)
             answer.onSuccess { return it }
             if (answer.exceptionOrNull() !is ShazamException.NoMatch) {

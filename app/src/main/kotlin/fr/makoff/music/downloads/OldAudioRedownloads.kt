@@ -78,6 +78,8 @@ internal object OldAudioRedownloads {
     private const val SEARCH_PAUSE_MS = 300L
     private const val SAVE_EVERY = 25
     private const val LENGTH_GAP_MS = CLOSE_GAP_MS + 1_000L
+    private const val MOST_RESTS = 20
+    private val unheard = java.util.concurrent.ConcurrentHashMap<String, OldAudio>()
     private const val SEARCH_WORK = "old-audio-search"
     private val RETRY_DELAYS_MS = listOf(3_000L, 10_000L, 30_000L)
 
@@ -148,6 +150,7 @@ internal object OldAudioRedownloads {
         // Android restarted the app to go on with the search.
         if (mutableState.value.files == null) readList(app)
         val files = mutableState.value.files ?: return
+        unheard.clear()
         mutableState.update { it.copy(searching = true, offline = false) }
         try {
             val downloads = FolderAudioDownloads.downloadUtil(app)
@@ -176,9 +179,33 @@ internal object OldAudioRedownloads {
                 if (++groups % SAVE_EVERY == 0) OldAudioMatches.save(app, mutableState.value.matches)
                 delay(SEARCH_PAUSE_MS)
             }
+            if (!mutableState.value.offline) listenAgain(app)
         } finally {
             withContext(NonCancellable) { OldAudioMatches.save(app, mutableState.value.matches) }
             mutableState.update { it.copy(searching = false) }
+        }
+    }
+
+    /** Shazam refuses too many questions in a row: the files it did not hear get another chance at the end. */
+    private suspend fun listenAgain(app: Context) {
+        var rests = 0
+        while (unheard.isNotEmpty() && rests < MOST_RESTS) {
+            if (SongListener.restMs() > 0) {
+                rests++
+                delay(SongListener.restMs())
+            }
+            val old = unheard.values.first()
+            unheard.remove(old.file.uri)
+            val match = find(app, old).getOrNull()?.takeIf { it.heard } ?: continue
+            val known = FolderAudioDownloads.downloadUtil(app).downloads.value[match.song.id]?.isExported() == true
+            mutableState.update { state ->
+                val uri = old.file.uri
+                // Downloaded in the meantime, or chosen by the user as it is.
+                if (state.files.orEmpty().none { it.file.uri == uri } || uri in state.selected) return@update state
+                val others = state.matches.filter { it.old.file.uri != uri }
+                if (known) state.copy(matches = others, known = state.known + uri)
+                else state.copy(matches = others + match, selected = if (match.kind == MatchKind.SURE) state.selected + uri else state.selected)
+            }
         }
     }
 
@@ -190,7 +217,9 @@ internal object OldAudioRedownloads {
     }
 
     private suspend fun find(context: Context, old: OldAudio): Result<OldAudioMatch?> = findOldAudioMatch(old, listen = {
-        SongListener.identify(context, Uri.parse(old.file.uri), old.file.durationMs)?.let { HeardSong(it.title, it.artist) }
+        val heard = SongListener.identify(context, Uri.parse(old.file.uri), old.file.durationMs)
+        if (heard == null && SongListener.restMs() > 0) unheard[old.file.uri] = old else unheard.remove(old.file.uri)
+        heard?.let { HeardSong(it.title, it.artist) }
     }) { query, video ->
         YouTube.search(query, if (video) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
             .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }

@@ -33,16 +33,20 @@ internal class SongClues(private val file: AudioCopy) {
             val name = cleanName(stem)
             add(reading(name))
             // "Artist - Album - 05 - Title"
-            val parts = name.split(SEPARATOR).map { it.trim() }.filter { it.isNotBlank() && !it.all(Char::isDigit) }
-            if (parts.size > 2) {
-                add(reading("${parts.first()} - ${parts.last()}"))
-                add(reading(parts.takeLast(2).joinToString(" - ")))
-            }
+            ends(name)?.let { add(reading(it)) }
+            name.split(SEPARATOR).takeIf { it.size > 2 }?.let { add(reading(it.takeLast(2).joinToString(" - "))) }
         }
     }.distinct()
 
     /** True when neither the tags nor the name say which song it is. */
     val isSilent: Boolean get() = readings.none { it.words.isNotEmpty() }
+
+    /** The artist and the title of a name that also has an album or numbers in the middle. */
+    private fun ends(name: String): String? {
+        val parts = name.split(SEPARATOR)
+        val named = parts.map { it.trim() }.filter { part -> part.any { !it.isDigit() } }
+        return if (parts.size > 2 && named.size > 1) "${named.first()} - ${named.last()}" else null
+    }
 
     /** Searches to try one after the other, the most precise first. */
     fun queries(): List<String> {
@@ -53,6 +57,7 @@ internal class SongClues(private val file: AudioCopy) {
         return listOfNotNull(
             title?.let { listOfNotNull(tagArtist, it).joinToString(" ") },
             name?.let { if (title == null) listOfNotNull(tagArtist, it).joinToString(" ") else it },
+            name?.let(::ends),
             short?.let { listOfNotNull(mainArtist, it).joinToString(" ") },
             short?.takeIf { tagArtist == null }?.let { (folders + it).joinToString(" ") },
         ).map { it.replace(EMPTY_BRACKETS, " ").replace(SPACES, " ").trim(' ', '-', '_').take(200) }.filter { it.isNotBlank() }

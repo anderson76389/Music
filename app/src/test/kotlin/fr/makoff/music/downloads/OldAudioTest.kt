@@ -106,6 +106,18 @@ class OldAudioTest {
         assertAll(MatchKind.SURE, song("Any words at all", "Nobody", 203, id = "ki0Ocze98U8"), file("whatever [ki0Ocze98U8].mp3"), file("whatever-ki0Ocze98U8.mp3"))
     }
 
+    @Test fun prefersTheOfficialAndBestKnownRecording() {
+        val adele = song("Rolling in the Deep", "Adele", 229)
+        val cover = song("Rolling in the Deep", "Vázquez Sounds", 228)
+        val old = OldAudio(file("Rolling in the Deep.mp3", seconds = 228.0), 128_000)
+        assertEquals(adele, matchOldAudio(old, listOf(adele, song("Other", "Nobody"), cover), listOf(song("Rolling in the Deep", "Fan", 228)))?.song)
+        val edit = song("Alors on danse (Radio Edit)", "Stromae", 208)
+        val fan = song("Stromae - Alors on danse (Official Video)", "ROAD RHYTHM", 208)
+        assertEquals(OldAudioMatch(old, edit, MatchKind.CHECK),
+            matchOldAudio(old.copy(file = file("Stromae - Alors on danse.mp3", seconds = 207.0)), listOf(edit), listOf(fan))?.copy(old = old))
+        assertAll(MatchKind.SURE, song("Fuck Love", "XXXTENTACION", 147), file("XXXTENTACION - 17 - 07 - F**k Love (feat. Trippie Redd).mp3", seconds = 146.0))
+    }
+
     @Test fun neverTakesAnotherSongForTheRightOne() {
         assertAll(null, song("Lucid Dreams", "Juice WRLD", 200), file("Juice WRLD - Lucid Dreams (Slowed).mp3"), file("Juice WRLD - Lucid Dreams (Live).mp3"),
             file("Juice WRLD - Lucid Dreams 2.mp3"), file("Juice WRLD - Robbery.mp3"), file("Juice WRLD.mp3"), file("Lucid Dreams.mp3", "Lucid Dreams", "Nirvana"),
