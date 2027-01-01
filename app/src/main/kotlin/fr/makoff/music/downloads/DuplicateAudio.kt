@@ -1,5 +1,7 @@
 package fr.makoff.music.downloads
 
+import fr.makoff.music.innertube.models.Artist
+import fr.makoff.music.innertube.models.SongItem
 import java.text.Normalizer
 import kotlin.math.abs
 
@@ -46,9 +48,10 @@ internal fun findOldCopies(copies: List<AudioCopy>): List<OldCopy> {
     fun keptFor(old: ComparableCopy, others: Boolean): ComparableCopy? {
         val second = old.copy.durationMs / 1000
         val near = UNKNOWN_ARTIST_GAP_MS / 1000 + 1
-        return (second - near..second + near).flatMap { lengths[it].orEmpty() }
+        val candidates = (second - near..second + near).flatMap { lengths[it].orEmpty() }
+        return candidates
             .filter { it !== old && if (others) isNewer(it, old) && isSameName(it, old) else it.title == old.title && isSameRecording(it, old) || isSameName(it, old) }
-            .maxWithOrNull(KEPT_FIRST)
+            .maxWithOrNull(KEPT_FIRST) ?: if (others) null else candidates.filter { isSameSong(it, old) }.maxWithOrNull(KEPT_FIRST)
     }
     // The same song under another file name, among the app's own files.
     val renamed = staying.filter { it.copy.use != CopyUse.PLAYED }.mapNotNull { old -> keptFor(old, true)?.let { OldCopy(old.copy, it.copy, false) } }
@@ -112,6 +115,15 @@ internal class ComparableCopy(val copy: AudioCopy) {
 
     /** Every name this file goes by, as words: its title tag and its file name. */
     val names: Set<String> by lazy { listOf(copy.title, copy.name.substringBeforeLast('.')).map(::nameWords).filter { it.isNotBlank() }.toSet() }
+    /** How many times each letter is in the title kept by the app, or in the names of another file. */
+    val letters: IntArray by lazy {
+        IntArray(26).also { counts -> (if (copy.fromApp) title else "${copy.title} ${copy.name}").let(::words).forEach { word -> word.forEach { if (it in 'a'..'z') counts[it - 'a']++ } } }
+    }
+    val clues by lazy { SongClues(copy) }
+    val asSong by lazy {
+        KnownSong(SongItem(id = "-----------", title = copy.title, artists = copy.artist.orEmpty().split(", ").map { Artist(it, null) },
+            duration = (copy.durationMs / 1000).toInt(), thumbnail = ""))
+    }
     val versions: Set<String> by lazy { listOf(copy.title, copy.name.substringBeforeLast('.').replace(COPY_NUMBER, "")).flatMap(::versionWords).toSet() }
 
     init {
@@ -154,6 +166,19 @@ internal fun isSameName(kept: ComparableCopy, other: ComparableCopy): Boolean {
         left.split(' ').filter { it !in JOINING_WORDS }.joinToString(" ").ifBlank { artists.firstOrNull { " $it " in " $name " } ?: name }
     }
     return titles(kept).any { it in titles(other) }
+}
+
+/** Typing mistakes, stylised letters and reversed names, see [SongClues]. */
+private fun isSameSong(kept: ComparableCopy, other: ComparableCopy): Boolean =
+    abs(kept.copy.durationMs - other.copy.durationMs) <= SAME_RECORDING_GAP_MS && kept.artists.isNotEmpty() &&
+        // Comparing every pair word by word would take minutes with thousands of songs.
+        missingLetters(kept.letters, other.letters) <= 1 + kept.title.length / 5 &&
+        other.clues.score(kept.asSong)?.let { it.exact && it.artistNamed } == true
+
+private fun missingLetters(wanted: IntArray, text: IntArray): Int {
+    var missing = 0
+    for (index in wanted.indices) if (wanted[index] > text[index]) missing += wanted[index] - text[index]
+    return missing
 }
 
 private fun nameWords(text: String): String {

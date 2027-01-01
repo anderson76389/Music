@@ -17,6 +17,7 @@ import fr.makoff.music.App
 import fr.makoff.music.innertube.YouTube
 import fr.makoff.music.innertube.models.SongItem
 import fr.makoff.music.models.toMediaMetadata
+import fr.makoff.music.recognition.SongListener
 import fr.makoff.music.utils.dataStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,11 +52,16 @@ internal data class OldAudioState(
     val offline: Boolean = false,
     val searched: Set<String> = emptySet(),
     val matches: List<OldAudioMatch> = emptyList(),
-    val alreadyInApp: Int = 0,
+    /** Files whose song the app already has. */
+    val known: Set<String> = emptySet(),
     val selected: Set<String> = emptySet(),
     val starting: Boolean = false,
 ) {
-    val missing: Int get() = searched.size - matches.size - alreadyInApp
+    val alreadyInApp: Int get() = known.size
+    val missing: List<OldAudio> by lazy {
+        val found = matches.map { it.old.file.uri }.toSet() + known
+        files.orEmpty().filter { it.file.uri in searched && it.file.uri !in found }
+    }
 }
 
 internal data class ReplacementCounts(val running: Int = 0, val ready: Int = 0, val failed: Int = 0)
@@ -71,7 +77,7 @@ internal object OldAudioRedownloads {
     private const val SEARCHES_AT_ONCE = 3
     private const val SEARCH_PAUSE_MS = 300L
     private const val SAVE_EVERY = 25
-    private const val LENGTH_GAP_MS = 6_000L
+    private const val LENGTH_GAP_MS = CLOSE_GAP_MS + 1_000L
     private const val SEARCH_WORK = "old-audio-search"
     private val RETRY_DELAYS_MS = listOf(3_000L, 10_000L, 30_000L)
 
@@ -148,11 +154,11 @@ internal object OldAudioRedownloads {
             val left = files.filter { it.file.uri !in mutableState.value.searched }
             var groups = 0
             for (group in left.chunked(SEARCHES_AT_ONCE)) {
-                var answers = answers(group)
+                var answers = answers(app, group)
                 for (pause in RETRY_DELAYS_MS) {
                     if (answers.any { it.second.isSuccess }) break
                     delay(pause)
-                    answers = answers(group)
+                    answers = answers(app, group)
                 }
                 val answered = answers.filter { it.second.isSuccess }
                 val found = answered.mapNotNull { it.second.getOrNull() }
@@ -161,7 +167,7 @@ internal object OldAudioRedownloads {
                     state.copy(
                         searched = state.searched + answered.map { it.first.file.uri },
                         matches = state.matches + new,
-                        alreadyInApp = state.alreadyInApp + known.size,
+                        known = state.known + known.map { it.old.file.uri },
                         selected = state.selected + new.filter { it.kind == MatchKind.SURE }.map { it.old.file.uri },
                         offline = answered.isEmpty(),
                     )
@@ -176,20 +182,18 @@ internal object OldAudioRedownloads {
         }
     }
 
-    private suspend fun answers(group: List<OldAudio>) = coroutineScope { group.map { old -> async { old to find(old) } }.awaitAll() }
+    private suspend fun answers(context: Context, group: List<OldAudio>) = coroutineScope { group.map { old -> async { old to find(context, old) } }.awaitAll() }
 
     fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(SEARCH_WORK)
         mutableState.update { it.copy(searching = false) }
     }
 
-    private suspend fun find(old: OldAudio): Result<OldAudioMatch?> {
-        val query = oldAudioQuery(old.file)
-        if (query.isBlank()) return Result.success(null)
-        return findOldAudioMatch(old) { video ->
-            YouTube.search(query, if (video) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
-                .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }
-        }
+    private suspend fun find(context: Context, old: OldAudio): Result<OldAudioMatch?> = findOldAudioMatch(old, listen = {
+        SongListener.identify(context, Uri.parse(old.file.uri), old.file.durationMs)?.let { HeardSong(it.title, it.artist) }
+    }) { query, video ->
+        YouTube.search(query, if (video) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
+            .map { page -> page.items.filterIsInstance<SongItem>() }.onFailure { if (it is CancellationException) throw it }
     }
 
     fun select(uris: List<String>, selected: Boolean) = mutableState.update {
