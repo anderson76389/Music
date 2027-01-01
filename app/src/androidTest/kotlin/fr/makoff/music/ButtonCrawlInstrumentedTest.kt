@@ -261,6 +261,18 @@ class ButtonCrawlInstrumentedTest {
         return previous
     }
 
+    /** On a slow emulator a late frame makes a gliding list look still: both looks must agree. */
+    private fun settledUi(): Ui {
+        var previous = stableUi()
+        repeat(5) {
+            SystemClock.sleep(250)
+            val next = stableUi()
+            if (next.signature == previous.signature) return next
+            previous = next
+        }
+        return previous
+    }
+
     private fun sameScreen(base: Ui, baseRoute: String?): Boolean {
         val ui = readUi()
         if (ui.external || route() != baseRoute) return false
@@ -272,6 +284,14 @@ class ButtonCrawlInstrumentedTest {
         val low = device.displayHeight * 7 / 10
         val high = device.displayHeight * 3 / 10
         device.swipe(x, if (forward) low else high, x, if (forward) high else low, 30)
+        SystemClock.sleep(500)
+    }
+
+    private fun nudge(down: Boolean) {
+        val x = device.displayWidth / 2
+        val middle = device.displayHeight / 2
+        val distance = device.displayHeight / 8
+        device.swipe(x, middle, x, if (down) middle + distance else middle - distance, 60)
         SystemClock.sleep(500)
     }
 
@@ -560,11 +580,19 @@ class ButtonCrawlInstrumentedTest {
     private fun touch(description: Int) {
         val label = context.getString(description)
         // While the list still glides after a swipe, a tap only stops it.
-        fun target() = stableUi().controls.firstOrNull { it.label.startsWith(label.take(60)) }
+        fun target(ui: Ui = stableUi()) = ui.controls.firstOrNull { it.label.startsWith(label.take(60)) }
         // A swipe can go past the control, which is then above.
         for (forward in listOf(true, false)) repeat(12) { if (target() == null) scroll(forward) }
         var found: Control? = null
-        await("Control $label", 5_000) { target().also { found = it } != null }
+        await("Control $label", 5_000) { target(settledUi()).also { found = it } != null }
+        // At the edge of a list only a sliver may be in view, where the touch can reach the bar next to it.
+        val sliver = 24 * context.resources.displayMetrics.density
+        repeat(2) {
+            if (found!!.bounds.height() < sliver) {
+                nudge(down = found!!.bounds.centerY() < device.displayHeight / 2)
+                target(settledUi())?.let { found = it }
+            }
+        }
         val bounds = found!!.bounds
         device.click(bounds.centerX(), bounds.centerY())
         SystemClock.sleep(900)
