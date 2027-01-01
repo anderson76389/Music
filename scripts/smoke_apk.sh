@@ -154,7 +154,7 @@ PY
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/duplicates-tests.txt
     # Songs from elsewhere downloaded again: an old file goes to the bin only once its new version is there.
     timeout 400s adb shell am instrument -w -r -e class fr.makoff.music.downloads.OldAudioInstrumentedTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke-results/old-audio-tests.txt
-    grep -Eq 'OK \(2 tests\)' smoke-results/old-audio-tests.txt
+    grep -Eq 'OK \(3 tests\)' smoke-results/old-audio-tests.txt
     ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' smoke-results/old-audio-tests.txt
     adb shell cmd connectivity airplane-mode enable
     adb logcat -c

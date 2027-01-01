@@ -58,9 +58,9 @@ class OldAudioSearchWorker(context: Context, parameters: WorkerParameters) : Cor
 
 @Serializable
 internal data class SavedMatch(val id: String, val title: String, val artists: List<Pair<String, String?>>, val album: Pair<String, String>?,
-    val duration: Int?, val thumbnail: String, val explicit: Boolean, val kind: MatchKind) {
+    val duration: Int?, val thumbnail: String, val explicit: Boolean, val kind: MatchKind, val heard: Boolean = false) {
     fun toMatch(old: OldAudio) = OldAudioMatch(old, SongItem(id = id, title = title, artists = artists.map { Artist(it.first, it.second) },
-        album = album?.let { Album(it.first, it.second) }, duration = duration, thumbnail = thumbnail, explicit = explicit), kind)
+        album = album?.let { Album(it.first, it.second) }, duration = duration, thumbnail = thumbnail, explicit = explicit), kind, heard)
 }
 
 /** Songs already found, so that closing the app does not start a long search over again. */
@@ -78,7 +78,7 @@ internal object OldAudioMatches {
         val saved = matches.associate { match ->
             val song = match.song
             key(match.old.file) to SavedMatch(song.id, song.title, song.artists.map { it.name to it.id }, song.album?.let { it.name to it.id },
-                song.duration, song.thumbnail, song.explicit, match.kind)
+                song.duration, song.thumbnail, song.explicit, match.kind, match.heard)
         }
         val target = file(context)
         val stream = runCatching { target.startWrite() }.getOrNull() ?: return

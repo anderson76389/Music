@@ -89,6 +89,19 @@ class OldAudioInstrumentedTest {
         }
     }
 
+    @Test(timeout = 60_000) fun aFileCanBeListenedTo() = runBlocking {
+        val tone = File(context.cacheDir, "tone.m4a").apply {
+            writeBytes(android.util.Base64.decode(instrumentation.context.assets.open("audio/long-tone.m4a.base64").use { it.readBytes() },
+                android.util.Base64.DEFAULT))
+        }
+        try {
+            val (pcm, rate) = fr.makoff.music.recognition.SongListener.excerpt(context, android.net.Uri.fromFile(tone), 14_000)
+            assertEquals("Twelve seconds", 12.0, pcm.size / rate.toDouble(), 0.2)
+            val crossings = (1 until pcm.size).count { (pcm[it - 1] < 0) != (pcm[it] < 0) }
+            assertEquals("The 330 Hz tone is heard", 330.0, crossings / 2.0 / (pcm.size / rate.toDouble()), 5.0)
+        } finally { tone.delete() }
+    }
+
     /** The whole path in the real screen. Only YouTube's two answers are prepared: the song found and its audio bytes. */
     @Test(timeout = 240_000) fun aTickedSongIsDownloadedThenReplacesItsOldFile() = runBlocking {
         @Suppress("DEPRECATION")

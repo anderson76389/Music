@@ -242,12 +242,18 @@ internal fun OldAudioList(state: OldAudioState, counts: ReplacementCounts, remov
                     TextButton(onClick = actions.stop) { Text(stringResource(R.string.old_audio_stop)) }
                 } else if (state.offline) Text(stringResource(R.string.old_audio_offline), color = MaterialTheme.colorScheme.error)
                 else if (files.isNotEmpty() && state.searched.isEmpty()) Help(stringResource(R.string.old_audio_search_help))
-                if (state.missing > 0) Help(stringResource(R.string.old_audio_missing, state.missing))
                 if (state.alreadyInApp > 0) Help(stringResource(R.string.old_audio_known, state.alreadyInApp))
             }
             matches(groups[MatchKind.SURE], R.string.old_audio_sure, R.string.old_audio_sure_help, state.selected, actions.select)
             matches(groups[MatchKind.CHECK], R.string.old_audio_check, R.string.old_audio_check_help, state.selected, actions.select)
             matches(groups[MatchKind.BETTER], R.string.old_audio_better, R.string.old_audio_better_help, state.selected, actions.select)
+            if (state.missing.isNotEmpty()) {
+                item {
+                    Text(stringResource(R.string.old_audio_missing, state.missing.size), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
+                }
+                items(state.missing, key = { "missing:" + it.file.uri }) { Help(describe(it)) }
+            }
             if (!state.searching) item {
                 if (state.matches.isNotEmpty() && left > 0) TextButton(onClick = actions.search) {
                     Text(stringResource(R.string.old_audio_continue, left))
@@ -301,6 +307,7 @@ private fun LazyListScope.matches(matches: List<OldAudioMatch>?, title: Int, hel
         CheckRow(match.old.file.uri in selected, { onSelect(listOf(match.old.file.uri), it) }) {
             Text(listOf(match.song.title, match.song.artists.joinToString { it.name }).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.titleSmall)
+            if (match.heard) Text(stringResource(R.string.old_audio_heard), style = MaterialTheme.typography.bodySmall)
             if (match.song.explicit) Text(stringResource(R.string.old_audio_explicit), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.duplicates_old, describe(match.old)), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

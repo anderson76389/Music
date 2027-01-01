@@ -1,0 +1,4 @@
+- Anciens sons en m4a : la recherche comprend les fautes de frappe, les artistes et titres inversés, les lettres stylisées ($, *), les numéros de piste et les noms ajoutés par d’autres outils.
+- Anciens sons en m4a : quand le nom ne suffit pas, l’application reconnaît le son à l’écoute, comme Shazam.
+- Anciens sons en m4a : plusieurs recherches sont essayées pour chaque son, et les fichiers introuvables sont listés par leur nom.
+- Doublons : les anciens fichiers dont le nom contient une faute ou un ordre inversé sont mieux reconnus.

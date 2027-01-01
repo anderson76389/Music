@@ -863,7 +863,7 @@
     <string name="old_audio_none">Aucun ancien son à retélécharger.</string>
     <string name="old_audio_found">Anciens sons trouvés : %1$d</string>
     <string name="old_audio_search">Les chercher sur YouTube Music</string>
-    <string name="old_audio_search_help">L’application cherche chaque titre sur YouTube Music, puis vous montre la liste. Rien n’est téléchargé avant votre confirmation.</string>
+    <string name="old_audio_search_help">L’application compare le titre, les artistes, le nom du fichier et la durée avec YouTube Music. Si cela ne suffit pas, elle écoute douze secondes du son et envoie son empreinte à Shazam, jamais le fichier. Rien n’est téléchargé avant votre confirmation.</string>
     <string name="old_audio_searching">Recherche sur YouTube Music : %1$d sur %2$d</string>
     <string name="old_audio_search_running">Recherche sur YouTube Music</string>
     <string name="old_audio_stop">Arrêter la recherche</string>
@@ -874,10 +874,11 @@
     <string name="old_audio_sure">Sons retrouvés (%1$d)</string>
     <string name="old_audio_sure_help">Même titre, même artiste et même durée.</string>
     <string name="old_audio_check">À vérifier (%1$d)</string>
-    <string name="old_audio_check_help">L’artiste manque, plusieurs versions existent, ou le résultat ressemble seulement au nom du fichier. Cochez un son seulement si c’est le bon.</string>
+    <string name="old_audio_check_help">L’artiste manque, plusieurs versions existent, ou le titre ou la durée diffèrent un peu. Cochez un son seulement si c’est le bon.</string>
     <string name="old_audio_count">Musique du téléphone : %1$d fichiers, dont %2$d déjà téléchargés avec l’application et %3$d avec un double.</string>
     <string name="old_audio_better">Déjà en meilleure qualité (%1$d)</string>
     <string name="old_audio_better_help">Ces fichiers ont sans doute un meilleur son que celui fourni par YouTube. Mieux vaut les garder.</string>
+    <string name="old_audio_heard">Reconnu à l’écoute</string>
     <string name="old_audio_explicit">Version explicite</string>
     <string name="old_audio_bitrate">%1$d kbit/s</string>
     <string name="old_audio_download">Retélécharger %1$d sons</string>
