@@ -16,4 +16,4 @@ Sous Windows, utiliser `gradlew.bat`. Le moteur local est dans `vendor/innertube
 
 Le logo d’origine est volontairement conservé. `assets/logo-origine.sha256` enregistre ses empreintes locales ; le contrôle d’indépendance vérifie leur intégrité. Ne pas changer la version de l’application ni le schéma de base de données pour un simple changement graphique.
 
-Les publications et mises à jour utilisent uniquement ce dépôt. Voir `LIRE-MOI-MAKOFF.txt` pour la signature, et `services/listen-together/INSTALLATION-MUSIC.txt` pour l’hébergement de l’écoute partagée. Conserver les licences et les attributions.
+Les publications et mises à jour utilisent uniquement ce dépôt. Voir `SIGNATURE-PRIVEE.txt` pour la signature. Conserver les licences et les attributions.
